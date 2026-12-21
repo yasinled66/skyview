@@ -20,7 +20,8 @@ for f in *.apk; do
   grep -Fx "targetSdkVersion:'$sdk'" ../badging.txt
   echo "apksigner: $f"
   "$bt/apksigner" verify --verbose --print-certs "$f" | tee ../cert.txt
-  cert=$(sed -nE 's/^Signer #[0-9]+ certificate SHA-256 digest:[[:space:]]*//p' ../cert.txt | tr -d ':\r' | tr A-F a-f)
+  grep -Fx 'Number of signers: 1' ../cert.txt
+  cert=$(sed -nE 's/^(Signer #[0-9]+|V[0-9.]+ Signer:) certificate SHA-256 digest:[[:space:]]*//p' ../cert.txt | tr -d ':\r' | tr A-F a-f | sort -u)
   [[ "$cert" == "$EXPECTED_CERT_SHA256" ]] || { echo '::error::Sertifika uyuşmuyor'; exit 1; }
 done
 sha256sum *.apk > SHA256SUMS.txt
