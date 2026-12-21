@@ -63,7 +63,7 @@ jobs:
           SKYVIEW_KEY_ALIAS: ${{ secrets.SKYVIEW_KEY_ALIAS }}
           SKYVIEW_KEY_PASSWORD: ${{ secrets.SKYVIEW_KEY_PASSWORD }}
         run: |
-          gradle --no-daemon assembleRelease
+          gradle --no-daemon assembleRelease -Pemulator
           cp app/build/outputs/apk/release/app-release.apk "out/SkyView-$VERSION_NAME.apk"
 
       - name: Android 9 APK (targetSdk 28)
@@ -73,20 +73,11 @@ jobs:
           SKYVIEW_KEY_ALIAS: ${{ secrets.SKYVIEW_KEY_ALIAS }}
           SKYVIEW_KEY_PASSWORD: ${{ secrets.SKYVIEW_KEY_PASSWORD }}
         run: |
-          gradle --no-daemon assembleRelease -Ptarget28
+          gradle --no-daemon assembleRelease -Pemulator -Ptarget28
           cp app/build/outputs/apk/release/app-release.apk "out/SkyView-$VERSION_NAME-a9.apk"
 
       - name: Paket adı ve imzayı doğrula
-        run: |
-          BT="$ANDROID_HOME/build-tools/$(ls "$ANDROID_HOME/build-tools" | sort -V | tail -1)"
-          for f in out/*.apk; do
-            pkg=$("$BT/aapt" dump badging "$f" | grep -oP "^package: name='\K[^']+")
-            cert=$("$BT/apksigner" verify --print-certs "$f" | grep -oP 'Signer #1 certificate SHA-256 digest: \K[0-9a-f]+')
-            echo "$f  paket=$pkg  imza=$cert"
-            [ "$pkg" = "$EXPECTED_PACKAGE" ] || { echo "::error::$f paket adı farklı: $pkg"; exit 1; }
-            [ "$cert" = "$EXPECTED_CERT_SHA256" ] || { echo "::error::$f imzası farklı"; exit 1; }
-          done
-          (cd out && sha256sum *.apk > SHA256SUMS.txt && cat SHA256SUMS.txt)
+        run: bash tools/verify-rc.sh
 
       - uses: actions/upload-artifact@v4
         with:
