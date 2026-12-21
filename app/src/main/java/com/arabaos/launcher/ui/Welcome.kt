@@ -26,6 +26,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import com.arabaos.launcher.car.VehicleRepo
+import com.arabaos.launcher.data.Prefs
 import com.arabaos.launcher.drive.SpeedRepo
 import com.arabaos.launcher.telemetry.DashboardLayout
 import kotlinx.coroutines.delay
@@ -53,7 +54,12 @@ internal fun IntroPicker() {
         }) { Text(if (old == null) "Açılış videosu seç" else "Videoyu değiştir") }
         if (old != null) TextButton(onClick = { releaseOld(); SkyPrefs.saveIntro(null) }) { Text("Varsayılana dön") }
     }
-    Text("Orijinal video araç dururken tam hızda ve sessiz oynar. Atlamak için ekrana dokunun.", fontSize = 12.sp)
+    var sound by remember { mutableStateOf(Prefs.getBool("intro_sound", true)) }
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Switch(checked = sound, onCheckedChange = { sound = it; Prefs.putBool("intro_sound", it) })
+        Text("  Açılış videosu sesi", fontSize = 15.sp)
+    }
+    Text("Video araç dururken oynar. Atlamak için ekrana dokunun.", fontSize = 12.sp)
 }
 
 @Composable
@@ -84,6 +90,7 @@ internal fun SkyViewSplash(finish: () -> Unit) {
         delay(if (!play) 6000L else if (!prepared) 8000L else 16000L)
         finish()
     }
+    val sound = remember { Prefs.getBool("intro_sound", true) }
     val source = remember {
         SkyPrefs.introUri?.let { Uri.parse(it) }
             ?: Uri.parse("android.resource://${ctx.packageName}/${com.arabaos.launcher.R.raw.skywell_welcome}")
@@ -93,8 +100,12 @@ internal fun SkyViewSplash(finish: () -> Unit) {
         if (play) {
             AndroidView(factory = { context ->
                 VideoView(context).apply {
-                    setAudioFocusRequest(android.media.AudioManager.AUDIOFOCUS_NONE)
-                    setOnPreparedListener { it.setVolume(0f, 0f); start(); prepared = true }
+                    setAudioFocusRequest(if (sound) android.media.AudioManager.AUDIOFOCUS_GAIN_TRANSIENT_MAY_DUCK else android.media.AudioManager.AUDIOFOCUS_NONE)
+                    setOnPreparedListener {
+                        if (!sound) it.setVolume(0f, 0f)
+                        start()
+                        prepared = true
+                    }
                     setOnCompletionListener { finish() }
                     setOnErrorListener { _, _, _ -> finish(); true }
                     setVideoURI(source)
