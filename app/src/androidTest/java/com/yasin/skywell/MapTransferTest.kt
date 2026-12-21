@@ -75,6 +75,14 @@ class MapTransferTest {
                 check(Prefs.readMapKey() == sample)
                 check(!Prefs.getString("mapkit_protected").orEmpty().contains(sample))
                 check(Prefs.getString("yandex_key")==null)
+                val dotted = "AQ." + java.util.UUID.randomUUID().toString().replace("-", "") + sample.take(18).replace("-", "0")
+                check(send(dotted)) { "dotted token rejected" }
+                inst.waitForIdleSync()
+                check(SkyPrefs.yandexKey == dotted && Prefs.readMapKey() == dotted)
+                check(!send("AQ..$sample", "format"))
+                check(!send("$sample.", "format"))
+                check(Prefs.readMapKey() == dotted)
+                check(!Prefs.getString("mapkit_protected").orEmpty().contains(dotted))
             }
         } finally {
             host.stop()
