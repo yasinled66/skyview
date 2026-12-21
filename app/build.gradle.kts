@@ -11,6 +11,7 @@ android {
     compileSdk = 35
 
     defaultConfig {
+        testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         applicationId = "com.arabaos.launcher"
         minSdk = 28
         // -Ptarget28: Android 9 (API 28) için alternatif teşhis derlemesi; paket adı ve imza aynı
@@ -82,6 +83,8 @@ android {
 }
 
 dependencies {
+    androidTestImplementation("androidx.test:runner:1.6.2")
+    androidTestImplementation("androidx.test.ext:junit:1.2.1")
     val composeBom = platform("androidx.compose:compose-bom:2024.12.01")
     implementation(composeBom)
     implementation("org.conscrypt:conscrypt-android:2.5.3")
