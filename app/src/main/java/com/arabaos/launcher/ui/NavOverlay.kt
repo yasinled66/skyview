@@ -57,22 +57,29 @@ internal fun drawRoute(map: MapLibreMap, points: List<Pair<Double, Double>>?) {
 private const val ME_SRC = "skyview-me"
 private const val ME_LAYER = "skyview-me-dot"
 
-/** Anlık konumu rotanın ve her şeyin üstünde duran belirgin bir nokta olarak çizer. */
-internal fun drawMe(map: MapLibreMap, lat: Double?, lon: Double?) {
+private var lastDirection = 0f
+
+internal fun drawMe(map: MapLibreMap, location: android.location.Location?) {
     val style = map.style ?: return
-    val json = if (lat == null || lon == null) """{"type":"FeatureCollection","features":[]}"""
-    else """{"type":"Feature","geometry":{"type":"Point","coordinates":[$lon,$lat]}}"""
-    val src = style.getSourceAs<GeoJsonSource>(ME_SRC)
-    if (src != null) { src.setGeoJson(json); return }
+    if (location != null && location.hasBearing() && (!location.hasSpeed() || location.speed > 1.5f))
+        lastDirection = location.bearing
+    val json = if (location == null) """{"type":"FeatureCollection","features":[]}"""
+    else """{"type":"Feature","geometry":{"type":"Point","coordinates":[${location.longitude},${location.latitude}]}}"""
+    val source = style.getSourceAs<GeoJsonSource>(ME_SRC)
+    if (source != null) {
+        source.setGeoJson(json)
+        style.getLayer(ME_LAYER)?.setProperties(PropertyFactory.iconRotate(lastDirection))
+        return
+    }
     style.addSource(GeoJsonSource(ME_SRC, json))
-    style.addLayer(
-        org.maplibre.android.style.layers.CircleLayer(ME_LAYER, ME_SRC).withProperties(
-            PropertyFactory.circleRadius(9f),
-            PropertyFactory.circleColor("#FF6D00"),
-            PropertyFactory.circleStrokeColor("#FFFFFF"),
-            PropertyFactory.circleStrokeWidth(3.5f),
-        )
-    )
+    style.addLayer(org.maplibre.android.style.layers.SymbolLayer(ME_LAYER, ME_SRC).withProperties(
+        PropertyFactory.iconImage("skyview-car"),
+        PropertyFactory.iconRotationAlignment("map"),
+        PropertyFactory.iconPitchAlignment("viewport"),
+        PropertyFactory.iconAllowOverlap(true),
+        PropertyFactory.iconIgnorePlacement(true),
+        PropertyFactory.iconRotate(lastDirection)
+    ))
 }
 
 @Composable
@@ -134,11 +141,11 @@ internal fun NavOverlay(
                 Text("Ücretsiz rota (OpenStreetMap) · trafik verisi yok", fontSize = 12.sp, color = Muted)
             }
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Button(onClick = { Navigator.start() }) { Text("Başlat") }
                 val ctx = androidx.compose.ui.platform.LocalContext.current
-                OutlinedButton(onClick = {
-                    android.widget.Toast.makeText(ctx, Navigator.openExternal(ctx), android.widget.Toast.LENGTH_SHORT).show()
-                }) { Text("Yandex ile git (trafikli)") }
+                Button(onClick = {
+                    Navigator.destination?.let { d -> openExternalRoute(ctx, d.first, d.second, d.third, preferredYandex(ctx)) }
+                }) { Text("Yandex’te aç") }
+                OutlinedButton(onClick = { SkyPrefs.saveMapMode("3d"); Navigator.start() }) { Text("Trafiksiz 3B") }
             }
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 val ctx2 = androidx.compose.ui.platform.LocalContext.current

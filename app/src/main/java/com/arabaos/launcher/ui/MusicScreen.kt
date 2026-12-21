@@ -65,7 +65,6 @@ fun MusicScreen() {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             Text("Kaynak seç", color = MaterialTheme.colorScheme.onSurfaceVariant)
             val ctx = LocalContext.current
-            FilledTonalButton(onClick = { openYouTubeMusic(ctx, webOnly = true) }) { Text("YT Music web") }
         }
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             // Bluetooth: telefon araca bağlıysa aracın Bluetooth müzik ekranı açılır ve çalma başlar; bağlı değilse Bluetooth ayarları

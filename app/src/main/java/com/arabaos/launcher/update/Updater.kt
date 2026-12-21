@@ -25,7 +25,7 @@ import java.net.URL
  * Android bu onayı her zaman ister. Aynı imzalı olmayan APK'yı Android zaten kurmaz.
  */
 object Updater {
-    data class Info(val versionCode: Int, val versionName: String, val apkUrl: String, val notes: String, val sha256: String? = null)
+    data class Info(val versionCode: Int, val versionName: String, val apkUrl: String, val notes: String, val sha256: String? = null, val companionApp: CompanionApp? = null)
 
     private const val REPO = "yasinled66/skyview"
     /** Android 9 (targetSdk 28) derlemesi mi? O zaman güncellemede -a9 APK'sı seçilir */
@@ -65,7 +65,7 @@ object Updater {
     suspend fun check() {
         if (_state.value is State.Downloading || _state.value is State.Installing) return
         _state.value = State.Checking
-        _state.value = runCatching {
+        val checked = runCatching {
             val info = withContext(Dispatchers.IO) { latest() }
             android.util.Log.i("SKYA_DIAG", "güncelleme: sunucu ${info.versionCode} / bu ${BuildConfig.VERSION_CODE}")
             if (info.versionCode > BuildConfig.VERSION_CODE) State.Available(info) else State.UpToDate
@@ -73,6 +73,7 @@ object Updater {
             android.util.Log.w("SKYA_DIAG", "güncelleme denetimi: ${explain(it)}")
             State.Failed("Güncelleme denetlenemedi: ${explain(it)}")
         }
+        _state.compareAndSet(State.Checking, checked)
     }
 
     fun dismiss() { _state.value = State.Idle }
@@ -154,7 +155,15 @@ object Updater {
     }
 
     /** Başka bir uygulamayı (ör. Aurora Store) resmî adresinden indirip kurulum ekranını açar */
-    suspend fun installExternal(context: Context, name: String, apkUrl: String) {
+    suspend fun installCompanion(context: Context, item: CompanionApp) =
+        installExternal(context, item.label, item.url, item)
+
+    suspend fun installExternal(context: Context, name: String, apkUrl: String, item: CompanionApp? = null) {
+        if (_state.value is State.Downloading || _state.value is State.Installing) return
+        if (item != null && !item.supports()) {
+            _state.value = State.Failed("Bu paket aracın işlemcisiyle uyumlu değil.")
+            return
+        }
         val app = context.applicationContext
         if (Build.VERSION.SDK_INT >= 26 && !app.packageManager.canRequestPackageInstalls()) {
             runCatching {
@@ -164,7 +173,7 @@ object Updater {
             _state.value = State.Failed("Önce açılan ekranda \"Bu kaynaktan izin ver\"i açın, sonra tekrar deneyin.")
             return
         }
-        val info = Info(0, name, apkUrl, "")
+        val info = Info(0, name, apkUrl, "", item?.hash, item)
         _state.value = State.Downloading(info, 0)
         val r = runCatching {
             val url = if (apkUrl.startsWith("fdroid:")) withContext(Dispatchers.IO) {
@@ -172,12 +181,24 @@ object Updater {
                 val code = JSONObject(get("https://f-droid.org/api/v1/packages/$pkg")).getInt("suggestedVersionCode")
                 "https://f-droid.org/repo/${pkg}_$code.apk"
             } else apkUrl
-            val file = withContext(Dispatchers.IO) { download(app, info.copy(apkUrl = url)) }
-            @Suppress("DEPRECATION")
-            app.packageManager.getPackageArchiveInfo(file.path, 0) ?: error("İnen dosya geçerli bir APK değil")
-            withContext(Dispatchers.IO) { install(app, file, null) }
+            withContext(Dispatchers.IO) {
+                val file = download(app, info.copy(apkUrl = url))
+                try {
+                    @Suppress("DEPRECATION")
+                    val archive = app.packageManager.getPackageArchiveInfo(file.path, android.content.pm.PackageManager.GET_SIGNATURES)
+                        ?: error("APK okunamadı")
+                    val pkg = item?.pkg ?: apkUrl.removePrefix("fdroid:")
+                    check(archive.packageName == pkg) { "Paket adı uyuşmuyor" }
+                    if (item != null) {
+                        check(file.length() == item.size && sha256(file) == item.hash) { "Dosya özeti uyuşmuyor" }
+                        check(signerOf(archive) == setOf(item.signer)) { "Yayıncı imzası uyuşmuyor" }
+                        check(archive.applicationInfo?.minSdkVersion?.let { it <= Build.VERSION.SDK_INT } == true) { "Android sürümü desteklenmiyor" }
+                    }
+                    install(app, file, pkg, item)
+                } finally { file.delete() }
+            }
         }
-        _state.value = r.fold({ State.Installing(info) }, { State.Failed("$name kurulamadı: ${it.message ?: it.javaClass.simpleName}") })
+        r.onFailure { _state.value = State.Failed("$name kurulamadı. ${explain(it)}") }
     }
 
     private fun download(context: Context, info: Info): File {
@@ -187,6 +208,10 @@ object Updater {
         val c = open(info.apkUrl)
         try {
             val total = c.contentLengthLong
+            info.companionApp?.let {
+                check(total <= 0 || total == it.size) { "APK boyutu farklı" }
+                check(dir.usableSpace > it.size * 2) { "Depolama alanı yetersiz" }
+            }
             var done = 0L
             var lastPct = -1
             c.inputStream.use { input ->
@@ -195,6 +220,7 @@ object Updater {
                     while (true) {
                         val n = input.read(buf)
                         if (n < 0) break
+                        check(info.companionApp == null || done + n <= info.companionApp.size) { "APK boyutu aşıldı" }
                         output.write(buf, 0, n)
                         done += n
                         if (total > 0) {
@@ -211,7 +237,7 @@ object Updater {
         return out
     }
 
-    private fun install(context: Context, file: File, pkgName: String?) {
+    private fun install(context: Context, file: File, pkgName: String?, item: CompanionApp? = null) {
         val installer = context.packageManager.packageInstaller
         val params = PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL)
             .apply { pkgName?.let { setAppPackageName(it) }; setSize(file.length()) }
@@ -226,8 +252,10 @@ object Updater {
             val flags = PendingIntent.FLAG_UPDATE_CURRENT or
                 (if (Build.VERSION.SDK_INT >= 31) PendingIntent.FLAG_MUTABLE else 0)
             val pi = PendingIntent.getBroadcast(
-                context, id, Intent(context, InstallResultReceiver::class.java), flags,
+                context, id, Intent(context, InstallResultReceiver::class.java).putExtra("companion", item?.name), flags,
             )
+            val current = _state.value as? State.Downloading
+            if (current != null) _state.value = State.Installing(current.info)
             session.commit(pi.intentSender)
         }
     }
@@ -240,7 +268,17 @@ object Updater {
                 val confirm = intent.getParcelableExtra<Intent>(Intent.EXTRA_INTENT) ?: return
                 context.startActivity(confirm.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
             }
-            PackageInstaller.STATUS_SUCCESS -> _state.value = State.Idle
+            PackageInstaller.STATUS_SUCCESS -> {
+                val item = CompanionApp.values().firstOrNull { it.name == intent.getStringExtra("companion") }
+                if (item != null && intent.getStringExtra(PackageInstaller.EXTRA_PACKAGE_NAME) == item.pkg) {
+                    if (item.navKey != null) {
+                        com.arabaos.launcher.data.Prefs.init(context)
+                        com.arabaos.launcher.ui.SkyPrefs.saveNavProvider(item.navKey)
+                    }
+                    android.widget.Toast.makeText(context, item.label + if (item.navKey != null) " kuruldu ve seçildi" else " kuruldu", android.widget.Toast.LENGTH_LONG).show()
+                }
+                _state.value = State.Idle
+            }
             else -> {
                 val msg = intent.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE) ?: "bilinmeyen hata"
                 _state.value = State.Failed("Kurulum hatası: $msg")

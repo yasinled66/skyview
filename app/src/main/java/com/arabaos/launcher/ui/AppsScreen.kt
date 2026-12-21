@@ -42,6 +42,11 @@ fun AppsScreen() {
     LaunchedEffect(Unit) { apps = AppRepo.load(context) }
 
     Column(Modifier.fillMaxSize().padding(16.dp)) {
+        androidx.compose.foundation.layout.Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            com.arabaos.launcher.update.CompanionApp.values().forEach { app ->
+                androidx.compose.material3.Button(onClick = { openCompanion(context, app) }) { Text(app.label) }
+            }
+        }
         val storeScope = androidx.compose.runtime.rememberCoroutineScope()
         val storeCtx = androidx.compose.ui.platform.LocalContext.current
         androidx.compose.material3.OutlinedButton(

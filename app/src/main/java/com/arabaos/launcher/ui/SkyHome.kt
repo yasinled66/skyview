@@ -1,5 +1,7 @@
 package com.arabaos.launcher.ui
 
+import androidx.compose.material.icons.filled.Map
+
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
@@ -108,6 +110,11 @@ fun NavRail(tab: Tab, onTab: (Tab) -> Unit, listening: Boolean, onMic: () -> Uni
         NavItem(Icons.Filled.Radio, "Radyo", radioOpen && !settingsOpen) { onTab(Tab.Radio) }
         NavItem(Icons.Filled.MusicNote, "Medya", tab == Tab.Music) { onTab(Tab.Music) }
         NavItem(Icons.Filled.PlayArrow, "YT Music", false) { openYouTubeMusic(context) }
+        NavItem(androidx.compose.material.icons.Icons.Filled.Map, "Yandex", false) {
+            val item = if (preferredYandex(context) == "yandexnavi") com.arabaos.launcher.update.CompanionApp.NAVI
+                else com.arabaos.launcher.update.CompanionApp.MAPS
+            openCompanion(context, item)
+        }
         NavItem(Icons.Filled.DirectionsCar, "Araç", tab == Tab.Car) { onTab(Tab.Car) }
         NavItem(Icons.Filled.Apps, "Uygulama", tab == Tab.Apps) { onTab(Tab.Apps) }
         NavItem(Icons.Filled.Settings, "Ayarlar", settingsOpen, onSettings)

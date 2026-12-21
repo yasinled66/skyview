@@ -1,0 +1,26 @@
+package com.arabaos.launcher.update
+
+import android.os.Build
+
+// Only these immutable, signed artifacts may be installed. The APKs are not bundled.
+// Publisher fingerprints: yandex.com/.well-known/assetlinks.json and
+// Digital Asset Links for music.youtube.com (Android 9 signing certificate).
+private const val YANDEX_CERT = "aca405ded8b25cb2e8c6da69425d2b4307d087c1276fc06ad5942731ccc51dba"
+
+enum class CompanionApp(
+    val label: String, val pkg: String, val version: String, val size: Long,
+    val url: String, val hash: String, val signer: String, val navKey: String? = null
+) {
+    MAPS("Yandex Haritalar", "ru.yandex.yandexmaps", "29.8.1", 278229497L,
+        "https://pool.apk.aptoide.com/actolov/ru-yandex-yandexmaps-739494320-75703443-caab53ab7529440e8213f92d4b1226c9.apk",
+        "c697a18730fac1585f3f151fd2c72b81fcbd6a230b44d64480d8ec5917d65fa3", YANDEX_CERT, "yandexmaps"),
+    NAVI("Yandex Navigasyon", "ru.yandex.yandexnavi", "18.4.0", 124863111L,
+        "https://pool.apk.aptoide.com/appstorize/ru-yandex-yandexnavi-737073834-67659438-a0512e64b9d26b61bcbda249ff922704.apk",
+        "d854674b065684064887ef465652f1ea7e55223df88e7bbccd8a1b2e021b8d54", YANDEX_CERT, "yandexnavi"),
+    MUSIC("YouTube Music", "com.google.android.apps.youtube.music", "9.51.51", 75378027L,
+        "https://pool.apk.aptoide.com/market2019arabic/com-google-android-apps-youtube-music-95151240-78041499-032715f061adaae5cc1ab34b2c02c364.apk",
+        "1515835915b7c1bc6d29fa8afcf2d50de3ffb7e08035e64c76cff9fcbc16aa00", "a2a1ad7ba7f41dfca4514e2afeb90691719af6d0fdbed4b09bbf0ed897701ceb");
+
+    fun supports(abis: List<String> = Build.SUPPORTED_ABIS.toList()): Boolean =
+        "arm64-v8a" in abis || (this == MAPS && "armeabi-v7a" in abis)
+}

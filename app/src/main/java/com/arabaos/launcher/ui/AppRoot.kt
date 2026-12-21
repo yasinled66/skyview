@@ -70,6 +70,7 @@ fun AppRoot() {
     // SkyView ayarları da sol sütunda açılır
     var settingsOpen by rememberSaveable { mutableStateOf(false) }
     SkyPrefs.load()
+    NativeInstallDialog()
 
     // Launcher'da geri tuşu haritaya döner, uygulamadan çıkmaz.
     BackHandler(enabled = true) { tab = Tab.Map }
@@ -183,41 +184,6 @@ fun AppRoot() {
 
         SkyViewSplash()
     }
-    }
-}
-
-/** Açılışta 2 saniye görünen SkyView logosu ve yazısı, sonra yavaşça kaybolur */
-@Composable
-private fun SkyViewSplash() {
-    var show by rememberSaveable { mutableStateOf(true) }
-    LaunchedEffect(Unit) { kotlinx.coroutines.delay(3000); show = false }
-    androidx.compose.animation.AnimatedVisibility(
-        visible = show,
-        enter = androidx.compose.animation.EnterTransition.None,
-        exit = androidx.compose.animation.fadeOut(androidx.compose.animation.core.tween(600)),
-    ) {
-        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
-            NatureScene()
-            val shadow = androidx.compose.ui.graphics.Shadow(Color(0x99000000), androidx.compose.ui.geometry.Offset(0f, 4f), 12f)
-            Column(Modifier.padding(top = 36.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                Text("SkyView", color = Color.White, fontSize = 64.sp,
-                    fontWeight = androidx.compose.ui.text.font.FontWeight.Bold,
-                    style = androidx.compose.ui.text.TextStyle(shadow = shadow))
-                Text("İyi yolculuklar", color = Color(0xFFFFF3E0), fontSize = 24.sp,
-                    style = androidx.compose.ui.text.TextStyle(shadow = shadow))
-                // SkyView logosu: kırpılmadan, oranı korunarak, beyaz çerçeveyle
-                androidx.compose.foundation.Image(
-                    androidx.compose.ui.res.painterResource(com.arabaos.launcher.R.mipmap.ic_skyview),
-                    contentDescription = "SkyView logosu",
-                    contentScale = androidx.compose.ui.layout.ContentScale.Fit,
-                    modifier = Modifier.padding(top = 18.dp).fillMaxHeight(0.62f)
-                        .shadow(16.dp, androidx.compose.foundation.shape.RoundedCornerShape(18.dp))
-                        .background(Color.White, androidx.compose.foundation.shape.RoundedCornerShape(18.dp))
-                        .padding(8.dp)
-                        .clip(androidx.compose.foundation.shape.RoundedCornerShape(12.dp)),
-                )
-            }
-        }
     }
 }
 

@@ -57,6 +57,22 @@ import kotlinx.coroutines.withContext
 
 /** SkyView'un kendi ayarları (cihazda saklanır). Değişince ekran hemen güncellenir. */
 object SkyPrefs {
+    var carModel by mutableStateOf("suv")
+    var customPhoto by mutableStateOf(true)
+    var introUri by mutableStateOf<String?>(null)
+    fun selectCar(model: String) {
+        carModel = model
+        Prefs.putString("car_model", model)
+        usePhoto(false)
+    }
+    fun usePhoto(on: Boolean) {
+        customPhoto = on
+        Prefs.putString("custom_photo", if (on) "1" else "0")
+    }
+    fun saveIntro(uri: String?) {
+        introUri = uri
+        Prefs.putString("intro_uri", uri)
+    }
     /** Ekran öğelerinin boyutu: 1 = eski boyut. Varsayılan küçültülmüş. */
     var scale by mutableFloatStateOf(0.75f)
     /** heading = yön yukarı, north = kuzey yukarı, 3d = 3B yön yukarı */
@@ -126,6 +142,9 @@ object SkyPrefs {
             yandexKey = Prefs.readMapKey()
             mapEngine = Prefs.getString("map_engine") ?: if (yandexKey.isNotBlank()) "yandex" else "maplibre"
             traffic = Prefs.getString("map_traffic") != "0"
+            carModel = Prefs.getString("car_model") ?: "suv"
+            customPhoto = Prefs.getString("custom_photo") != "0"
+            introUri = Prefs.getString("intro_uri")
             carView = Prefs.getString("car_view") ?: "side"
             wake = Prefs.getString("wake") == "1"
             hiddenQuick = Prefs.getString("hidden_quick")?.split(',')?.filter { it.isNotBlank() }?.toSet() ?: emptySet()
@@ -172,18 +191,34 @@ val NAV_APPS = listOf(
 
 fun isInstalled(ctx: Context, pkg: String) = runCatching { ctx.packageManager.getPackageInfo(pkg, 0); true }.getOrDefault(false)
 
-/** Seçilen dış uygulamada rota açar; olmadıysa false (SkyView haritası kullanılır) */
-fun openExternalRoute(ctx: Context, name: String, lat: Double, lon: Double): Boolean {
-    val (pkg, _) = NAV_APPS.firstOrNull { it.first == SkyPrefs.navProvider }?.second ?: return false
-    if (!isInstalled(ctx, pkg)) return false
-    val uri = when (SkyPrefs.navProvider) {
+internal fun preferredYandex(ctx: Context): String =
+    SkyPrefs.navProvider.takeIf { it == "yandexnavi" || it == "yandexmaps" }
+        ?: if (isInstalled(ctx, "ru.yandex.yandexnavi")) "yandexnavi" else "yandexmaps"
+
+// true also means the external request was handled by a prompt or an error.
+// Never substitute a traffic-free route after an explicit external selection.
+fun openExternalRoute(ctx: Context, name: String, lat: Double, lon: Double, provider: String = SkyPrefs.navProvider): Boolean {
+    val (pkg, label) = NAV_APPS.firstOrNull { it.first == provider }?.second ?: return false
+    if (!isInstalled(ctx, pkg)) {
+        val item = com.arabaos.launcher.update.CompanionApp.values().firstOrNull { it.pkg == pkg }
+        if (item != null) installRequest.value = item
+        else android.widget.Toast.makeText(ctx, "$label yüklü değil", android.widget.Toast.LENGTH_LONG).show()
+        return true
+    }
+    val uri = when (provider) {
         "yandexnavi" -> "yandexnavi://build_route_on_map?lat_to=$lat&lon_to=$lon"
         "yandexmaps" -> "yandexmaps://maps.yandex.ru/?rtext=~$lat,$lon&rtt=auto"
         else -> "google.navigation:q=$lat,$lon&mode=d"
     }
-    return runCatching {
-        ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(uri)).setPackage(pkg).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); true
-    }.getOrDefault(false)
+    runCatching {
+        ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(uri)).setPackage(pkg).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+    }.onSuccess {
+        com.arabaos.launcher.drive.Navigator.stop()
+        com.arabaos.launcher.data.Favorites.addRecent(name, lat, lon)
+    }.onFailure {
+        android.widget.Toast.makeText(ctx, "$label rota bağlantısını açamadı", android.widget.Toast.LENGTH_LONG).show()
+    }
+    return true
 }
 
 @Composable
@@ -251,6 +286,12 @@ fun SettingsPanel(onClose: () -> Unit, modifier: Modifier = Modifier) {
             }
             Section("Araç görseli") {
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Choice("Beyaz SUV", SkyPrefs.carModel == "suv" && !(SkyPrefs.customPhoto && CarPhoto.bitmap != null)) { SkyPrefs.selectCar("suv") }
+                    Choice("Beyaz sedan", SkyPrefs.carModel == "sedan" && !(SkyPrefs.customPhoto && CarPhoto.bitmap != null)) { SkyPrefs.selectCar("sedan") }
+                }
+                if (CarPhoto.bitmap != null) Choice("Kendi fotoğrafım", SkyPrefs.customPhoto) { SkyPrefs.usePhoto(true) }
+                IntroPicker()
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     Choice("Yandan (3B)", SkyPrefs.carView == "side") { SkyPrefs.saveCarView("side") }
                     Choice("Üstten", SkyPrefs.carView == "top") { SkyPrefs.saveCarView("top") }
                 }
@@ -312,11 +353,21 @@ fun SettingsPanel(onClose: () -> Unit, modifier: Modifier = Modifier) {
             }
             Section("Harici navigasyon uygulaması") {
                 Choice("SkyView içinde", SkyPrefs.navProvider == "skyayca") { SkyPrefs.saveNavProvider("skyayca") }
-                NAV_APPS.forEach { (key, app) ->
-                    val inst = isInstalled(ctx, app.first)
-                    Choice(app.second + if (inst) "" else " (araçta yüklü değil)", SkyPrefs.navProvider == key, enabled = inst) { SkyPrefs.saveNavProvider(key) }
+                var refresh by remember { mutableStateOf(0) }
+                androidx.lifecycle.compose.LifecycleResumeEffect(Unit) {
+                    refresh++
+                    onPauseOrDispose { }
                 }
-                Text("Harita her zaman SkyView'da açık kalır; aranan yere rota seçilen uygulamada başlar. Canlı trafik için yukarıdaki Yandex anahtarını girin.",
+                val provider = SkyPrefs.navProvider
+                NAV_APPS.forEach { (key, app) ->
+                    val inst = remember(refresh, provider, key) { isInstalled(ctx, app.first) }
+                    val item = com.arabaos.launcher.update.CompanionApp.values().firstOrNull { it.navKey == key }
+                    Choice(app.second + when { inst -> ""; item != null -> " · İndir ve kur"; else -> " (yüklü değil)" },
+                        inst && provider == key, enabled = inst || item != null) {
+                        if (inst) SkyPrefs.saveNavProvider(key) else installRequest.value = item
+                    }
+                }
+                Text("Harici uygulama rotayı kendi ekranında açar. Yandex uygulamaları için SkyView MapKit anahtarı gerekmez.",
                     fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             VoiceSection()

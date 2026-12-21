@@ -152,9 +152,10 @@ fun YandexMapScreen() {
     val navNow by com.arabaos.launcher.drive.Navigator.nav.collectAsState()
 
     fun routeTo(p: Point, name: String) {
+        results = emptyList()
+        if (openExternalRoute(context, name, p.latitude, p.longitude)) return
         val here = SpeedRepo.position.value
         if (here == null) { Toast.makeText(context, "Rota için konum bekleniyor (GPS)", Toast.LENGTH_SHORT).show(); return }
-        results = emptyList()
         YandexNav.route(context, Point(here.latitude, here.longitude), p, name)
     }
     st.onLongTap = { p -> routeTo(p, "Seçilen nokta") }
@@ -172,16 +173,17 @@ fun YandexMapScreen() {
         st.parkLayer = map.mapObjects.addCollection()
         // 3B binalar: bu MapKit sürümünde varsa açılır (yoksa sessizce geçilir)
         runCatching { map.javaClass.getMethod("setModelsEnabled", Boolean::class.javaPrimitiveType).invoke(map, true) }
-        val car = ContextCompat.getDrawable(context, R.drawable.ic_nav_car)?.toBitmap()
-        st.placemark = map.mapObjects.addPlacemark().apply {
-            if (car != null) setIcon(ImageProvider.fromBitmap(car), IconStyle().setRotationType(RotationType.ROTATE).setFlat(true).setScale(0.8f).setZIndex(10f))
-            isVisible = false
-        }
+        st.placemark = map.mapObjects.addPlacemark().apply { isVisible = false }
         onDispose {
             map.removeCameraListener(st.cameraRef)
             map.removeInputListener(st.inputRef)
             mapView.onStop(); MapKitFactory.getInstance().onStop()
         }
+    }
+    LaunchedEffect(SkyPrefs.carModel) {
+        val car = VehicleArt.bitmap(context, SkyPrefs.carModel, top = true, marker = true)
+        st.placemark?.setIcon(ImageProvider.fromBitmap(car), IconStyle().setRotationType(RotationType.ROTATE)
+            .setFlat(false).setScale(1f).setZIndex(20f))
     }
     LaunchedEffect(night) { mapView.mapWindow.map.isNightModeEnabled = night }
     LaunchedEffect(SkyPrefs.traffic) { st.traffic?.setTrafficVisible(SkyPrefs.traffic) }
@@ -227,6 +229,21 @@ fun YandexMapScreen() {
         }
     }
     fun area(): Geometry = VisibleRegionUtils.toPolygon(mapView.mapWindow.map.visibleRegion)
+    var searching by remember { mutableStateOf(false) }
+    fun submitSearch() {
+        val q = query.trim()
+        if (q.isBlank() || searching) return
+        searching = true
+        results = emptyList()
+        YandexNav.search(context, q, area()) {
+            searching = false
+            if (q == query.trim()) {
+                results = it
+                if (it.isEmpty() && YandexNav.status.value == null)
+                    Toast.makeText(context, "Bulunamadı", Toast.LENGTH_SHORT).show()
+            }
+        }
+    }
 
     Box(Modifier.fillMaxSize()) {
         AndroidView({ mapView }, Modifier.fillMaxSize())
@@ -309,15 +326,9 @@ fun YandexMapScreen() {
                 }) { Text("Yandex 3B takip") }
                 TextButton(onClick = {
                     routes.getOrNull(sel)?.route?.geometry?.points?.lastOrNull()?.let { p ->
-                        val uri = android.net.Uri.parse("yandexnavi://build_route_on_map?lat_to=${p.latitude}&lon_to=${p.longitude}")
-                        runCatching {
-                            context.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, uri)
-                                .setPackage("ru.yandex.yandexnavi"))
-                        }.onFailure {
-                            Toast.makeText(context, "Yandex Navigasyon açılamadı. Uygulamayı yükleyin.", Toast.LENGTH_LONG).show()
-                        }
+                        openExternalRoute(context, dest ?: "Hedef", p.latitude, p.longitude, preferredYandex(context))
                     }
-                }) { Text("Yandex Navi") }
+                }) { Text("Yandex’te aç") }
             }
             if (routes.isNotEmpty()) Text("Seçilen Yandex rotası izlenir. Sesli tarif için Yandex Navigasyon uygulamasını açın.", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
@@ -331,10 +342,14 @@ fun YandexMapScreen() {
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
                 val favs by com.arabaos.launcher.data.Favorites.list.collectAsState()
                 favs.take(3).forEach { f -> FilledTonalButton(onClick = { routeTo(Point(f.lat, f.lon), f.label) }) { Text(f.label) } }
-                OutlinedTextField(query, { query = it }, singleLine = true, placeholder = { Text("Varış noktası ara (ya da haritaya uzun basın)") },
+                OutlinedTextField(query, { query = it; results = emptyList() }, singleLine = true,
+                    keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(imeAction = androidx.compose.ui.text.input.ImeAction.Search),
+                    keyboardActions = androidx.compose.foundation.text.KeyboardActions(onSearch = { submitSearch() }),
+                    placeholder = { Text("Varış noktası ara (ya da haritaya uzun basın)") },
                     modifier = Modifier.weight(1f).clip(RoundedCornerShape(12.dp)).background(MaterialTheme.colorScheme.surface.copy(alpha = 0.9f)),
                     trailingIcon = {
-                        IconButton(onClick = { if (query.isNotBlank()) YandexNav.search(context, query, area()) { results = it; if (it.isEmpty() && YandexNav.status.value == null) Toast.makeText(context, "Bulunamadı", Toast.LENGTH_SHORT).show() } }) {
+                        if (searching) androidx.compose.material3.CircularProgressIndicator(Modifier.size(22.dp))
+                        else IconButton(onClick = { submitSearch() }) {
                             Icon(Icons.Filled.Search, "Ara")
                         }
                     })

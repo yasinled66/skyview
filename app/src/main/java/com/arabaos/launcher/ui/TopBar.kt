@@ -163,7 +163,9 @@ fun TopBar(tab: Tab, onTab: (Tab) -> Unit, showGear: Boolean = true) {
         IconBtn(if (ThemeState.night) Icons.Filled.DarkMode else Icons.Filled.LightMode, if (ThemeState.night) "Gece" else "Gündüz") { ThemeState.toggle() }
         StatusStrip(veh)
         // Vites normalde sol panelde büyük gösterilir; panel kapalıyken burada
-        if (showGear) GearPill(veh.gear.takeIf { com.arabaos.launcher.telemetry.DashboardLayout.showsValue(com.arabaos.launcher.car.VehicleRepo.dataStatus(veh)) })
+        if (showGear) GearPill(com.arabaos.launcher.telemetry.DashboardLayout.displayGear(veh.gear,
+            com.arabaos.launcher.car.VehicleRepo.dataStatus(veh),
+            maxOf(com.arabaos.launcher.drive.SpeedRepo.state.collectAsState().value.kmh ?: 0, veh.speedKmh ?: 0)))
     }
 
     pickerFor?.let { key ->

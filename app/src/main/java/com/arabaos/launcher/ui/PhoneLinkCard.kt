@@ -194,17 +194,15 @@ fun PhoneRouteDialog(onShowMap: () -> Unit) {
         text = { Text("${req.name}\nGönderen: ${req.from}") },
         confirmButton = {
             Button(onClick = {
-                com.arabaos.launcher.drive.Navigator.plan(req.name, req.lat, req.lon)
+                if (!openExternalRoute(context, req.name, req.lat, req.lon))
+                    com.arabaos.launcher.drive.Navigator.plan(req.name, req.lat, req.lon)
                 PhoneLink.dismissRoute(); onShowMap()
             }) { Text("Haritada göster") }
         },
         dismissButton = {
             Row {
                 TextButton(onClick = {
-                    val ok = runCatching {
-                        context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("yandexnavi://build_route_on_map?lat_to=${req.lat}&lon_to=${req.lon}")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-                    }.isSuccess
-                    if (!ok) Toast.makeText(context, "Yandex Navigasyon yüklü değil", Toast.LENGTH_LONG).show()
+                    openExternalRoute(context, req.name, req.lat, req.lon, preferredYandex(context))
                     PhoneLink.dismissRoute()
                 }) { Text("Yandex'te aç") }
                 TextButton(onClick = { PhoneLink.dismissRoute() }) { Text("Yok say") }

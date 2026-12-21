@@ -72,6 +72,7 @@ object YandexNav {
 
     fun route(context: Context, from: Point, to: Point, name: String) {
         if (!init(context)) { status.value = "Yandex rota servisi açılamadı"; return }
+        clear()
         destName.value = name; destPoint = to; status.value = "Rota hesaplanıyor…"
         val router = DirectionsFactory.getInstance().createDrivingRouter(DrivingRouterType.COMBINED)
         val points = listOf(
@@ -84,7 +85,7 @@ object YandexNav {
                 _routes.value = list.map { r ->
                     val w = r.metadata.weight
                     RouteInfo(r, w.distance.text, Math.round(w.time.value / 60).toInt(), Math.round(w.timeWithTraffic.value / 60).toInt())
-                }
+                }.sortedBy { it.route.metadata.weight.timeWithTraffic.value }
                 selected.value = 0
                 status.value = if (list.isEmpty()) "Rota bulunamadı" else null
             }
@@ -94,7 +95,7 @@ object YandexNav {
         })
     }
 
-    fun clear() { drivingSession?.cancel(); _routes.value = emptyList(); destName.value = null; status.value = null }
+    fun clear() { drivingSession?.cancel(); drivingSession = null; destPoint = null; _routes.value = emptyList(); destName.value = null; status.value = null }
 
     /** Metinle yer arar (görünen bölgede ve çevresinde) */
     fun search(context: Context, text: String, area: Geometry, done: (List<Place>) -> Unit) {

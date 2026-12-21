@@ -1,6 +1,7 @@
 package com.arabaos.launcher.ui
 
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.size
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.draw.shadow
 import androidx.compose.foundation.layout.widthIn
@@ -76,9 +77,6 @@ import androidx.compose.ui.graphics.Color
 import org.maplibre.android.camera.CameraPosition
 import org.maplibre.android.camera.CameraUpdateFactory
 import org.maplibre.android.geometry.LatLng
-import org.maplibre.android.location.LocationComponentActivationOptions
-import org.maplibre.android.location.modes.CameraMode
-import org.maplibre.android.location.modes.RenderMode
 import org.maplibre.android.maps.MapLibreMap
 import org.maplibre.android.maps.MapLibreMapOptions
 import org.maplibre.android.maps.MapView
@@ -92,34 +90,20 @@ private fun hasLocation(ctx: Context) =
     ContextCompat.checkSelfPermission(ctx, Manifest.permission.ACCESS_FINE_LOCATION) ==
         PackageManager.PERMISSION_GRANTED
 
-@SuppressLint("MissingPermission")
 private fun enableLocation(ctx: Context, map: MapLibreMap, style: Style) {
     if (!hasLocation(ctx)) return
-    val lc = map.locationComponent
-    // Haritanın kendi konum kaynağı yerine hız göstergesiyle aynı GPS verisi kullanılır (aşağıda beslenir)
-    // Mavi ok yerine küçük beyaz araç simgesi; sürüş yönüne göre döner
-    val opts = org.maplibre.android.location.LocationComponentOptions.builder(ctx)
-        .gpsDrawable(com.arabaos.launcher.R.drawable.ic_nav_car)
-        .foregroundDrawable(com.arabaos.launcher.R.drawable.ic_nav_car)
-        .bearingDrawable(com.arabaos.launcher.R.drawable.ic_nav_car)
-        .accuracyAlpha(0.12f)
-        .build()
-    lc.activateLocationComponent(
-        LocationComponentActivationOptions.builder(ctx, style).locationComponentOptions(opts).useDefaultLocationEngine(false).build()
-    )
-    lc.isLocationComponentEnabled = true
-    lc.renderMode = RenderMode.GPS
-    SpeedRepo.position.value?.let { lc.forceLocationUpdate(it) }
-    applyMapMode(map)
+    style.addImage("skyview-car", VehicleArt.bitmap(ctx, SkyPrefs.carModel, top = true, marker = true))
+    val route = com.arabaos.launcher.drive.Navigator.nav.value?.route ?: com.arabaos.launcher.drive.Navigator.preview.value
+    drawRoute(map, route?.points)
+    drawMe(map, SpeedRepo.position.value)
+    if (com.arabaos.launcher.drive.Navigator.preview.value == null) applyMapMode(map)
 }
 
-/** Ayardaki harita görünümünü uygular: yön yukarı, kuzey yukarı ya da 3B (yön yukarı, eğik) */
 /** Kamera aracı takip ediyor mu (elle kaydırınca durur, Konumum/20 sn sonra yeniden başlar) */
 private object MapFollow { @Volatile var on = true; var bearing = 0.0 }
 
 private fun applyMapMode(map: MapLibreMap, animate: Boolean = true) {
     // Kamera kütüphanenin takip modu yerine burada her konumda aracın üstüne taşınır (daha güvenilir)
-    if (map.locationComponent.isLocationComponentActivated) run { map.locationComponent.cameraMode = CameraMode.NONE; MapFollow.on = false }
     MapFollow.on = true
     followTo(map, SpeedRepo.position.value, if (animate) 800 else 0)
 }
@@ -206,7 +190,7 @@ fun MapScreen(showSpeed: Boolean) {
     }
 
     // Stil: gündüz/gece değişince yeniden yükle; konum izni gelince konumu aç
-    LaunchedEffect(mapRef, night, granted) {
+    LaunchedEffect(mapRef, night, granted, SkyPrefs.carModel) {
         val map = mapRef ?: return@LaunchedEffect
         mapError = null
         if (usingFallback) map.setStyle(fallbackStyle(night)) { style -> enableLocation(context, map, style) }
@@ -228,7 +212,6 @@ fun MapScreen(showSpeed: Boolean) {
         while (true) {
             kotlinx.coroutines.delay(20_000)
             val map = mapRef ?: continue
-            val lc = map.locationComponent
             val busy = results.isNotEmpty() || pressed != null || searchFocused ||
                 (com.arabaos.launcher.drive.Navigator.preview.value != null && com.arabaos.launcher.drive.Navigator.nav.value == null)
             if (!busy && !MapFollow.on && SpeedRepo.position.value != null) applyMapMode(map)
@@ -240,11 +223,8 @@ fun MapScreen(showSpeed: Boolean) {
         val map = mapRef ?: return@LaunchedEffect
         var zoomed = false
         SpeedRepo.position.collect { loc ->
+            drawMe(map, loc)
             if (loc == null) return@collect
-            val active = map.locationComponent.isLocationComponentActivated
-            if (active) map.locationComponent.forceLocationUpdate(loc)
-            // Araç simgesi varken eski turuncu nokta çizilmez
-            drawMe(map, if (active) null else loc.latitude, if (active) null else loc.longitude)
             if (!zoomed) { zoomed = true; MapFollow.on = true }
             followTo(map, loc)
         }
@@ -259,10 +239,10 @@ fun MapScreen(showSpeed: Boolean) {
         // Stil tam yüklenince çiz (yüklenmeden çizilen rota görünmüyordu)
         map.getStyle { _ ->
             runCatching { drawRoute(map, pts) }.onFailure { android.util.Log.w("SkyAyca", "rota çizilemedi", it) }
-            SpeedRepo.position.value?.let { if (!map.locationComponent.isLocationComponentActivated) runCatching { drawMe(map, it.latitude, it.longitude) } }
+            drawMe(map, SpeedRepo.position.value)
             // Önizlemede rotanın tamamı (konumum + varış) ekrana sığsın
             if (nav == null && !pts.isNullOrEmpty()) {
-                if (map.locationComponent.isLocationComponentActivated) run { map.locationComponent.cameraMode = CameraMode.NONE; MapFollow.on = false }
+                MapFollow.on = false
                 val b = org.maplibre.android.geometry.LatLngBounds.Builder()
                 pts.forEach { b.include(LatLng(it.second, it.first)) }
                 SpeedRepo.position.value?.let { b.include(LatLng(it.latitude, it.longitude)) }
@@ -270,11 +250,12 @@ fun MapScreen(showSpeed: Boolean) {
             }
         }
     }
-    LaunchedEffect(nav != null) {
-        val lc = mapRef?.locationComponent ?: return@LaunchedEffect
-        if (lc.isLocationComponentActivated) mapRef?.let { m ->
-            if (nav != null) m.animateCamera(CameraUpdateFactory.zoomTo(17.0), 600)
-            applyMapMode(m)
+    LaunchedEffect(mapRef, nav != null) {
+        val map = mapRef ?: return@LaunchedEffect
+        if (nav != null) {
+            SkyPrefs.saveMapMode("3d")
+            map.moveCamera(CameraUpdateFactory.zoomTo(17.0))
+            applyMapMode(map)
         }
     }
 
@@ -299,17 +280,23 @@ fun MapScreen(showSpeed: Boolean) {
         }
     }
 
+    var searchId by remember { mutableStateOf(0) }
+    var searching by remember { mutableStateOf(false) }
     fun runSearch() {
         val q = query.trim()
-        if (q.length < 2) return
+        if (q.length < 2 || searching) return
         focus.clearFocus()
+        val id = ++searchId
+        searching = true
+        results = emptyList()
         scope.launch {
-            runCatching { PlaceSearch.search(q) }
-                .onSuccess {
-                    results = it
-                    if (it.isEmpty()) Toast.makeText(context, "Sonuç bulunamadı", Toast.LENGTH_SHORT).show()
-                }
-                .onFailure { Toast.makeText(context, "Arama yapılamadı (internet?)", Toast.LENGTH_SHORT).show() }
+            val result = runCatching { PlaceSearch.search(q) }
+            if (id != searchId) return@launch
+            searching = false
+            result.onSuccess {
+                results = it
+                if (it.isEmpty()) Toast.makeText(context, "Sonuç bulunamadı", Toast.LENGTH_SHORT).show()
+            }.onFailure { Toast.makeText(context, "Arama yapılamadı. İnterneti kontrol edin.", Toast.LENGTH_SHORT).show() }
         }
     }
 
@@ -318,12 +305,12 @@ fun MapScreen(showSpeed: Boolean) {
         val map = mapRef ?: return
         results = emptyList()
         query = p.name.substringBefore(',')
-        if (map.locationComponent.isLocationComponentActivated) run { map.locationComponent.cameraMode = CameraMode.NONE; MapFollow.on = false }
+        searchId++; searching = false
+        if (openExternalRoute(context, p.name, p.lat, p.lon)) return
+        MapFollow.on = false
         marker?.let { map.removeMarker(it) }
         marker = map.addMarker(MarkerOptions().position(LatLng(p.lat, p.lon)).title(p.name))
         map.animateCamera(CameraUpdateFactory.newLatLngZoom(LatLng(p.lat, p.lon), 13.0), 1200)
-        // Ayarlarda Yandex/Google seçiliyse rota o uygulamada açılır; açılamazsa SkyView rotası
-        if (SkyPrefs.navProvider != "skyayca" && openExternalRoute(context, p.name, p.lat, p.lon)) return
         com.arabaos.launcher.drive.Navigator.plan(p.name, p.lat, p.lon)
     }
 
@@ -351,10 +338,10 @@ fun MapScreen(showSpeed: Boolean) {
                 val map = mapRef ?: return@SquareButton
                 if (!granted) {
                     permLauncher.launch(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION))
-                } else if (map.locationComponent.isLocationComponentActivated) {
+                } else if (SpeedRepo.position.value != null) {
                     map.animateCamera(CameraUpdateFactory.zoomTo(16.0))
                     applyMapMode(map)
-                } else if (SpeedRepo.position.value == null) {
+                } else {
                     Toast.makeText(context, "Konum henüz alınamadı (GPS bekleniyor)", Toast.LENGTH_SHORT).show()
                 }
             }
@@ -466,13 +453,16 @@ fun MapScreen(showSpeed: Boolean) {
             }
             OutlinedTextField(
                 value = query,
-                onValueChange = { query = it },
+                onValueChange = { searchId++; searching = false; results = emptyList(); query = it },
                 singleLine = true,
                 placeholder = { Text("Varış noktası ara") },
-                leadingIcon = { Icon(Icons.Filled.Search, null) },
+                leadingIcon = {
+                    if (searching) androidx.compose.material3.CircularProgressIndicator(Modifier.size(22.dp))
+                    else IconButton(onClick = { runSearch() }) { Icon(Icons.Filled.Search, "Ara") }
+                },
                 trailingIcon = {
                     if (query.isNotEmpty()) IconButton(onClick = {
-                        query = ""
+                        searchId++; searching = false; query = ""
                         results = emptyList()
                         marker?.let { m -> mapRef?.removeMarker(m) }
                         marker = null

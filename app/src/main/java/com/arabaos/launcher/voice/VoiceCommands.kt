@@ -94,6 +94,7 @@ object VoiceCommands {
         val f = com.arabaos.launcher.data.Favorites.list.value.firstOrNull { it.label == label }
             ?: return "$label adresi kayıtlı değil. Haritada yeri arayıp \"$label yap\"a basın"
         openTab(Tab.Map)
+        if (com.arabaos.launcher.ui.openExternalRoute(context, f.name, f.lat, f.lon)) return "Harici navigasyon seçildi"
         com.arabaos.launcher.drive.Navigator.plan(f.name, f.lat, f.lon)
         return "${label} için rota hesaplanıyor"
     }
@@ -109,7 +110,7 @@ object VoiceCommands {
             val p = runCatching { com.arabaos.launcher.info.PlaceSearch.search(name).firstOrNull() }.getOrNull()
                 ?: runCatching { if (raw != name) com.arabaos.launcher.info.PlaceSearch.search(raw).firstOrNull() else null }.getOrNull()
             if (p == null) Speaker.say("$name bulunamadı")
-            else { com.arabaos.launcher.drive.Navigator.plan(p.name, p.lat, p.lon); Speaker.say(p.name.substringBefore(',') + " için rota hesaplandı") }
+            else if (!com.arabaos.launcher.ui.openExternalRoute(context, p.name, p.lat, p.lon)) { com.arabaos.launcher.drive.Navigator.plan(p.name, p.lat, p.lon); Speaker.say(p.name.substringBefore(',') + " için rota hesaplandı") }
         }
         return "$name aranıyor"
     }

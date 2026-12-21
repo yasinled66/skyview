@@ -116,7 +116,7 @@ fun DashboardPanel(modifier: Modifier = Modifier) {
     val veh by VehicleRepo.state.collectAsState()
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
         if (uri != null) scope.launch {
-            runCatching { CarPhoto.set(context, uri) }
+            runCatching { CarPhoto.set(context, uri); SkyPrefs.usePhoto(true) }
                 .onFailure { Toast.makeText(context, "Fotoğraf okunamadı", Toast.LENGTH_SHORT).show() }
         }
     }
@@ -147,8 +147,10 @@ fun DashboardPanel(modifier: Modifier = Modifier) {
             Spacer(Modifier.weight(1f))
             LimitSign(speed.limit, 48)
         }
-        GearPill(veh.gear.takeIf { shows }, big = true)
-        if (shows && st != Status.LIVE && veh.gear != null) Text("Vites: " + Layout.statusLabel(st), fontSize = 11.sp, color = statusColor(st))
+        val gear = Layout.displayGear(veh.gear, st, maxOf(speed.kmh ?: 0, veh.speedKmh ?: 0))
+        GearPill(gear, big = true)
+        if (gear == null) Text("Vites okunamadı" + if (st == Status.LIVE) "" else " · " + Layout.statusLabel(st),
+            fontSize = 11.sp, color = statusColor(st))
         Column(Modifier.fillMaxWidth().weight(1f).verticalScroll(rememberScrollState()),
             horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)) {
         val car: @Composable (Modifier) -> Unit = { m -> Box(
@@ -156,10 +158,11 @@ fun DashboardPanel(modifier: Modifier = Modifier) {
                 .background(Brush.radialGradient(listOf(SkyCyan.copy(alpha = .16f), Color.Transparent), radius = with(androidx.compose.ui.platform.LocalDensity.current) { 135.dp.toPx() }))
                 .clickable { picker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) },
             contentAlignment = Alignment.Center) {
-            val photo = CarPhoto.bitmap
-            if (photo != null) Image(photo, "Araç", Modifier.fillMaxSize(), contentScale = ContentScale.Fit)
-            else if (SkyPrefs.carView == "side") Image(androidx.compose.ui.res.painterResource(com.arabaos.launcher.R.drawable.car_side), "Araç", Modifier.fillMaxSize())
-            else TopDownCar(Modifier.fillMaxHeight())
+            val photo = CarPhoto.bitmap.takeIf { SkyPrefs.customPhoto }
+            val image = photo ?: androidx.compose.runtime.remember(SkyPrefs.carModel, SkyPrefs.carView) {
+                VehicleArt.bitmap(context, SkyPrefs.carModel, SkyPrefs.carView == "top").asImageBitmap()
+            }
+            Image(image, "Araç", Modifier.fillMaxSize(), contentScale = ContentScale.Fit)
         } }
         val ring: @Composable () -> Unit = { SocRing(veh.socPct.takeIf { shows }, charging && shows, Modifier.size(138.dp), plugged && shows, st) }
         // Geniş panelde (harita ekranı) araç ve batarya yan yana, dar panelde alt alta

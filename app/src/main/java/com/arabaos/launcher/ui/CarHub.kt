@@ -164,12 +164,13 @@ fun TelemetryScreen() {
                 if (v.rangeEstimated) "araç menzili okunamadı; tahmini ≈${v.rangeKm} km yalnızca ana ekranda" else src)
             ValueRow("Anlık batarya gücü", d(v.chargeKw?.let { String.format(TR, "%.1f kW", it) }), "EV_BATTERY_INSTANTANEOUS_CHARGE_RATE")
             ValueRow("Şarj durumu", d(when { (v.chargeKw ?: 0f) > 0.1f -> "şarj oluyor"; v.chargePortConnected == true -> "kablo takılı"; v.chargePortConnected == false -> "kablo takılı değil"; else -> null }), src)
-            ValueRow("Vites", d(v.gear), "ham: ${VehicleRepo.lastGearRaw}")
+            ValueRow("Vites", Layout.displayGear(v.gear, st, v.speedKmh), "ham: ${VehicleRepo.lastGearRaw}")
             ValueRow("Hız (araç)", d(v.speedKmh?.let { "$it km/sa" }), src)
             ValueRow("Toplam km", d(v.odometerKm?.let { "$it km" }), src)
             ValueRow("Dış sıcaklık", d(v.outsideC?.let { String.format(TR, "%.1f °C", it) }), src)
         }
-        GearCalibration(v.gear)
+        if (st == com.arabaos.launcher.telemetry.DataStatus.LIVE) GearCalibration(v.gear)
+        else Text("Vites kalibrasyonu için doğrulanmış canlı araç verisi gerekli.")
         SensorTable()
         Section("Ayrıntılı değerler") {
             Text("Android 9'un standart araç arayüzü bunları vermez. Aracın kendi ekranında gördüğünüz değeri yazın; SkyView aracın verilerinde (ADB ile, yalnızca okuyarak) eşleşeni arar, siz seçerseniz gösterir. Değer uydurulmaz.",

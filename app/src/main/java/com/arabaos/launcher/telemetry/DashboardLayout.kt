@@ -24,6 +24,10 @@ object DashboardLayout {
     }
 
     /** Değerin ekranda gösterilebildiği durumlar; diğerlerinde "—" */
+    fun displayGear(gear: String?, status: DataStatus, speedKmh: Int?): String? =
+        gear?.takeIf { status == DataStatus.LIVE && it in listOf("P", "R", "N", "D") &&
+            !(it == "P" && (speedKmh ?: 0) > 3) }
+
     fun showsValue(status: DataStatus) =
         status == DataStatus.LIVE || status == DataStatus.SIMULATED || status == DataStatus.UNVERIFIED
 
