@@ -4,7 +4,7 @@ cd out
 sha256sum -c SHA256SUMS.txt
 [[ $(adb shell getprop ro.build.version.sdk | tr -d '\r') == "$API" ]]
 pkg=com.arabaos.launcher
-adb install "$APK"
+adb install -g "$APK"
 adb logcat -c
 adb shell am start -W -n "$pkg/.MainActivity" | tee launch.txt
 grep -q 'Status: ok' launch.txt
