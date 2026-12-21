@@ -41,6 +41,11 @@ jobs:
         with:
           gradle-version: "8.11.1"
 
+      - name: Add x86_64 ABI while retaining production network security
+        run: |
+          sed -i 's/if (project.hasProperty("emulator")) abiFilters/abiFilters/' app/build.gradle.kts
+          grep -F '            abiFilters += "x86_64"' app/build.gradle.kts
+
       - name: İmza anahtarını hazırla
         env:
           KS_B64: ${{ secrets.SKYVIEW_KEYSTORE_BASE64 }}
@@ -63,7 +68,7 @@ jobs:
           SKYVIEW_KEY_ALIAS: ${{ secrets.SKYVIEW_KEY_ALIAS }}
           SKYVIEW_KEY_PASSWORD: ${{ secrets.SKYVIEW_KEY_PASSWORD }}
         run: |
-          gradle --no-daemon assembleRelease -Pemulator
+          gradle --no-daemon assembleRelease
           cp app/build/outputs/apk/release/app-release.apk "out/SkyView-$VERSION_NAME.apk"
 
       - name: Android 9 APK (targetSdk 28)
@@ -73,7 +78,7 @@ jobs:
           SKYVIEW_KEY_ALIAS: ${{ secrets.SKYVIEW_KEY_ALIAS }}
           SKYVIEW_KEY_PASSWORD: ${{ secrets.SKYVIEW_KEY_PASSWORD }}
         run: |
-          gradle --no-daemon assembleRelease -Pemulator -Ptarget28
+          gradle --no-daemon assembleRelease -Ptarget28
           cp app/build/outputs/apk/release/app-release.apk "out/SkyView-$VERSION_NAME-a9.apk"
 
       - name: Paket adı ve imzayı doğrula
