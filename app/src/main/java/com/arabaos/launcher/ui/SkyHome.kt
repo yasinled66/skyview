@@ -1,5 +1,6 @@
 package com.arabaos.launcher.ui
 
+import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
@@ -106,6 +107,7 @@ fun NavRail(tab: Tab, onTab: (Tab) -> Unit, listening: Boolean, onMic: () -> Uni
         NavItem(Icons.Filled.Home, "Harita", tab == Tab.Map && !radioOpen && !settingsOpen) { onTab(Tab.Map) }
         NavItem(Icons.Filled.Radio, "Radyo", radioOpen && !settingsOpen) { onTab(Tab.Radio) }
         NavItem(Icons.Filled.MusicNote, "Medya", tab == Tab.Music) { onTab(Tab.Music) }
+        NavItem(Icons.Filled.PlayArrow, "YT Music", false) { openYouTubeMusic(context) }
         NavItem(Icons.Filled.DirectionsCar, "Araç", tab == Tab.Car) { onTab(Tab.Car) }
         NavItem(Icons.Filled.Apps, "Uygulama", tab == Tab.Apps) { onTab(Tab.Apps) }
         NavItem(Icons.Filled.Settings, "Ayarlar", settingsOpen, onSettings)

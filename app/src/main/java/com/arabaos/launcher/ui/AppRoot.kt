@@ -151,8 +151,6 @@ fun AppRoot() {
                 Modifier.weight(1f).padding(horizontal = 8.dp),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                NavRail(tab, { t -> if (t == Tab.Radio) { radioOpen = !radioOpen; settingsOpen = false } else { tab = t; if (t == Tab.Map) { radioOpen = false; settingsOpen = false } } }, listening, onMic,
-                    radioOpen = radioOpen, settingsOpen = settingsOpen, onSettings = { settingsOpen = !settingsOpen; radioOpen = false })
                 if (settingsOpen) SettingsPanel(onClose = { settingsOpen = false }, modifier = Modifier.width(dashWidth.coerceAtLeast(400.dp)).fillMaxHeight())
                 else if (radioOpen) RadioPanel(onClose = { radioOpen = false }, modifier = Modifier.width(dashWidth.coerceAtLeast(380.dp)).fillMaxHeight())
                 else if (showDashboard) DashboardPanel(Modifier.width(dashWidth).fillMaxHeight())
@@ -171,14 +169,16 @@ fun AppRoot() {
                     UpdateBanner(Modifier.align(Alignment.TopEnd).padding(16.dp), visible = tab != Tab.Car) // Araç ekranında kendi kartı var
                     PhoneRouteDialog(onShowMap = { tab = Tab.Map })
                 }
+                NavRail(tab, { t -> if (t == Tab.Radio) { radioOpen = !radioOpen; settingsOpen = false } else { tab = t; if (t == Tab.Map) { radioOpen = false; settingsOpen = false } } }, listening, onMic,
+                    radioOpen = radioOpen, settingsOpen = settingsOpen, onSettings = { settingsOpen = !settingsOpen; radioOpen = false })
             }
 
             // Haritada: solda kısa medya çubuğu (en çok 640 dp), sağda tek sıra kısayol; diğer ekranlarda yalnızca kısayol
-            if (tab == Tab.Map) androidx.compose.foundation.layout.Row(Modifier.padding(start = 94.dp, end = 8.dp, top = 6.dp), horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp)) {
+            if (tab == Tab.Map) androidx.compose.foundation.layout.Row(Modifier.padding(start = 8.dp, end = 94.dp, top = 6.dp), horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp)) {
                 MediaCard(Modifier.width(mediaWidth), onRadio = { radioOpen = true; settingsOpen = false }, onMusic = { tab = Tab.Music })
                 QuickRow(Modifier.weight(1f), narrow = true)
-            } else QuickRow(Modifier.padding(start = 94.dp, end = 8.dp, top = 8.dp))
-            ClimateBar(Modifier.padding(start = 94.dp, end = 8.dp, top = 8.dp, bottom = 8.dp)) { CarHubState.sub = "klima"; tab = Tab.Car }
+            } else QuickRow(Modifier.padding(start = 8.dp, end = 94.dp, top = 8.dp))
+            ClimateBar(Modifier.padding(start = 8.dp, end = 94.dp, top = 8.dp, bottom = 8.dp)) { CarHubState.sub = "klima"; tab = Tab.Car }
         }
 
         SkyViewSplash()

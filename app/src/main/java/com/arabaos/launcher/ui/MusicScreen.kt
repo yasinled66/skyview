@@ -190,7 +190,8 @@ private fun LocalMusicButton() {
 private fun SourceButton(label: String, pkg: String, webUrl: String) {
     val context = LocalContext.current
     FilledTonalButton(onClick = {
-        if (!AppRepo.launch(context, pkg)) {
+        if (pkg == AppRepo.YT_MUSIC) openYouTubeMusic(context)
+        else if (!AppRepo.launch(context, pkg)) {
             // Uygulama yoksa web oynatıcısı (hesapla giriş yapılır, hatırlanır)
             Toast.makeText(context, "$label uygulaması yok, web oynatıcısı açılıyor", Toast.LENGTH_SHORT).show()
             WebPlayerActivity.open(context, webUrl)
@@ -269,5 +270,15 @@ fun NowPlayingCard(big: Boolean, modifier: Modifier = Modifier) {
             Icon(if (n?.isPlaying == true) Icons.Filled.Pause else Icons.Filled.PlayArrow, "Oynat/Duraklat")
         }
         IconButton(onClick = MediaRepo::next) { Icon(Icons.Filled.SkipNext, "Sonraki") }
+    }
+}
+
+
+internal fun openYouTubeMusic(context: android.content.Context) {
+    if (runCatching { AppRepo.launch(context, AppRepo.YT_MUSIC) }.getOrDefault(false)) return
+    val intent = android.content.Intent(android.content.Intent.ACTION_VIEW,
+        android.net.Uri.parse("https://music.youtube.com/"))
+    runCatching { context.startActivity(intent) }.onFailure {
+        Toast.makeText(context, "YouTube Music veya bir tarayıcı yükleyin", Toast.LENGTH_LONG).show()
     }
 }

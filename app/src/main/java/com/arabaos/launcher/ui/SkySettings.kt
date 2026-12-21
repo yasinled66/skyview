@@ -281,11 +281,49 @@ fun SettingsPanel(onClose: () -> Unit, modifier: Modifier = Modifier) {
                 var key by remember { mutableStateOf(SkyPrefs.yandexKey) }
                 var show by remember { mutableStateOf(false) }
                 androidx.compose.material3.OutlinedTextField(
-                    key, { v -> key = v.trim(); SkyPrefs.saveYandexKey(key) },
+                    key, { v -> key = v.trim() },
                     label = { Text("Yandex MapKit anahtarı") }, singleLine = true, modifier = Modifier.fillMaxWidth(),
                     visualTransformation = if (show) androidx.compose.ui.text.input.VisualTransformation.None else androidx.compose.ui.text.input.PasswordVisualTransformation(),
                     trailingIcon = { androidx.compose.material3.TextButton(onClick = { show = !show }) { Text(if (show) "Gizle" else "Göster") } },
                 )
+                val scope = rememberCoroutineScope()
+                val importer = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+                    if (uri != null) scope.launch {
+                        val value = withContext(Dispatchers.IO) {
+                            runCatching {
+                                ctx.contentResolver.openInputStream(uri)?.bufferedReader()?.use { reader ->
+                                    val buf = CharArray(129)
+                                    var count = 0
+                                    while (count < buf.size) {
+                                        val c = reader.read()
+                                        if (c == -1) break
+                                        buf[count++] = c.toChar()
+                                    }
+                                    String(buf, 0, count).trim()
+                                }
+                            }.getOrNull()
+                        }
+                        if (value != null && validMapKey(value)) key = value
+                        else android.widget.Toast.makeText(ctx, "Geçerli bir anahtar dosyası seçin", android.widget.Toast.LENGTH_LONG).show()
+                    }
+                }
+                FilledTonalButton(onClick = {
+                    runCatching { importer.launch(arrayOf("text/plain")) }.onFailure {
+                        android.widget.Toast.makeText(ctx, "Dosya seçici bulunamadı", android.widget.Toast.LENGTH_SHORT).show()
+                    }
+                }) { Text("Telefondan aktarılan .txt dosyasını seç") }
+                FilledTonalButton(enabled = validMapKey(key), onClick = {
+                    SkyPrefs.saveYandexKey(key)
+                    SkyPrefs.saveMapMode("3d")
+                    SkyPrefs.saveTraffic(true)
+                    SkyPrefs.saveMapEngine("yandex")
+                    onClose()
+                }) { Text("Kaydet ve Yandex 3B’yi aç") }
+                if (SkyPrefs.yandexKey.isNotEmpty()) Choice("Anahtarı sil", false) {
+                    key = ""
+                    SkyPrefs.saveMapEngine("maplibre")
+                    SkyPrefs.saveYandexKey("")
+                }
                 Text("Anahtarı developer.tech.yandex.ru adresinden (MapKit mobile SDK) alıp buraya girin. Yalnızca bu araçta saklanır. " +
                     "Harita boş ızgara olarak kalırsa anahtar geçersizdir. Anahtar değişirse SkyView'u yeniden başlatın. Yandex'in kullanım koşulları ve ücretleri geçerlidir.",
                     fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -424,3 +462,5 @@ private fun Choice(label: String, on: Boolean, enabled: Boolean = true, onClick:
             .clickable(enabled = enabled, onClick = onClick).padding(horizontal = 12.dp, vertical = 7.dp),
     )
 }
+
+private fun validMapKey(value: String) = Regex("[A-Za-z0-9_-]{16,128}").matches(value)

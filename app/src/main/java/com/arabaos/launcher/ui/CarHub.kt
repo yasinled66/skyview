@@ -402,7 +402,8 @@ fun VehicleViewScreen() {
     fun d(x: String?) = x?.takeIf { shows }?.let { Layout.displayValue(it, st) } ?: "okunamıyor"
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp), horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Image(painterResource(R.drawable.car_side), "Araç", Modifier.fillMaxWidth(0.7f).height(300.dp))
+        Text("Skywell ET5", fontSize = 22.sp)
+        Image(painterResource(R.drawable.car_side), "Skywell ET5", Modifier.fillMaxWidth(0.7f).height(300.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(24.dp), verticalAlignment = Alignment.CenterVertically) {
             SocRing(v.socPct.takeIf { shows }, shows && (v.chargeKw ?: 0f) > 0.1f, Modifier.size(170.dp), shows && v.chargePortConnected == true, st)
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {

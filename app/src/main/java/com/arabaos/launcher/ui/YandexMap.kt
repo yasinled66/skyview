@@ -287,16 +287,24 @@ fun YandexMapScreen() {
             if (routes.isNotEmpty()) Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 FilledTonalButton(onClick = {
                     st.follow = true; SkyPrefs.saveMapMode("3d")
-                    // Türkçe sesli yönlendirme: SkyView'un kendi yönlendiricisi (OSRM) aynı hedefe; Yandex yalnızca harita ve trafik
-                    YandexNav.destPoint?.let { p -> com.arabaos.launcher.drive.Navigator.planAndStart(dest ?: "Hedef", p.latitude, p.longitude) }
-                    Toast.makeText(context, "Sesli yönlendirme hazırlanıyor", Toast.LENGTH_SHORT).show()
-                }) { Text("SkyView ile sesli başlat") }
-                // Harici navigasyon ayrı: seçilen dış uygulamada aç
-                if (SkyPrefs.navProvider != "skyayca") TextButton(onClick = {
-                    routes.getOrNull(sel)?.route?.geometry?.points?.lastOrNull()?.let { p -> openExternalRoute(context, dest ?: "Hedef", p.latitude, p.longitude) }
-                }) { Text("Dış uygulamada aç") }
+                    com.arabaos.launcher.drive.Navigator.stop()
+                    SpeedRepo.position.value?.let { loc ->
+                        moveTo(mapView, Point(loc.latitude, loc.longitude), loc.bearing, null)
+                    }
+                }) { Text("Yandex 3B takip") }
+                TextButton(onClick = {
+                    routes.getOrNull(sel)?.route?.geometry?.points?.lastOrNull()?.let { p ->
+                        val uri = android.net.Uri.parse("yandexnavi://build_route_on_map?lat_to=${p.latitude}&lon_to=${p.longitude}")
+                        runCatching {
+                            context.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, uri)
+                                .setPackage("ru.yandex.yandexnavi"))
+                        }.onFailure {
+                            Toast.makeText(context, "Yandex Navigasyon açılamadı. Uygulamayı yükleyin.", Toast.LENGTH_LONG).show()
+                        }
+                    }
+                }) { Text("Yandex Navi") }
             }
-            if (routes.isNotEmpty()) Text("Önizleme ve trafik Yandex’ten gelir. Sesli başlatınca harita ve tarifler SkyView rotasına (OSRM) geçer. Yol değişebilir.", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            if (routes.isNotEmpty()) Text("Seçilen Yandex rotası izlenir. Sesli tarif için Yandex Navigasyon uygulamasını açın.", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
 
         // Arama: yer adı, Ev/İş; haritaya uzun basınca o noktaya rota
