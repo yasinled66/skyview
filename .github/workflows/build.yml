@@ -1,95 +1,54 @@
-# SkyView APK derlemesi (elle başlatılır): Actions > "SkyView APK" > Run workflow.
-# İmza anahtarı ve şifreler yalnızca GitHub Secrets'ta durur:
-#   SKYVIEW_KEYSTORE_BASE64, SKYVIEW_STORE_PASSWORD, SKYVIEW_KEY_ALIAS, SKYVIEW_KEY_PASSWORD
-# Paket adı com.arabaos.launcher; imza parmak izi aşağıdakiyle aynı değilse derleme durur.
-# Bu iş sürüm YAYINLAMAZ, yalnızca APK'yı "Artifacts" altında indirilebilir bırakır.
-name: SkyView APK
-
-on:
-  workflow_dispatch:
-    inputs:
-      surum:
-        description: "Hangi APK derlensin"
-        type: choice
-        options: [ikisi, normal, android9]
-        default: ikisi
-
+name: Verified V30 RC1 assets
+on: workflow_dispatch
 permissions:
-  contents: read
-
-concurrency:
-  group: skyview-apk
-  cancel-in-progress: false
-
-env:
-  EXPECTED_CERT_SHA256: bb1e975d71d15e790f62e696f2e4ca74b4cc79b4bcd3dd6e931133551efba355
-  EXPECTED_PACKAGE: com.arabaos.launcher
-
+  actions: read
+  contents: write
 jobs:
-  build:
+  publish:
     runs-on: ubuntu-latest
-    timeout-minutes: 60
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
     steps:
-      - uses: actions/checkout@v4
-
-      - uses: actions/setup-java@v4
-        with:
-          distribution: temurin
-          java-version: "17"
-
-      - uses: gradle/actions/setup-gradle@v4
-        with:
-          gradle-version: "8.11.1"
-
-      - name: Add x86_64 ABI while retaining production network security
+      - name: Validate build and emulator runs
         run: |
-          sed -i 's/if (project.hasProperty("emulator")) abiFilters/abiFilters/' app/build.gradle.kts
-          grep -F '            abiFilters += "x86_64"' app/build.gradle.kts
-
-      - name: İmza anahtarını hazırla
-        env:
-          KS_B64: ${{ secrets.SKYVIEW_KEYSTORE_BASE64 }}
-          SP: ${{ secrets.SKYVIEW_STORE_PASSWORD }}
-          KP: ${{ secrets.SKYVIEW_KEY_PASSWORD }}
+          set -euo pipefail
+          gh api "repos/$GH_REPO/actions/runs/50844708901" | jq -e '.conclusion=="success" and (.head_sha|startswith("4dd000c9dd995aa3db3b21eefa53f3d7d65649a2"))'
+          gh api "repos/$GH_REPO/actions/runs/50845415616" | jq -e '.conclusion=="success" and (.head_sha|startswith("36edfa23c1638b022096bb2e50eaffe23929d89e"))'
+          gh api "repos/$GH_REPO/actions/runs/50845415616/jobs" | jq -e '(.jobs|length)==2 and all(.jobs[]; .conclusion=="success")'
+          gh api "repos/$GH_REPO/actions/artifacts/17457570790/zip" > build.zip
+          echo "d7ba61bb95ad002fd1b7b31a52f92066d841db421dede42e06562d08fa89e6b3  build.zip" | sha256sum -c -
+          unzip build.zip
+          sha256sum -c SHA256SUMS.txt
+          for f in SkyView-0.9.30-a9.apk SkyView-0.9.30.apk; do
+            test -s "$f"
+            grep -Fx "$(sha256sum "$f")" SHA256SUMS.txt
+          done
+      - name: Upload four assets only to existing prerelease
         run: |
-          if [ -z "$KS_B64" ] || [ -z "$SP" ] || [ -z "$KP" ]; then
-            echo "::error::İmza secrets eksik. İmzasız APK üretilmez."
-            exit 1
-          fi
-          echo "$KS_B64" | base64 -d > "$RUNNER_TEMP/skyview.keystore"
-          echo "SKYVIEW_KEYSTORE=$RUNNER_TEMP/skyview.keystore" >> "$GITHUB_ENV"
-          echo "VERSION_NAME=$(grep -oP 'versionName = "\K[^"]+' app/build.gradle.kts)" >> "$GITHUB_ENV"
-          mkdir -p out
+          set -euo pipefail
+          cat > TEST_REPORT.md <<'REPORT'
+          # SkyView V30 RC1 test raporu
 
-      - name: Normal APK (Android 10+ hedefli)
-        if: inputs.surum != 'android9'
-        env:
-          SKYVIEW_STORE_PASSWORD: ${{ secrets.SKYVIEW_STORE_PASSWORD }}
-          SKYVIEW_KEY_ALIAS: ${{ secrets.SKYVIEW_KEY_ALIAS }}
-          SKYVIEW_KEY_PASSWORD: ${{ secrets.SKYVIEW_KEY_PASSWORD }}
-        run: |
-          gradle --no-daemon assembleRelease
-          cp app/build/outputs/apk/release/app-release.apk "out/SkyView-$VERSION_NAME.apk"
+          Kaynak 2d676f28f245bab83dadcf0d1e58ca9b12afc6ae. CI değişikliği 4dd000c.
+          ARM64 ve ARMv7 yanında emülatör için x86_64 eklendi. Üretim ağ ayarları korundu.
 
-      - name: Android 9 APK (targetSdk 28)
-        if: inputs.surum != 'normal'
-        env:
-          SKYVIEW_STORE_PASSWORD: ${{ secrets.SKYVIEW_STORE_PASSWORD }}
-          SKYVIEW_KEY_ALIAS: ${{ secrets.SKYVIEW_KEY_ALIAS }}
-          SKYVIEW_KEY_PASSWORD: ${{ secrets.SKYVIEW_KEY_PASSWORD }}
-        run: |
-          gradle --no-daemon assembleRelease -Ptarget28
-          cp app/build/outputs/apk/release/app-release.apk "out/SkyView-$VERSION_NAME-a9.apk"
+          | Dosya | versionName | versionCode | targetSdk | Kurulum ve açılış |
+          |---|---|---|---|---|
+          | SkyView-0.9.30-a9.apk | 0.9.30-a9 | 40 | 28 | API 28 geçti |
+          | SkyView-0.9.30.apk | 0.9.30 | 40 | 35 | API 35 geçti |
 
-      - name: Paket adı ve imzayı doğrula
-        run: bash tools/verify-rc.sh
+          Her iki paketin adı `com.arabaos.launcher`. apksigner tek imzacıyı doğruladı.
+          Sertifika SHA-256 `bb1e975d71d15e790f62e696f2e4ca74b4cc79b4bcd3dd6e931133551efba355`.
+          Sertifika adı Android Debug. SHA256SUMS.txt iki APK’yı kapsar.
 
-      - uses: actions/upload-artifact@v4
-        with:
-          name: SkyView-${{ env.VERSION_NAME }}-apk
-          path: out/
-          retention-days: 14
+          Temiz x86_64 Google APIs emülatörlerinde izinler kurulumda verildi.
+          MainActivity açılışı, 12 saniye sonra süreç ve ön plan durumu, çökme kaydı kontrol edildi.
+          Fiziksel araç, gerçek sensörler ve V32 üstüne kurulum denenmedi. V32 sürüm kodu daha yüksek.
+          OTA için dosya eklenmedi. Telefon anahtarı aktarımı ve yeni arayüz ayrı geliştirme dalındadır.
 
-      - name: Anahtarı sil
-        if: always()
-        run: rm -f "$RUNNER_TEMP/skyview.keystore"
+          [Derleme ve imza](https://github.com/yasinled66/skyview/actions/runs/50844708901) · [Emülatörler](https://github.com/yasinled66/skyview/actions/runs/50845415616)
+          REPORT
+          gh api "repos/$GH_REPO/releases/491037103" | jq -e '.tag_name=="v0.9.30-rc1" and .prerelease and (.assets|length)==0'
+          gh release upload v0.9.30-rc1 SkyView-0.9.30-a9.apk SkyView-0.9.30.apk SHA256SUMS.txt TEST_REPORT.md
+          sha256sum *.apk *.txt *.md
