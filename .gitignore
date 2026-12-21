@@ -1,0 +1,13 @@
+.gradle/
+build/
+app/build/
+local.properties
+.idea/
+*.iml
+ArabaOS-*.apk
+SkyView-*.apk
+signing/
+.kotlin/
+*.zip
+ekran-goruntuleri/
+DIGER-SOHBET-NOTU.md

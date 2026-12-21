@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Araçtaki sürüm: yalnızca Android'in kendi güvendiği sertifikalar.
+     http'ye izin: bazı internet radyoları şifresiz yayın yapıyor. -->
+<network-security-config>
+    <base-config cleartextTrafficPermitted="true">
+        <trust-anchors>
+            <certificates src="system" />
+            <!-- Android 9 un listesi eski: Let's Encrypt YE/YR, ISRG X2 ve yeni Sectigo/DigiCert kökleri yok. Android 14 kök listesi + Let's Encrypt kökleri. -->
+            <certificates src="@raw/guncel_kokler" />
+        </trust-anchors>
+    </base-config>
+</network-security-config>

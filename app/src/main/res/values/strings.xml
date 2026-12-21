@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">SkyView</string>
+    <string name="click_helper_desc">SkyView, bagaj, rejen ve klima gibi düğmelere aracın kendi ekranında sizin yerinize basar. Yalnızca siz SkyView ekranında bir düğmeye bastığınızda çalışır.</string>
+    <string name="click_helper_name">SkyView tıklama yardımcısı</string>
+</resources>

@@ -1,0 +1,61 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SkyView'un kendi çizimi: beyaz cam tavanlı SUV, yandan (önü solda), gölgeli 3B görünüm -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="240dp" android:height="120dp"
+    android:viewportWidth="240" android:viewportHeight="120">
+    <!-- yer gölgesi -->
+    <path android:fillColor="#000000" android:fillAlpha="0.35"
+        android:pathData="M12,110 a108,6 0 1,0 216,0 a108,6 0 1,0 -216,0" />
+    <!-- cam tavan (üstten hafif görünen) -->
+    <path android:fillColor="#0B0F14"
+        android:pathData="M100,31 Q106,25 117,25 L186,25 Q195,25 200,31 Z" />
+    <!-- gövde -->
+    <path android:pathData="M14,86 L14,72 Q16,62 30,60 L72,54 Q82,40 96,33 Q102,30 112,30 L190,30 Q200,30 208,38 L222,56 Q228,60 228,70 L228,86 Q228,94 220,94 L206,94 A20,20 0 0,0 166,94 L84,94 A20,20 0 0,0 44,94 L22,94 Q14,94 14,86 Z">
+        <aapt:attr name="android:fillColor">
+            <gradient android:type="linear" android:startX="0" android:startY="30" android:endX="0" android:endY="94">
+                <item android:offset="0" android:color="#FFFFFFFF" />
+                <item android:offset="0.55" android:color="#FFE3E8EE" />
+                <item android:offset="1" android:color="#FF9EA9B5" />
+            </gradient>
+        </aapt:attr>
+    </path>
+    <!-- omuz çizgisi (ışık) -->
+    <path android:strokeColor="#FFFFFF" android:strokeWidth="1.2" android:strokeAlpha="0.9"
+        android:pathData="M34,62 L222,60" />
+    <!-- camlar -->
+    <path android:pathData="M78,54 Q88,42 99,36 Q104,34 112,34 L188,34 Q196,34 202,40 L214,56 Z">
+        <aapt:attr name="android:fillColor">
+            <gradient android:type="linear" android:startX="0" android:startY="34" android:endX="0" android:endY="56">
+                <item android:offset="0" android:color="#FF3A4756" />
+                <item android:offset="1" android:color="#FF0D1218" />
+            </gradient>
+        </aapt:attr>
+    </path>
+    <!-- direkler -->
+    <path android:fillColor="#E9EDF1" android:pathData="M139,34 L144,34 L144,56 L139,56 Z" />
+    <path android:fillColor="#E9EDF1" android:pathData="M180,34 L184,34 L188,56 L183,56 Z" />
+    <!-- kapı çizgileri ve kollar -->
+    <path android:strokeColor="#8D98A4" android:strokeWidth="0.8" android:pathData="M108,57 L108,86 M150,57 L149,86" />
+    <path android:fillColor="#8D98A4" android:pathData="M124,64 h9 v2 h-9 Z M164,64 h9 v2 h-9 Z" />
+    <!-- alt koruma -->
+    <path android:fillColor="#2B3138" android:pathData="M86,88 L164,88 L164,94 L86,94 Z" />
+    <path android:strokeColor="#2B3138" android:strokeWidth="4" android:pathData="M42,94 A22,22 0 0,1 86,94 M164,94 A22,22 0 0,1 208,94" />
+    <!-- ayna -->
+    <path android:fillColor="#1C232B" android:pathData="M90,53 Q84,48 79,51 L80,56 Z" />
+    <!-- far (LED şerit) ve stop -->
+    <path android:fillColor="#7FE3FF" android:pathData="M17,66 Q22,61 40,58 L44,61 Q30,63 19,69 Z" />
+    <path android:fillColor="#E53935" android:pathData="M219,58 L227,63 L227,69 L221,66 Z" />
+    <!-- tekerlekler -->
+    <path android:fillColor="#15191E" android:pathData="M48,94 a16,16 0 1,0 32,0 a16,16 0 1,0 -32,0" />
+    <path android:fillColor="#15191E" android:pathData="M170,94 a16,16 0 1,0 32,0 a16,16 0 1,0 -32,0" />
+    <path android:pathData="M54,94 a10,10 0 1,0 20,0 a10,10 0 1,0 -20,0 M176,94 a10,10 0 1,0 20,0 a10,10 0 1,0 -20,0">
+        <aapt:attr name="android:fillColor">
+            <gradient android:type="linear" android:startX="0" android:startY="84" android:endX="0" android:endY="104">
+                <item android:offset="0" android:color="#FFE6EBF0" />
+                <item android:offset="1" android:color="#FF6E7883" />
+            </gradient>
+        </aapt:attr>
+    </path>
+    <path android:fillColor="#2B3138" android:pathData="M61,94 a3,3 0 1,0 6,0 a3,3 0 1,0 -6,0 M183,94 a3,3 0 1,0 6,0 a3,3 0 1,0 -6,0" />
+</vector>

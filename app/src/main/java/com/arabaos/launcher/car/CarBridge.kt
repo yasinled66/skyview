@@ -1,0 +1,249 @@
+package com.arabaos.launcher.car
+
+import android.content.Context
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.launch
+
+/** Araca gönderilebilecek komutlar. Bağlantı yolu bulununca CarBridge bunları gerçek sinyale çevirecek. */
+sealed interface CarCommand {
+    data object TrunkOpen : CarCommand
+    data object TrunkClose : CarCommand
+    data class AcPower(val on: Boolean) : CarCommand
+    data object ClimateAllOff : CarCommand
+    data class TempStep(val up: Boolean) : CarCommand
+    data class FanStep(val up: Boolean) : CarCommand
+    data object FreshAir : CarCommand
+    data object FrontDefrost : CarCommand
+    data object RearDefrost : CarCommand
+    /** level: 0 = kapalı, 1-3 kademe */
+    data class Seat(val driver: Boolean, val heat: Boolean, val level: Int) : CarCommand
+    /** axis: 0 ileri-geri, 1 yükseklik, 2 sırt açısı */
+    data class SeatMove(val driver: Boolean, val axis: Int, val forward: Boolean) : CarCommand
+    data class Regen(val level: Int) : CarCommand
+    data object Outlet220V : CarCommand
+}
+
+/** Ekranda gösterilecek komut adı */
+fun CarCommand.label(): String = when (this) {
+    CarCommand.TrunkOpen -> "Bagaj aç"
+    CarCommand.TrunkClose -> "Bagaj kapat"
+    is CarCommand.AcPower -> if (on) "Klima aç" else "Klima kapat"
+    CarCommand.ClimateAllOff -> "Klima tümünü kapat"
+    is CarCommand.TempStep -> if (up) "Sıcaklık artır" else "Sıcaklık azalt"
+    is CarCommand.FanStep -> if (up) "Fan artır" else "Fan azalt"
+    CarCommand.FreshAir -> "Dış hava"
+    CarCommand.FrontDefrost -> "Ön cam buğu"
+    CarCommand.RearDefrost -> "Arka cam ısıtma"
+    is CarCommand.Seat -> (if (driver) "Sürücü" else "Yolcu") + " koltuk " +
+        (if (heat) "ısıtma" else "havalandırma") + (if (level == 0) " kapat" else " aç")
+    is CarCommand.SeatMove -> (if (driver) "Sürücü" else "Yolcu") + " koltuk " + when (axis) {
+        0 -> if (forward) "ileri" else "geri"
+        1 -> if (forward) "yukarı" else "aşağı"
+        else -> if (forward) "sırt öne" else "sırt geri"
+    }
+    is CarCommand.Regen -> "Rejen seviye $level"
+    CarCommand.Outlet220V -> "220 V priz"
+}
+
+/**
+ * Araçla konuşan tek nokta. Şu an hiçbir araç arayüzü bağlı değil: her komut reddedilir
+ * ve kullanıcıya ekranda açıkça söylenir. Sahte "yapıldı" mesajı gösterilmez.
+ */
+object CarBridge {
+    val connected: Boolean = false
+
+    private val _notice = MutableStateFlow<Pair<Long, String>?>(null)
+    /** Ekranın üstünde kısa süre gösterilen uyarı (zaman damgası, metin) */
+    val notice: StateFlow<Pair<Long, String>?> = _notice
+
+    /** Doğrulanmamış komut yolları (özel yayın kanalı, klima veritabanına yazma): varsayılan kapalı */
+    val experimental: Boolean get() = runCatching { com.arabaos.launcher.data.Prefs.getBool("exp_cmd", false) }.getOrDefault(false)
+    fun setExperimental(on: Boolean) { com.arabaos.launcher.data.Prefs.putBool("exp_cmd", on) }
+
+    fun say(msg: String) { _notice.value = System.currentTimeMillis() to msg }
+
+    /** Son komut sonuçları (teşhis ekranında): "basıldı", "bulunamadı", "gönderilemedi" olduğu gibi yazılır */
+    private val _history = MutableStateFlow<List<String>>(emptyList())
+    val history: StateFlow<List<String>> = _history
+    init {
+        kotlinx.coroutines.MainScope().launch {
+            _notice.collect { n -> if (n != null) _history.value = (listOf(java.text.SimpleDateFormat("HH:mm:ss", java.util.Locale("tr")).format(java.util.Date(n.first)) + " " + n.second) + _history.value).take(15) }
+        }
+    }
+
+    /** Bagaj ve koltuk hareketi için park koşulu: son 10 sn'de okunan hız 0, vites P ve GPS hızı ≤ 3. Okunamıyorsa izin verilmez. (ADB verisi 6 sn'de bir gelir.) */
+    private fun parked(): Boolean {
+        val gps = com.arabaos.launcher.drive.SpeedRepo.state.value.kmh
+        val v = VehicleRepo.state.value
+        return v.status == "ok" && !VehicleRepo.simulated(v) && VehicleRepo.ageSec(v) <= 10 && v.speedKmh == 0 &&
+            (gps == null || gps <= 3) && v.gear == "P" && GearMap.decide(0) == "P"
+    }
+
+    /** 0.9.23: kullanıcının onayıyla komutlar açık (bagaj yalnızca dururken). Kapı kilidi ve cam komutu yok. */
+    const val CONTROLS_ENABLED = true
+
+    fun send(context: Context, cmd: CarCommand): Boolean {
+        context0 = context.applicationContext
+        if (!CONTROLS_ENABLED) {
+            _notice.value = System.currentTimeMillis() to "${cmd.label()}: bu teşhis sürümünde araç komutları kapalı (yalnızca okuma)"
+            return false
+        }
+        // Bagaj: aracın ayar uygulamasına doğrudan komut (ekran açmadan)
+        if (cmd == CarCommand.TrunkOpen || cmd == CarCommand.TrunkClose) {
+            if (!parked()) {
+                _notice.value = System.currentTimeMillis() to "Bagaj yalnızca araç park halindeyken (güncel hız 0 ve vites P) açılıp kapatılabilir"
+                return false
+            }
+            if (experimental) {
+                val ok = Tianci.trunk(context, cmd == CarCommand.TrunkOpen)
+                _notice.value = System.currentTimeMillis() to (if (ok) "${cmd.label()}: deneysel yolla gönderildi (araçta doğrulanmadı), bagajı kontrol edin" else "${cmd.label()}: komut gönderilemedi")
+                return ok
+            }
+            // Varsayılan: üreticinin kendi ayar ekranındaki bagaj düğmesi (aşağıdaki ekran-düğme planı)
+        }
+        if (cmd is CarCommand.SeatMove && !parked()) {
+            _notice.value = System.currentTimeMillis() to "Koltuk ayarı için güncel hız 0 ve vites P olmalı"
+            return false
+        }
+        clickPlan(cmd)?.let { (open, labels) ->
+            return ClickHelper.press(context, cmd.label(), open, labels, onState = if (cmd == CarCommand.Outlet220V) { st -> outlet.value = st } else null)
+        }
+        // 1) Klima: aracın klima veritabanına yazmayı dene (aracın ayar uygulaması da bu yolu kullanıyor)
+        if (experimental) hvacValues(cmd)?.let { v ->
+            // Tarama: her ayarın kendi adresi var (…/airconditioner/temperature gibi). Önce oraya yaz,
+            // olmazsa "value" adıyla, en son tüm tabloya.
+            val field = v.keySet().first()
+            val fieldUri = android.net.Uri.withAppendedPath(HVAC_URI, field)
+            val valueOnly = android.content.ContentValues().apply {
+                when (val x = v.get(field)) { is Float -> put("value", x); is Int -> put("value", x); else -> put("value", x.toString()) }
+            }
+            val tries = listOf(fieldUri to v, fieldUri to valueOnly, HVAC_URI to v)
+            var ok: Result<Int> = Result.failure(IllegalStateException("denenmedi"))
+            var how = ""
+            for ((u, cv) in tries) {
+                ok = runCatching { context.contentResolver.update(u, cv, null, null) }
+                if ((ok.getOrNull() ?: 0) > 0) { how = u.lastPathSegment + "/" + cv.keySet().first(); break }
+                android.util.Log.w("SkyView", "klima yazma denemesi: $u $cv", ok.exceptionOrNull())
+            }
+            if ((ok.getOrNull() ?: 0) > 0) {
+                _notice.value = System.currentTimeMillis() to "${cmd.label()}: klimaya yazıldı ($how), aracın göstergesi de değişti mi?"
+                return true
+            }
+            android.util.Log.w("SkyView", "klima yazılamadı", ok.exceptionOrNull())
+        }
+        if (!connected) {
+            // Önce aracın ayar uygulamasında ilgili sayfayı doğrudan açmayı dene (taramada bulunan eylemler)
+            pageAction(cmd)?.let { act ->
+                val i = android.content.Intent(act).setPackage("com.skyworth.car.aisettings").addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
+                if (runCatching { context.startActivity(i) }.isSuccess) {
+                    _notice.value = System.currentTimeMillis() to "${cmd.label()}: aracın ayarlarında ilgili sayfa açıldı"
+                    return true
+                }
+            }
+            // Doğrudan komut yolu bulunana kadar: aracın kendi ilgili ekranını aç
+            val (pkg, screen) = vendorScreen(cmd)
+            val launch = context.packageManager.getLaunchIntentForPackage(pkg)
+            if (launch != null && runCatching {
+                    context.startActivity(launch.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK))
+                }.isSuccess) {
+                _notice.value = System.currentTimeMillis() to "${cmd.label()}: aracın kendi $screen ekranı açıldı"
+                return true
+            }
+            _notice.value = System.currentTimeMillis() to "${cmd.label()}: araç bağlantısı yok, komut gönderilmedi"
+            return false
+        }
+        return false
+    }
+
+    private val HVAC_URI = android.net.Uri.parse("content://com.coolwell.ai.skyhvac.database/airconditioner")
+
+    /** Klima komutunu veritabanı değerlerine çevirir (güncel değer ClimateRepo'dan) */
+    private fun hvacValues(cmd: CarCommand): android.content.ContentValues? {
+        val c = ClimateRepo.state.value ?: return null
+        val v = android.content.ContentValues()
+        when (cmd) {
+            is CarCommand.TempStep -> {
+                val t = ((c.setTemp ?: 24f) + if (cmd.up) 0.5f else -0.5f).coerceIn(16f, 32f)
+                v.put("temperature", t)
+            }
+            is CarCommand.FanStep -> v.put("windlevel", ((c.fan ?: 0) + if (cmd.up) 1 else -1).coerceIn(0, 7))
+            is CarCommand.AcPower -> v.put("power", if (cmd.on) 1 else 0)
+            CarCommand.ClimateAllOff -> { v.put("power", 0); v.put("compressor", 0); v.put("windlevel", 0); v.put("frontdefrosting", 0); v.put("reardefrosting", 0); v.put("auto", 0) }
+            CarCommand.FrontDefrost -> v.put("frontdefrosting", if (c.frontDefrost) 0 else 1)
+            CarCommand.RearDefrost -> v.put("reardefrosting", if (c.rearDefrost) 0 else 1)
+            else -> return null
+        }
+        return v
+    }
+
+    /** Aracın kendi ekranında basılacak düğme: hangi ekran açılır, düğmenin olası yazıları */
+    private fun clickPlan(cmd: CarCommand): Pair<android.content.Intent, List<String>>? {
+        fun settings(a: String) = android.content.Intent("com.skyworth.car.aisettings.action.$a").setPackage("com.skyworth.car.aisettings")
+        return when (cmd) {
+            CarCommand.TrunkOpen, CarCommand.TrunkClose -> settings("CONVENIENCE") to
+                listOf(".*bagaj.*", ".*arka kap.*", ".*tailgate.*", ".*trunk.*", ".*后备箱.*", ".*尾门.*")
+            is CarCommand.Regen -> settings("MODE") to when (cmd.level) {
+                0 -> listOf("kapalı", "kapat", "off", "yok", "关闭", "无")
+                25, 50 -> listOf("düşük", "hafif", "zayıf", "low", "weak", "弱", "低")
+                75 -> listOf("orta", "standart", "normal", "medium", "standard", "中", "标准")
+                else -> listOf("yüksek", "güçlü", "high", "strong", "强", "高")
+            }
+            CarCommand.ClimateAllOff -> (hvac() ?: return null) to
+                listOf("off", "kapat", "kapalı", "güç", "power", "关闭", "关")
+            // Klima açma ve fan: tabloya yazmak aracı çalıştırmıyor, aracın klima ekranındaki düğmeye basılır
+            is CarCommand.AcPower -> (hvac() ?: return null) to (if (cmd.on)
+                listOf("a/c", "ac", "a/c on", "klima", "klimayı aç", "açık", "on", "power", "güç", "auto", "空调", "开启", "开")
+            else listOf("a/c", "ac", "a/c off", "off", "kapat", "kapalı", "power", "güç", "关闭", "关"))
+            is CarCommand.FanStep -> (hvac() ?: return null) to (if (cmd.up)
+                listOf("fan \\+", "风量\\+", "rüzgar \\+", ".*fan.*(artır|up|increase).*", ".*(风量|风速).*(加|增).*", "\\+")
+            else listOf("fan -", "风量-", "rüzgar -", ".*fan.*(azalt|down|decrease).*", ".*(风量|风速).*(减).*", "-", "−"))
+            // 220 V priz: aracın kendi ana ekranındaki priz düğmesine basılır; durum düğmeden okunur
+            CarCommand.Outlet220V -> (vendorHome() ?: return null) to
+                listOf(".*220.*", ".*priz.*", ".*deşarj.*", ".*v2l.*", ".*discharge.*", ".*outlet.*", ".*外放电.*", ".*对外放电.*", ".*放电.*", ".*插座.*")
+            else -> null
+        }
+    }
+
+    /** Aracın kendi 220 V priz durumu: düğmeden okunduysa true/false, bilinmiyorsa null (yeşil yalnızca gerçekten açıksa) */
+    val outlet = kotlinx.coroutines.flow.MutableStateFlow<Boolean?>(null)
+
+    /** Aracın orijinal ana ekranı (SkyView dışındaki ana ekran uygulaması) */
+    private fun vendorHome(): android.content.Intent? {
+        val c = context0 ?: return null
+        val home = android.content.Intent(android.content.Intent.ACTION_MAIN).addCategory(android.content.Intent.CATEGORY_HOME)
+        val ri = c.packageManager.queryIntentActivities(home, 0).firstOrNull { it.activityInfo.packageName != c.packageName && !it.activityInfo.packageName.contains("fallback") && !it.activityInfo.packageName.contains("settings") }
+            ?: return null
+        return android.content.Intent(android.content.Intent.ACTION_MAIN).addCategory(android.content.Intent.CATEGORY_HOME)
+            .setClassName(ri.activityInfo.packageName, ri.activityInfo.name)
+    }
+    @Volatile private var context0: Context? = null
+    private fun hvac() = context0?.packageManager?.getLaunchIntentForPackage("com.coolwell.ai.skyhvac")
+
+    private fun pageAction(cmd: CarCommand): String? = when (cmd) {
+        CarCommand.TrunkOpen, CarCommand.TrunkClose -> "com.skyworth.car.aisettings.action.CONVENIENCE"
+        is CarCommand.Regen -> "com.skyworth.car.aisettings.action.MODE"
+        else -> null
+    }
+
+    private val RECOVERY = android.net.Uri.parse("content://com.skyworth.car.aisettings.vehiclecontrol.database/recovery")
+
+    /** Rejen: aracın enerji geri kazanım tablosuna yaz (ilk veri sütununa seviye sırası 0..4) */
+    private fun writeRegen(context: Context, level: Int): Boolean = runCatching {
+        val col = context.contentResolver.query(RECOVERY, null, null, null, null)?.use { c ->
+            (0 until c.columnCount).map { c.getColumnName(it) }.firstOrNull { it != "_id" }
+        } ?: return false
+        val idx = listOf(0, 25, 50, 75, 100).indexOf(level).coerceAtLeast(0)
+        val n = context.contentResolver.update(RECOVERY, android.content.ContentValues().apply { put(col, idx) }, null, null)
+        if (n > 0) _notice.value = System.currentTimeMillis() to "Rejen: araç tablosuna yazıldı ($col=$idx), göstergede değişti mi?"
+        n > 0
+    }.getOrDefault(false)
+
+    /** Komuta göre aracın hangi uygulaması açılır (Tarama 1 sonucuna göre) */
+    private fun vendorScreen(cmd: CarCommand): Pair<String, String> = when (cmd) {
+        is CarCommand.AcPower, CarCommand.ClimateAllOff, is CarCommand.TempStep, is CarCommand.FanStep,
+        CarCommand.FreshAir, CarCommand.FrontDefrost, CarCommand.RearDefrost -> "com.coolwell.ai.skyhvac" to "klima"
+        is CarCommand.Seat, is CarCommand.SeatMove -> "com.skycar.airseatassistor" to "koltuk"
+        else -> "com.skyworth.car.aisettings" to "araç ayarları"
+    }
+}

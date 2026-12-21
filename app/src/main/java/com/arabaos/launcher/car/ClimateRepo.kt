@@ -1,0 +1,83 @@
+package com.arabaos.launcher.car
+
+import android.content.Context
+import android.net.Uri
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.isActive
+import kotlinx.coroutines.launch
+
+/**
+ * Aracın klima uygulamasının (com.coolwell.ai.skyhvac) izinsiz okunabilen veritabanından
+ * klimanın gerçek durumunu okur. Yalnızca okur; komut göndermez.
+ */
+object ClimateRepo {
+    data class Climate(
+        val power: Boolean,
+        val auto: Boolean,
+        val compressor: Boolean,
+        val frontDefrost: Boolean,
+        val rearDefrost: Boolean,
+        val setTemp: Float?,
+        val fan: Int?,
+        val inside: Float?,
+        val outside: Float?,
+        /** Sağlayıcının tüm sütunları (ayrıntılı klima ekranı; anlamı araçta doğrulanmamış olanlar "ham" yazılır) */
+        val raw: Map<String, String> = emptyMap(),
+    )
+
+    private val URI: Uri = Uri.parse("content://com.coolwell.ai.skyhvac.database/airconditioner")
+    private val _state = MutableStateFlow<Climate?>(null)
+    val state: StateFlow<Climate?> = _state
+    private var job: Job? = null
+
+    private val _regen = MutableStateFlow<String?>(null)
+    /** Aracın enerji geri kazanım (rejen) tablosunun ham değerleri, ör. "level=2" */
+    val regen: StateFlow<String?> = _regen
+    private val RECOVERY = Uri.parse("content://com.skyworth.car.aisettings.vehiclecontrol.database/recovery")
+
+    private fun readRaw(context: Context, uri: Uri): String? = runCatching {
+        context.contentResolver.query(uri, null, null, null, null)?.use { c ->
+            if (!c.moveToFirst()) return@use "boş"
+            (0 until c.columnCount).filter { c.getColumnName(it) != "_id" }
+                .joinToString(" ") { "${c.getColumnName(it)}=${runCatching { c.getString(it) }.getOrNull()}" }
+        }
+    }.getOrElse { "okunamadı" }
+
+    fun start(context: Context) {
+        if (job?.isActive == true) return
+        val app = context.applicationContext
+        job = CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
+            while (isActive) {
+                _state.value = runCatching { read(app) }.getOrNull()
+                _regen.value = readRaw(app, RECOVERY)
+                delay(2_000)
+            }
+        }
+    }
+
+    private fun read(context: Context): Climate? =
+        context.contentResolver.query(URI, null, null, null, null)?.use { c ->
+            if (!c.moveToFirst()) return null
+            fun i(n: String) = c.getColumnIndex(n).takeIf { it >= 0 }?.let { runCatching { c.getInt(it) }.getOrNull() }
+            fun f(n: String) = c.getColumnIndex(n).takeIf { it >= 0 }?.let { runCatching { c.getFloat(it) }.getOrNull() }
+            Climate(
+                power = i("power") == 1,
+                auto = i("auto") == 1,
+                compressor = i("compressor") == 1,
+                frontDefrost = i("frontdefrosting") == 1,
+                rearDefrost = i("reardefrosting") == 1,
+                setTemp = f("temperature"),
+                fan = i("windlevel"),
+                inside = f("insidetemperature"),
+                outside = f("outsidetemperature"),
+                raw = (0 until c.columnCount).filter { c.getColumnName(it) != "_id" }
+                    .associate { c.getColumnName(it) to (runCatching { c.getString(it) }.getOrNull() ?: "") },
+            )
+        }
+}

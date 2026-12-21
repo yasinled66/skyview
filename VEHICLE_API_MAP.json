@@ -1,0 +1,160 @@
+{
+  "note": "SkyAyça 0.9.19. Yalnızca okuma.",
+  "properties": [
+    {
+      "id": "0x1160031B",
+      "name": "CHARGE_ACTUAL_SOC (üretici)",
+      "unit": "%",
+      "use": "şarj yüzdesi (birincil)",
+      "verified": "EVET: dumpsys 32.0 = gösterge %32 (ham değer doğrudan yüzde)"
+    },
+    {
+      "id": "0x11600309",
+      "name": "EV_BATTERY_LEVEL",
+      "unit": "Wh",
+      "use": "yedek; bu araçta kapasiteye eşit döndüğü görüldü (%100 hatası)",
+      "verified": false
+    },
+    {
+      "id": "0x11600106",
+      "name": "INFO_EV_BATTERY_CAPACITY",
+      "unit": "Wh",
+      "verified": false
+    },
+    {
+      "id": "0x11600308",
+      "name": "RANGE_REMAINING",
+      "unit": "m",
+      "use": "kullanılmıyor; araç listesinde yok",
+      "verified": false
+    },
+    {
+      "id": "0x11600333",
+      "name": "CHARGE_RESI_MILG (üretici)",
+      "unit": "km (tahmin)",
+      "use": "ADB yedeğinde menzil",
+      "verified": false
+    },
+    {
+      "id": "0x11600207",
+      "name": "PERF_VEHICLE_SPEED",
+      "unit": "m/s",
+      "verified": false
+    },
+    {
+      "id": "0x11600204",
+      "name": "PERF_ODOMETER",
+      "unit": "km",
+      "verified": false
+    },
+    {
+      "id": "0x1160030C",
+      "name": "EV_BATTERY_INSTANTANEOUS_CHARGE_RATE",
+      "unit": "mW",
+      "verified": false
+    },
+    {
+      "id": "0x11400400",
+      "name": "GEAR_SELECTION",
+      "unit": "enum (4=P,2=R,1=N,8=D)",
+      "verified": "araç ekranında P görüldü"
+    },
+    {
+      "id": "0x11400401",
+      "name": "CURRENT_GEAR",
+      "unit": "enum",
+      "verified": false
+    },
+    {
+      "id": "0x11400409",
+      "name": "IGNITION_STATE",
+      "unit": "enum",
+      "verified": false
+    },
+    {
+      "id": "0x21400622",
+      "name": "READY_STATE (üretici)",
+      "unit": "?",
+      "verified": false
+    },
+    {
+      "id": "0x1120030B",
+      "name": "EV_CHARGE_PORT_CONNECTED",
+      "unit": "bool",
+      "verified": false
+    },
+    {
+      "id": "0x1160031C",
+      "name": "SOC_VOLTAGE",
+      "verified": false
+    },
+    {
+      "id": "0x1160031D",
+      "name": "SOC_CURRENT",
+      "verified": false
+    },
+    {
+      "id": "0x1161044B",
+      "name": "yan park sensörü (FLOAT_VEC)",
+      "use": "okunmaz; HAL tür hatası veriyor",
+      "verified": "logcat"
+    }
+  ],
+  "methods_searched_at_runtime": [
+    "getChargeActualSoc",
+    "getSocCrnt",
+    "getEvRangeMeter",
+    "getEvBatteryCapacity",
+    "getCarEvBatteryLevelData",
+    "getCarEvBatteryChargeRateData",
+    "getChargePortConnected",
+    "getLatestSensorEvent",
+    "getSupportedSensors"
+  ],
+  "permissions": {
+    "CAR_SPEED": "dangerous, çalışma anında istenir",
+    "CAR_ENERGY": "dangerous, çalışma anında istenir",
+    "CAR_POWERTRAIN": "normal",
+    "CAR_INFO": "normal"
+  },
+  "verified_api": {
+    "android.car.Car": [
+      "createCar(Context, ServiceConnection)",
+      "createCar(Context, ServiceConnection, Handler)",
+      "getCarManager(String)"
+    ],
+    "android.car.CarInfoManager": [
+      "float getEvBatteryCapacity()",
+      "float getEvRangeMeter()"
+    ],
+    "android.car.hardware.charge.CarChargeManager": [
+      "float getChargeActualSoc()",
+      "float getSocCrnt()",
+      "int getChargePortConnected(int)"
+    ],
+    "android.car.hardware.property.CarPropertyManager": [
+      "CarPropertyValue getProperty(int, int)",
+      "CarPropertyValue getProperty(Class, int, int)"
+    ],
+    "android.car.hardware.CarSensorManager": [
+      "int[] getSupportedSensors()",
+      "CarSensorEvent getLatestSensorEvent(int)"
+    ]
+  },
+  "read_order": {
+    "soc": [
+      "0x1160031B (ham = %)",
+      "CarChargeManager.getChargeActualSoc()",
+      "EV_BATTERY_LEVEL / capacity (1-99%)"
+    ],
+    "range": [
+      "CarInfoManager.getEvRangeMeter(): >=1000 metre, <1000 km; gösterge 205 km ile karşılaştırılacak"
+    ],
+    "odometer": [
+      "0x11600204 (km), gösterge 127031 ile karşılaştırılacak"
+    ],
+    "speed": [
+      "0x11600207 (m/s x 3.6)"
+    ]
+  }
+}

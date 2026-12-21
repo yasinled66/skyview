@@ -1,0 +1,347 @@
+package com.arabaos.launcher.ui
+
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.AcUnit
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Air
+import androidx.compose.material.icons.filled.Apps
+import androidx.compose.material.icons.filled.Autorenew
+import androidx.compose.material.icons.filled.Bolt
+import androidx.compose.material.icons.filled.DirectionsCar
+import androidx.compose.material.icons.filled.Eco
+import androidx.compose.material.icons.filled.EventSeat
+import androidx.compose.material.icons.filled.Home
+import androidx.compose.material.icons.filled.Luggage
+import androidx.compose.material.icons.filled.Mic
+import androidx.compose.material.icons.filled.MicOff
+import androidx.compose.material.icons.filled.MusicNote
+import androidx.compose.material.icons.filled.Power
+import androidx.compose.material.icons.filled.PowerSettingsNew
+import androidx.compose.material.icons.filled.Radio
+import androidx.compose.material.icons.filled.Remove
+import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.filled.Whatshot
+import androidx.compose.material.icons.filled.Window
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.arabaos.launcher.car.CarBridge
+import com.arabaos.launcher.car.CarCommand
+import com.arabaos.launcher.car.ClimateRepo
+
+val SkyCyan get() = if (ThemeState.night) Color(0xFF47EFDC) else Color(0xFF006977)
+val SkyGreen get() = if (ThemeState.night) Color(0xFF61EDAD) else Color(0xFF007453)
+
+/** Koyu temada ince açık mavi kenarlı kart; gündüz temasında normal kart */
+@Composable
+fun Modifier.skyCard(radius: Dp = 18.dp, selected: Boolean = false): Modifier {
+    val night = ThemeState.night
+    val shape = RoundedCornerShape(radius)
+    val base = MaterialTheme.colorScheme.surface
+    val colors = when {
+        selected && night -> listOf(Color(0xFF105063), Color(0xFF092B3C))
+        selected -> listOf(Color(0xFFC9F5F1), Color(0xFFE2F6FA))
+        night -> listOf(Color(0xFF122A3D), base, Color(0xFF081522))
+        else -> listOf(base, Color(0xFFF0F7FA))
+    }
+    return this.clip(shape).background(Brush.verticalGradient(colors))
+        .border(1.dp, if (selected) SkyCyan else MaterialTheme.colorScheme.outline, shape)
+}
+
+// ---------------- Sol menü ----------------
+
+@Composable
+fun NavRail(tab: Tab, onTab: (Tab) -> Unit, listening: Boolean, onMic: () -> Unit, modifier: Modifier = Modifier, radioOpen: Boolean = false, settingsOpen: Boolean = false, onSettings: () -> Unit = {}) {
+    val context = LocalContext.current
+    Column(modifier.width(78.dp).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+        NavItem(Icons.Filled.Home, "Harita", tab == Tab.Map && !radioOpen && !settingsOpen) { onTab(Tab.Map) }
+        NavItem(Icons.Filled.Radio, "Radyo", radioOpen && !settingsOpen) { onTab(Tab.Radio) }
+        NavItem(Icons.Filled.MusicNote, "Medya", tab == Tab.Music) { onTab(Tab.Music) }
+        NavItem(Icons.Filled.DirectionsCar, "Araç", tab == Tab.Car) { onTab(Tab.Car) }
+        NavItem(Icons.Filled.Apps, "Uygulama", tab == Tab.Apps) { onTab(Tab.Apps) }
+        NavItem(Icons.Filled.Settings, "Ayarlar", settingsOpen, onSettings)
+        // "Hey SkyView" bekleniyorsa düğmede "Dinliyor" yazar (mikrofon açık olduğu görünsün)
+        val wakeOn by com.arabaos.launcher.voice.VoiceController.wakeListening.collectAsState()
+        NavItem(if (listening) Icons.Filled.MicOff else Icons.Filled.Mic, if (listening) "Dinliyor" else if (wakeOn) "Hey SkyView" else "Sesli", listening || wakeOn, onMic)
+    }
+}
+
+@Composable
+private fun androidx.compose.foundation.layout.ColumnScope.NavItem(icon: ImageVector, label: String, selected: Boolean, onClick: () -> Unit) {
+    Column(
+        Modifier.fillMaxWidth().weight(1f).then(if (selected) Modifier.skyCard(16.dp, true) else Modifier.clip(RoundedCornerShape(16.dp))).clickable(onClick = onClick).padding(4.dp),
+        horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center,
+    ) {
+        Icon(icon, label, tint = if (selected) SkyCyan else MaterialTheme.colorScheme.onSurface, modifier = Modifier.size(28.dp))
+        Text(label, fontSize = 12.sp, maxLines = 1, color = MaterialTheme.colorScheme.onSurface)
+    }
+}
+
+// ---------------- P R N D ----------------
+
+/** PRND göstergesi. Vites okunamıyorsa hiçbir harf yanmaz, "—" yazar (P varsayılmaz). */
+@Composable
+fun GearPill(gear: String?, big: Boolean = false) {
+    val size = if (big) com.arabaos.launcher.telemetry.DashboardLayout.GEAR_TEXT_SIZE_SP.sp else 16.sp
+    val cell = if (big) 50.dp else 30.dp
+    Row(
+        Modifier.skyCard(24.dp).padding(horizontal = 6.dp, vertical = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        listOf("P", "R", "N", "D").forEach { g ->
+            val on = g == gear
+            Text(
+                g, fontSize = size, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center,
+                color = if (on) Color.White else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = if (gear == null) 0.35f else 0.6f),
+                modifier = Modifier.width(cell).clip(RoundedCornerShape(14.dp))
+                    .background(if (on) Brush.verticalGradient(listOf(Color(0xFF008D91), Color(0xFF07546A))) else Brush.linearGradient(listOf(Color.Transparent, Color.Transparent)))
+                    .padding(vertical = 2.dp),
+            )
+        }
+        if (gear == null) Text("—", fontSize = size, fontWeight = FontWeight.Bold, color = Color(0xFFFFB300),
+            textAlign = TextAlign.Center, modifier = Modifier.width(if (big) 36.dp else 22.dp))
+    }
+}
+
+/** Araç verisinin durumu: CANLI yeşil, DOĞRULANMADI/TEST/GÜNCEL DEĞİL sarı, diğerleri gri */
+fun statusColor(s: com.arabaos.launcher.telemetry.DataStatus): Color = when (s) {
+    com.arabaos.launcher.telemetry.DataStatus.LIVE -> SkyGreen
+    com.arabaos.launcher.telemetry.DataStatus.UNVERIFIED, com.arabaos.launcher.telemetry.DataStatus.SIMULATED, com.arabaos.launcher.telemetry.DataStatus.STALE, com.arabaos.launcher.telemetry.DataStatus.WAITING -> if (ThemeState.night) Color(0xFFFFB300) else Color(0xFF9A5B00)
+    else -> Color.Gray
+}
+
+// ---------------- Şarj halkası ----------------
+
+/** Büyük şarj halkası. Şarj oluyorsa yeşil ve dolan kısımda dönen parıltı; okunamazsa boş halka. */
+@Composable
+fun SocRing(soc: Int?, charging: Boolean, modifier: Modifier = Modifier, plugged: Boolean = false, status: com.arabaos.launcher.telemetry.DataStatus = com.arabaos.launcher.telemetry.DataStatus.LIVE) {
+    val pct = (soc ?: 0).coerceIn(0, 100) / 100f
+    val color = when {
+        charging -> SkyGreen
+        soc == null -> Color.Gray
+        soc <= 15 -> Color(0xFFE53935)
+        else -> SkyCyan
+    }
+    val t = rememberInfiniteTransition(label = "ring")
+    val glow by t.animateFloat(0f, 1f, infiniteRepeatable(tween(1600, easing = LinearEasing)), label = "g")
+    val pulse by t.animateFloat(0.4f, 1f, infiniteRepeatable(tween(800), RepeatMode.Reverse), label = "p")
+    Box(modifier, contentAlignment = Alignment.Center) {
+        Canvas(Modifier.fillMaxSize().padding(6.dp)) {
+            val w = size.minDimension * 0.065f
+            val d = size.minDimension - w
+            val tl = Offset((size.width - d) / 2, (size.height - d) / 2)
+            val sz = Size(d, d)
+            drawArc(Color(0x557696A8), 135f, 270f, false, tl, sz, style = Stroke(w, cap = StrokeCap.Round))
+            if (soc != null) {
+                drawArc(color.copy(alpha = 0.13f), 135f, 270f * pct, false, tl, sz, style = Stroke(w * 2f, cap = StrokeCap.Round))
+                drawArc(color, 135f, 270f * pct, false, tl, sz, style = Stroke(w, cap = StrokeCap.Round))
+                if (charging && pct > 0.02f) {
+                    // Dolan yayın üzerinde ilerleyen açık yeşil parıltı
+                    val a = 135f + 270f * pct * glow
+                    drawArc(Color(0xFFB9F6CA).copy(alpha = 0.9f), a - 6f, 12f, false, tl, sz, style = Stroke(w * 0.8f, cap = StrokeCap.Round))
+                }
+            }
+        }
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            if (charging) Icon(androidx.compose.material.icons.Icons.Filled.Bolt, null, tint = SkyGreen.copy(alpha = pulse), modifier = Modifier.size(17.dp))
+            Text(soc?.let { "%$it" } ?: "—", fontSize = com.arabaos.launcher.telemetry.DashboardLayout.BATTERY_TEXT_SIZE_SP.sp, fontWeight = FontWeight.Bold)
+            Text(
+                when { soc == null -> "Batarya"; charging -> "Şarj oluyor"; plugged -> "Kablo takılı"; else -> "Batarya" },
+                fontSize = 14.sp, color = if (charging) SkyGreen else MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            // Canlı değilse açıkça yazar (TEST / DOĞRULANMADI)
+            if (soc != null && status != com.arabaos.launcher.telemetry.DataStatus.LIVE) Text(com.arabaos.launcher.telemetry.DashboardLayout.statusLabel(status), fontSize = 10.sp, fontWeight = FontWeight.Bold, color = statusColor(status))
+        }
+    }
+}
+
+// ---------------- Hızlı düğmeler ----------------
+
+/**
+ * Hızlı araç düğmeleri. Her basış CarBridge'e gider; komutlar kapalıysa bunu açıkça söyler.
+ * Kapı kilidi yok (kapıya komut gönderilmez).
+ */
+@Composable
+fun QuickRow(modifier: Modifier = Modifier, rows: Int = 1, narrow: Boolean = false) {
+    val ctx = LocalContext.current
+    fun send(c: CarCommand) { CarBridge.send(ctx, c) }
+    LaunchedEffect(Unit) { ClimateRepo.start(ctx) }
+    val cl by ClimateRepo.state.collectAsState()
+    val tiles = mutableListOf<@Composable (Modifier) -> Unit>()
+    run {
+        val hid = SkyPrefs.hiddenQuick
+        if ("trunk" !in hid) tiles += { w -> MenuTile(Icons.Filled.Luggage, "Bagaj", w, listOf("Bagajı aç" to { send(CarCommand.TrunkOpen) }, "Bagajı kapat" to { send(CarCommand.TrunkClose) })) }
+        if ("ac" !in hid) tiles += { w -> QTile(Icons.Filled.Air, "Klima", w, on = cl?.power == true) { send(CarCommand.AcPower(cl?.power != true)) } }
+        if ("seatheat" !in hid) tiles += { w -> MenuTile(Icons.Filled.Whatshot, "Koltuk Isıtma", w, listOf(
+            "Sürücü ısıtma aç" to { send(CarCommand.Seat(true, true, 1)) }, "Sürücü ısıtma kapat" to { send(CarCommand.Seat(true, true, 0)) },
+            "Yolcu ısıtma aç" to { send(CarCommand.Seat(false, true, 1)) }, "Yolcu ısıtma kapat" to { send(CarCommand.Seat(false, true, 0)) },
+        ), tint = Color(0xFFFF7043)) }
+        if ("seatcool" !in hid) tiles += { w -> MenuTile(Icons.Filled.AcUnit, "Koltuk Soğutma", w, listOf(
+            "Sürücü soğutma aç" to { send(CarCommand.Seat(true, false, 1)) }, "Sürücü soğutma kapat" to { send(CarCommand.Seat(true, false, 0)) },
+            "Yolcu soğutma aç" to { send(CarCommand.Seat(false, false, 1)) }, "Yolcu soğutma kapat" to { send(CarCommand.Seat(false, false, 0)) },
+        ), tint = SkyCyan) }
+        if ("seat" !in hid) tiles += { w -> MenuTile(Icons.Filled.EventSeat, "Koltuk Ayarı", w, listOf(true to "Sürücü", false to "Yolcu").flatMap { (d, who) ->
+            listOf(
+                "$who ileri" to { send(CarCommand.SeatMove(d, 0, true)) }, "$who geri" to { send(CarCommand.SeatMove(d, 0, false)) },
+                "$who yukarı" to { send(CarCommand.SeatMove(d, 1, true)) }, "$who aşağı" to { send(CarCommand.SeatMove(d, 1, false)) },
+                "$who sırt öne" to { send(CarCommand.SeatMove(d, 2, true)) }, "$who sırt geri" to { send(CarCommand.SeatMove(d, 2, false)) },
+            )
+        }) }
+        if ("recirc" !in hid) tiles += { w -> QTile(Icons.Filled.Autorenew, "Sirkülasyon", w) { send(CarCommand.FreshAir) } }
+        if ("regen" !in hid) tiles += { w -> MenuTile(Icons.Filled.Eco, "Rejen", w, listOf(0, 25, 50, 75, 100).map { l -> "Rejen $l" to { send(CarCommand.Regen(l)) } }, tint = SkyGreen) }
+        if ("outlet" !in hid) tiles += { w ->
+            // Yeşil yalnızca aracın kendi düğmesinden "açık" okunduysa
+            val outlet by CarBridge.outlet.collectAsState()
+            QTile(Icons.Filled.Power, if (outlet == true) "220 V açık" else "220 V", w, on = outlet == true, tint = if (outlet == true) SkyGreen else SkyCyan) { send(CarCommand.Outlet220V) }
+        }
+    }
+    val perRow = ((tiles.size + rows - 1) / rows).coerceAtLeast(1)
+    Column(modifier.fillMaxWidth().height(if (narrow) com.arabaos.launcher.telemetry.DashboardLayout.MEDIA_HEIGHT_DP.dp else if (rows == 1) 64.dp else 104.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        tiles.chunked(perRow).forEach { chunk -> androidx.compose.runtime.CompositionLocalProvider(LocalCompactTile provides (rows > 1), LocalNarrowTile provides narrow) {
+            Row(Modifier.fillMaxWidth().weight(1f), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                chunk.forEach { it(Modifier.weight(1f)) }
+                repeat(perRow - chunk.size) { Spacer(Modifier.weight(1f)) }
+            }
+        } }
+    }
+}
+
+private val LocalCompactTile = androidx.compose.runtime.staticCompositionLocalOf { false }
+/** Dar kutucuk: yazı küçük ve iki satıra bölünebilir (medya kartının yanındaki tek sıra) */
+private val LocalNarrowTile = androidx.compose.runtime.staticCompositionLocalOf { false }
+
+@Composable
+private fun QTile(icon: ImageVector, label: String, modifier: Modifier, on: Boolean = false, tint: Color = SkyCyan, onClick: () -> Unit) {
+    // İki sıralı kısayolda simge ve yazı yan yana (yükseklik az)
+    if (LocalCompactTile.current) {
+        Row(modifier.fillMaxHeight().skyCard(12.dp, on).clickable(onClick = onClick).padding(horizontal = 6.dp),
+            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center) {
+            Icon(icon, null, tint = tint, modifier = Modifier.size(22.dp))
+            Text(" " + label, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
+        return
+    }
+    Column(
+        modifier.fillMaxHeight().skyCard(14.dp, on).clickable(onClick = onClick).padding(4.dp),
+        horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center,
+    ) {
+        val narrow = LocalNarrowTile.current
+        Icon(icon, null, tint = tint, modifier = Modifier.size(if (narrow) 26.dp else 28.dp))
+        Text(label, fontSize = if (narrow) 11.sp else 14.sp, lineHeight = if (narrow) 13.sp else 18.sp, maxLines = if (narrow) 2 else 1,
+            textAlign = TextAlign.Center, overflow = TextOverflow.Ellipsis)
+    }
+}
+
+@Composable
+private fun MenuTile(icon: ImageVector, label: String, modifier: Modifier, items: List<Pair<String, () -> Unit>>, tint: Color = SkyCyan) {
+    var open by remember { mutableStateOf(false) }
+    Box(modifier.fillMaxHeight()) {
+        QTile(icon, label, Modifier.fillMaxSize(), tint = tint) { open = true }
+        DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+            items.forEach { (t, a) -> DropdownMenuItem(text = { Text(t) }, onClick = { open = false; a() }) }
+        }
+    }
+}
+
+// ---------------- Klima şeridi ----------------
+
+/** Alt klima şeridi: değerler aracın klima verisinden okunur, okunamazsa "—" */
+@Composable
+fun ClimateBar(modifier: Modifier = Modifier, onDetail: () -> Unit = {}) {
+    val ctx = LocalContext.current
+    fun send(c: CarCommand) { CarBridge.send(ctx, c) }
+    LaunchedEffect(Unit) { ClimateRepo.start(ctx) }
+    val cl by ClimateRepo.state.collectAsState()
+    fun t(v: Float?) = v?.let { String.format(java.util.Locale.US, "%.1f°", it) } ?: "—°"
+    Row(modifier.fillMaxWidth().height(64.dp), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+        // Klima aç/kapat: ayrı büyük düğme yerine durum kartının içinde küçük simge (karta dokununca aç/kapat)
+        Row(Modifier.weight(1.1f).fillMaxHeight().skyCard(30.dp, cl?.power == true).clickable { send(CarCommand.AcPower(cl?.power != true)) }.padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+            Icon(Icons.Filled.PowerSettingsNew, "Klima aç/kapat", tint = if (cl?.power == true) SkyCyan else MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(22.dp))
+            Spacer(Modifier.width(10.dp))
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.Center) {
+            Text(
+                cl?.let { (if (it.power) "Klima açık" else "Klima kapalı") + (if (it.auto) " · AUTO" else "") + (if (it.compressor) " · A/C" else "") } ?: "Klima: veri alınamadı",
+                fontSize = 15.sp, fontWeight = FontWeight.SemiBold, maxLines = 1,
+            )
+            Text("İç ${t(cl?.inside)}   Dış ${t(cl?.outside)}", fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
+        }
+        // Ayrıntılı klima ekranı (Araç > Klima)
+        Text("Ayrıntı ›", fontSize = 14.sp, color = SkyCyan, modifier = Modifier.clip(RoundedCornerShape(12.dp)).clickable { onDetail() }.padding(8.dp))
+        }
+        StepPill(Modifier.weight(1.2f), t(cl?.setTemp), null, { send(CarCommand.TempStep(false)) }, { send(CarCommand.TempStep(true)) })
+        StepPill(Modifier.weight(1f), cl?.fan?.toString() ?: "—", Icons.Filled.Air, { send(CarCommand.FanStep(false)) }, { send(CarCommand.FanStep(true)) })
+        Row(Modifier.weight(1f).fillMaxHeight().skyCard(30.dp), verticalAlignment = Alignment.CenterVertically) {
+            DefrostBtn("Ön", cl?.frontDefrost == true, Modifier.weight(1f)) { send(CarCommand.FrontDefrost) }
+            DefrostBtn("Arka", cl?.rearDefrost == true, Modifier.weight(1f)) { send(CarCommand.RearDefrost) }
+        }
+    }
+}
+
+@Composable
+private fun StepPill(modifier: Modifier, value: String, icon: ImageVector?, minus: () -> Unit, plus: () -> Unit) {
+    Row(modifier.fillMaxHeight().skyCard(30.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceEvenly) {
+        Icon(Icons.Filled.Remove, "Azalt", modifier = Modifier.size(56.dp).clip(RoundedCornerShape(28.dp)).clickable(onClick = minus).padding(14.dp))
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            if (icon != null) Icon(icon, null, modifier = Modifier.size(24.dp).padding(end = 4.dp))
+            Text(value, fontSize = 30.sp, fontWeight = FontWeight.SemiBold)
+        }
+        Icon(Icons.Filled.Add, "Artır", modifier = Modifier.size(56.dp).clip(RoundedCornerShape(28.dp)).clickable(onClick = plus).padding(14.dp))
+    }
+}
+
+@Composable
+private fun DefrostBtn(label: String, on: Boolean, modifier: Modifier, onClick: () -> Unit) {
+    Column(modifier.fillMaxHeight().clickable(onClick = onClick), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
+        Icon(Icons.Filled.Window, null, tint = if (on) Color(0xFFFF9800) else MaterialTheme.colorScheme.onSurface, modifier = Modifier.size(26.dp))
+        Text(label, fontSize = 13.sp)
+    }
+}

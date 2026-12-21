@@ -1,0 +1,71 @@
+package com.arabaos.launcher
+
+import android.os.Bundle
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.Density
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.WindowInsetsControllerCompat
+import com.arabaos.launcher.data.Prefs
+import com.arabaos.launcher.ui.AppRoot
+import com.arabaos.launcher.ui.ArabaTheme
+import com.arabaos.launcher.ui.CarPhoto
+import com.arabaos.launcher.ui.ThemeState
+
+/** Arayüzün tasarlandığı alan (dp). Ekran farklıysa her şey bu alana göre büyütülür/küçültülür. */
+private const val DESIGN_W = 1280f
+private const val DESIGN_H = 700f
+
+class MainActivity : ComponentActivity() {
+    override fun onCreate(savedInstanceState: Bundle?) {
+        // Android 9 TLS 1.3 bilmiyor; Conscrypt TLS 1.3 verir. Güven kararını Conscrypt değil Android verir (network_security_config ve uygulamadaki güncel kök listesi).
+        if (java.security.Security.getProvider("Conscrypt") == null) runCatching { java.security.Security.insertProviderAt(org.conscrypt.Conscrypt.newProviderBuilder().provideTrustManager(false).build(), 1) }
+        // Araç saati yanlışsa (ör. 2022) sertifikalar GPS saatiyle doğrulanır
+        com.arabaos.launcher.net.SafeTime.init(this)
+        com.arabaos.launcher.net.TimeTrustManager.install(this)
+        super.onCreate(savedInstanceState)
+        Prefs.init(this)
+        com.arabaos.launcher.data.Favorites.load()
+        ThemeState.load()
+        CarPhoto.load(this)
+        com.arabaos.launcher.car.VehicleRepo.start(this)
+        // SKYAyça telefon paylaşımı açık bırakıldıysa yeniden başlat
+        com.arabaos.launcher.car.PhoneLink.restore(this)
+        // Araçta: hız ve batarya okumak için Android izin ister (yalnızca henüz verilmediyse)
+        // Bu araç kendini "automotive" olarak bildirmeyebilir; izni yine de iste (tanımlı değilse sistem sessizce reddeder)
+        run {
+            val need = listOf("android.car.permission.CAR_SPEED", "android.car.permission.CAR_ENERGY")
+                .filter { checkSelfPermission(it) != android.content.pm.PackageManager.PERMISSION_GRANTED }
+            if (need.isNotEmpty()) requestPermissions(need.toTypedArray(), 41)
+        }
+        com.arabaos.launcher.overlay.FloatingBarService.restoreIfEnabled(this)
+        enableEdgeToEdge()
+        // Üstteki sistem saat çubuğunu gizle (saat zaten bizim üst çubukta var); aracın alt klima çubuğu kalır.
+        WindowCompat.getInsetsController(window, window.decorView).apply {
+            hide(WindowInsetsCompat.Type.statusBars())
+            systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+        }
+        setContent {
+            ArabaTheme {
+                // Kullanılabilir alanı ölç, arayüzü taşmadan tam oturacak şekilde ölçekle
+                BoxWithConstraints(Modifier.fillMaxSize().safeDrawingPadding()) {
+                    val base = LocalDensity.current
+                    val scale = minOf(maxWidth.value / DESIGN_W, maxHeight.value / DESIGN_H)
+                    CompositionLocalProvider(
+                        LocalDensity provides Density(base.density * scale, 1f)
+                    ) {
+                        AppRoot()
+                    }
+                }
+            }
+        }
+    }
+}

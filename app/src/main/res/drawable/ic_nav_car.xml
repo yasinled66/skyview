@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Haritadaki konum işareti: üstten görünen küçük beyaz SUV (özgün çizim), burnu yukarı (sürüş yönü) -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="34dp" android:height="56dp" android:viewportWidth="34" android:viewportHeight="56">
+    <!-- gölge -->
+    <path android:fillColor="#55000000" android:pathData="M6,4 Q17,0 28,4 L31,48 Q17,56 3,48 Z"/>
+    <!-- tekerlekler -->
+    <path android:fillColor="#FF1A1A1A" android:pathData="M3,11h3v9h-3z M28,11h3v9h-3z M3,36h3v9h-3z M28,36h3v9h-3z"/>
+    <!-- gövde -->
+    <path android:fillColor="#FFFDFDFE" android:strokeColor="#FF5C6670" android:strokeWidth="1"
+        android:pathData="M8,3 Q17,0 26,3 Q30,5 30,12 L30,46 Q30,52 25,53 Q17,55 9,53 Q4,52 4,46 L4,12 Q4,5 8,3 Z"/>
+    <!-- ön cam -->
+    <path android:fillColor="#FF1F2A36" android:pathData="M8,13 Q17,10 26,13 L25,18 Q17,16.5 9,18 Z"/>
+    <!-- cam tavan -->
+    <path android:fillColor="#FF101820" android:pathData="M9.5,19.5 Q17,18 24.5,19.5 L24.5,40 Q17,41.5 9.5,40 Z"/>
+    <!-- arka cam -->
+    <path android:fillColor="#FF1F2A36" android:pathData="M9.5,42 Q17,43.5 24.5,42 L24,47 Q17,48.5 10,47 Z"/>
+    <!-- farlar -->
+    <path android:fillColor="#FF9AD8FF" android:pathData="M7,5.5 L12,4.2 L11.5,6.2 L7,7.2 Z M27,5.5 L22,4.2 L22.5,6.2 L27,7.2 Z"/>
+    <!-- stoplar -->
+    <path android:fillColor="#FFE53935" android:pathData="M6,50 L12,51.5 L12,52.6 L6,51.4 Z M28,50 L22,51.5 L22,52.6 L28,51.4 Z"/>
+</vector>
