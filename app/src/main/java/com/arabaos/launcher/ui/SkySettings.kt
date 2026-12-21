@@ -307,11 +307,11 @@ fun SettingsPanel(onClose: () -> Unit, modifier: Modifier = Modifier) {
                 FilledTonalButton(enabled = parsed != null, onClick = { parsed?.let { saveKey(it) } }) { Text("Kaydet ve Yandex 3B’yi aç") }
                 if (SkyPrefs.yandexKey.isNotEmpty()) Choice("Anahtarı sil", false) { saveKey("") }
                 Text("Anahtarı developer.tech.yandex.ru adresinden (MapKit mobile SDK) alıp buraya girin. Yalnızca bu araçta saklanır. " +
-                    "Harita boş ızgara olarak kalırsa anahtar geçersizdir. Anahtar değişirse SkyView'u yeniden başlatın. Yandex'in kullanım koşulları ve ücretleri geçerlidir.",
+                    "Boş ızgara görürseniz Android tarihini, interneti ve MapKit Mobile SDK iznini kontrol edin. Anahtar değişirse SkyView'u yeniden başlatın. Yandex'in kullanım koşulları ve ücretleri geçerlidir.",
                     fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
-            Section("Navigasyon (rota nerede açılsın)") {
-                Choice("SkyView haritası", SkyPrefs.navProvider == "skyayca") { SkyPrefs.saveNavProvider("skyayca") }
+            Section("Harici navigasyon uygulaması") {
+                Choice("SkyView içinde", SkyPrefs.navProvider == "skyayca") { SkyPrefs.saveNavProvider("skyayca") }
                 NAV_APPS.forEach { (key, app) ->
                     val inst = isInstalled(ctx, app.first)
                     Choice(app.second + if (inst) "" else " (araçta yüklü değil)", SkyPrefs.navProvider == key, enabled = inst) { SkyPrefs.saveNavProvider(key) }

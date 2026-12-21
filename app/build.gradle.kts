@@ -16,8 +16,8 @@ android {
         minSdk = 28
         // -Ptarget28: Android 9 (API 28) için alternatif teşhis derlemesi; paket adı ve imza aynı
         targetSdk = if (project.hasProperty("target28")) 28 else 35
-        versionCode = (project.findProperty("otaTestCode") as String?)?.toInt() ?: 44 // otaTestCode: yalnızca güncelleme testi
-        versionName = "0.9.34" + if (project.hasProperty("target28")) "-a9" else ""
+        versionCode = (project.findProperty("otaTestCode") as String?)?.toInt() ?: 45 // otaTestCode: yalnızca güncelleme testi
+        versionName = "0.9.35" + if (project.hasProperty("target28")) "-a9" else ""
         // Araç ekranları ARM işlemcili: diğer işlemci türlerinin kodunu koymayarak APK küçülür
         // Bilgisayardaki emülatörde denemek için: gradle assembleDebug -Pemulator
         ndk {

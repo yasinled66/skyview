@@ -70,6 +70,8 @@ import com.yandex.mapkit.map.CameraUpdateReason
 import com.yandex.mapkit.map.IconStyle
 import com.yandex.mapkit.map.InputListener
 import com.yandex.mapkit.map.MapObjectCollection
+import com.yandex.mapkit.map.MapLoadedListener
+import com.arabaos.launcher.net.SafeTime
 import com.yandex.mapkit.map.PlacemarkMapObject
 import com.yandex.mapkit.map.RotationType
 import com.yandex.mapkit.map.VisibleRegionUtils
@@ -104,6 +106,10 @@ object YandexMapKit {
 
 private class YandexState {
     var follow = true
+    var loaded by mutableStateOf(false)
+    val loadedListener = MapLoadedListener { stats ->
+        if (stats.renderObjectCount > 0 || stats.tileMemoryUsage > 0) loaded = true
+    }
     var placemark: PlacemarkMapObject? = null
     var traffic: TrafficLayer? = null
     var routeLayer: MapObjectCollection? = null
@@ -156,6 +162,7 @@ fun YandexMapScreen() {
     DisposableEffect(Unit) {
         MapKitFactory.getInstance().onStart(); mapView.onStart()
         val map = mapView.mapWindow.map
+        map.setMapLoadedListener(java.lang.ref.WeakReference(st.loadedListener))
         map.addCameraListener(st.cameraRef)
         map.addInputListener(st.inputRef)
         st.traffic = MapKitFactory.getInstance().createTrafficLayer(mapView.mapWindow).apply { setTrafficVisible(SkyPrefs.traffic) }
@@ -211,6 +218,14 @@ fun YandexMapScreen() {
         }
     }
 
+    var slow by remember { mutableStateOf(false) }
+    var dismiss by remember(SkyPrefs.yandexKey) { mutableStateOf(false) }
+    LaunchedEffect(st.loaded) {
+        if (!st.loaded) {
+            kotlinx.coroutines.delay(15000)
+            slow = true
+        }
+    }
     fun area(): Geometry = VisibleRegionUtils.toPolygon(mapView.mapWindow.map.visibleRegion)
 
     Box(Modifier.fillMaxSize()) {
@@ -319,10 +334,33 @@ fun YandexMapScreen() {
                 OutlinedTextField(query, { query = it }, singleLine = true, placeholder = { Text("Varış noktası ara (ya da haritaya uzun basın)") },
                     modifier = Modifier.weight(1f).clip(RoundedCornerShape(12.dp)).background(MaterialTheme.colorScheme.surface.copy(alpha = 0.9f)),
                     trailingIcon = {
-                        IconButton(onClick = { if (query.isNotBlank()) YandexNav.search(context, query, area()) { results = it; if (it.isEmpty()) Toast.makeText(context, "Bulunamadı", Toast.LENGTH_SHORT).show() } }) {
+                        IconButton(onClick = { if (query.isNotBlank()) YandexNav.search(context, query, area()) { results = it; if (it.isEmpty() && YandexNav.status.value == null) Toast.makeText(context, "Bulunamadı", Toast.LENGTH_SHORT).show() } }) {
                             Icon(Icons.Filled.Search, "Ara")
                         }
                     })
+            }
+        }
+        if (!dismiss && !st.loaded && slow && routes.isEmpty() && status == null && navNow == null) {
+            Column(Modifier.align(Alignment.TopEnd).padding(10.dp).width(360.dp)
+                .clip(RoundedCornerShape(14.dp)).background(MaterialTheme.colorScheme.surface.copy(alpha = 0.96f))
+                .padding(12.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("Yandex haritası gecikiyor", fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+                    IconButton(onClick = { dismiss = true }) { Icon(Icons.Filled.Close, "Kapat") }
+                }
+                val clock = SafeTime.systemWrong()
+                Text(when {
+                    YandexMapKit.keyChanged(SkyPrefs.yandexKey) -> "Yeni anahtarı kullanmak için SkyView’u tamamen kapatıp açın."
+                    clock -> "Android tarihi yanlış. Harita bağlantısı için sistem tarihini düzeltip SkyView’u yeniden başlatın."
+                    else -> "İnternet bağlantısını ve Yandex panelinde MapKit Mobile SDK erişimini kontrol edin."
+                }, fontSize = 14.sp)
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    if (clock) TextButton(onClick = {
+                        runCatching { context.startActivity(android.content.Intent(android.provider.Settings.ACTION_DATE_SETTINGS)) }
+                            .onFailure { Toast.makeText(context, "Araç ayarlarından tarih ve saati düzeltin.", Toast.LENGTH_LONG).show() }
+                    }) { Text("Tarih ve saat") }
+                    FilledTonalButton(onClick = { SkyPrefs.saveMapEngine("maplibre") }) { Text("SkyView haritası") }
+                }
             }
         }
         // Sesli yönlendirme açıkken sıradaki dönüş

@@ -93,13 +93,13 @@ jobs:
           persist-credentials: false
       - uses: actions/download-artifact@v4
         with:
-          name: SkyView-0.9.34-apk
+          name: SkyView-0.9.35-apk
           path: out
       - run: sudo chmod 666 /dev/kvm
       - uses: reactivecircus/android-emulator-runner@v2
         env:
           API: 28
-          APK: SkyView-0.9.34-a9.apk
+          APK: SkyView-0.9.35-a9.apk
         with:
           api-level: 28
           arch: x86_64

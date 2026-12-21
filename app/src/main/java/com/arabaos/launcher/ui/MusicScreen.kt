@@ -62,7 +62,11 @@ fun MusicScreen() {
         Text("Müzik", fontSize = 28.sp, fontWeight = FontWeight.Bold)
         NowPlayingCard(big = true)
         LocalLibraryList(Modifier.weight(1f))
-        Text("Kaynak seç", color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Text("Kaynak seç", color = MaterialTheme.colorScheme.onSurfaceVariant)
+            val ctx = LocalContext.current
+            FilledTonalButton(onClick = { openYouTubeMusic(ctx, webOnly = true) }) { Text("YT Music web") }
+        }
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             // Bluetooth: telefon araca bağlıysa aracın Bluetooth müzik ekranı açılır ve çalma başlar; bağlı değilse Bluetooth ayarları
             val context = LocalContext.current
@@ -270,15 +274,5 @@ fun NowPlayingCard(big: Boolean, modifier: Modifier = Modifier) {
             Icon(if (n?.isPlaying == true) Icons.Filled.Pause else Icons.Filled.PlayArrow, "Oynat/Duraklat")
         }
         IconButton(onClick = MediaRepo::next) { Icon(Icons.Filled.SkipNext, "Sonraki") }
-    }
-}
-
-
-internal fun openYouTubeMusic(context: android.content.Context) {
-    if (runCatching { AppRepo.launch(context, AppRepo.YT_MUSIC) }.getOrDefault(false)) return
-    val intent = android.content.Intent(android.content.Intent.ACTION_VIEW,
-        android.net.Uri.parse("https://music.youtube.com/"))
-    runCatching { context.startActivity(intent) }.onFailure {
-        Toast.makeText(context, "YouTube Music veya bir tarayıcı yükleyin", Toast.LENGTH_LONG).show()
     }
 }

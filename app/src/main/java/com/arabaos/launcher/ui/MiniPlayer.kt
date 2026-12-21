@@ -203,7 +203,7 @@ fun MediaCard(modifier: Modifier = Modifier, onRadio: () -> Unit = {}, onMusic: 
             }
             Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                 Src("Spotify", Modifier.weight(1f)) { app(ctx, com.arabaos.launcher.apps.AppRepo.SPOTIFY, "Spotify") }
-                Src("YT Music", Modifier.weight(1.1f)) { app(ctx, com.arabaos.launcher.apps.AppRepo.YT_MUSIC, "YouTube Music") }
+                Src("YT Music", Modifier.weight(1.1f)) { openYouTubeMusic(ctx) }
                 Src("Yandex", Modifier.weight(0.95f)) { app(ctx, "ru.yandex.music", "Yandex Music") }
             }
         }
