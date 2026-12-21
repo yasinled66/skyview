@@ -15,6 +15,20 @@ object Prefs {
 
     fun getString(key: String): String? = p.getString(key, null)
     fun putString(key: String, value: String?) = p.edit().putString(key, value).apply()
+    @Synchronized fun storeMapKey(value: String): Boolean = runCatching {
+        val encrypted = if (value.isEmpty()) null else MapSecret.encrypt(value)
+        p.edit().remove("yandex_key").putString("mapkit_protected", encrypted).commit()
+    }.getOrDefault(false)
+
+    @Synchronized fun readMapKey(): String {
+        val legacy = getString("yandex_key")
+        if (legacy != null) {
+            storeMapKey(legacy)
+            return legacy
+        }
+        return MapSecret.decrypt(getString("mapkit_protected")) ?: ""
+    }
+
     fun getBool(key: String, def: Boolean) = p.getBoolean(key, def)
     fun putBool(key: String, value: Boolean) = p.edit().putBoolean(key, value).apply()
     fun getDouble(key: String): Double = java.lang.Double.longBitsToDouble(p.getLong(key, 0L))

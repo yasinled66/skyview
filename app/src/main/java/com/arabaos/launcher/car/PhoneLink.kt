@@ -1,5 +1,8 @@
 package com.arabaos.launcher.car
 
+import com.arabaos.launcher.data.Prefs
+import com.arabaos.launcher.ui.SkyPrefs
+import com.arabaos.launcher.ui.validMapKey
 import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
@@ -55,6 +58,7 @@ object PhoneLink : Host.Source {
     fun init(context: Context) {
         if (::app.isInitialized) return
         app = context.applicationContext
+        Prefs.init(app)
         kv = Store(app, "telefon")
         devices = Devices(kv)
         trips = Trips(app)
@@ -115,6 +119,7 @@ object PhoneLink : Host.Source {
         val v = if (fresh) snapshot else VehicleRepo.Vehicle(status = if (sim) "test" else if (age > 30_000L) "veri-yok" else snapshot.status)
         val o = JSONObject().put("telemetriGuncel", fresh).put("veriDurumu", VehicleRepo.dataStatus(snapshot).name)
         o.put("zaman", SafeTime.now()).put("sistemZaman", System.currentTimeMillis()).put("saatYanlis", SafeTime.systemWrong())
+        o.put("ozellikler", JSONArray().put("anahtarlar"))
         o.put("uygulama", "SkyView").put("surum", BuildConfig.VERSION_NAME)
         // İsteğe bağlı teşhis bilgisi (protokol v4 ile uyumlu). T-Box'a komut gönderilmez.
         o.put("iletisim", JSONObject().put("protokol", Proto.VERSION).put("tboxDogrulandi", false).put("uykuDurumu", "UNKNOWN"))
@@ -160,9 +165,18 @@ object PhoneLink : Host.Source {
         }
     }
 
-    override fun extra(command: String): String? = when (command.trim()) {
-        "rota" -> (routeJson() ?: JSONObject().put("yok", true)).toString()
-        else -> null
+    // Host.extra is called only after paired local Link authentication.
+    override fun extra(command: String): String? {
+        if (command.trim() == "rota") return (routeJson() ?: JSONObject().put("yok", true)).toString()
+        if (!command.startsWith("anahtarlar ")) return null
+        val accepted = enabled && command.length <= 8192 && runCatching {
+            val key = (JSONObject(command.substringAfter(' ')).opt("yandex") as? String)?.trim()
+            if (key == null || !validMapKey(key) || !Prefs.storeMapKey(key)) return@runCatching false
+            android.os.Handler(android.os.Looper.getMainLooper()).post {
+                if (Prefs.readMapKey() == key) SkyPrefs.applyMapKey(key)
+            }
+        }.getOrDefault(false)
+        return JSONObject().put("ok", accepted).toString()
     }
 
     /** Klima: yalnızca klima sağlayıcısından okunabilen alanlar. İç hava ve koltuk durumu okunamadığı için gönderilmez. */
@@ -247,6 +261,7 @@ object TimeDiag {
 
     fun init(context: Context) {
         app = context.applicationContext
+        Prefs.init(app)
         kv = Store(app, "saat")
         mark()
         // Açılışta sistem tarihi yanlışsa bir kez kaydet
