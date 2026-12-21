@@ -66,6 +66,7 @@ fun PhoneLinkCard() {
     var cloudDialog by remember { mutableStateOf(false) }
     var removing by remember { mutableStateOf<Devices.Device?>(null) }
     val version by PhoneLink.devicesVersion.collectAsState()
+    val keyStatus by PhoneLink.mapKeyStatus.collectAsState()
     LaunchedEffect(Unit) { while (true) { now = Host.mono(); delay(1000) } }
 
     Column(
@@ -77,6 +78,7 @@ fun PhoneLinkCard() {
             Switch(checked = on, onCheckedChange = { on = it; PhoneLink.setEnabled(context, it); if (!it) { offer = null } })
             Text("Telefonla paylaş: batarya, menzil, km, hız, şarj, konum. Araca komut gönderilmez.")
         }
+        keyStatus?.let { Text("Son aktarım · $it", fontSize = 15.sp) }
         var snapshot by remember { mutableStateOf(com.arabaos.launcher.car.LinkSnapshot.read(context)) }
         var checked by remember { mutableLongStateOf(now) }
         Text("T-Box ve bağlantı teşhisi", fontSize = 18.sp, fontWeight = FontWeight.Bold)

@@ -54,17 +54,24 @@ class MapTransferTest {
             request { socket ->
                 val link = Client.open(socket.getInputStream(), socket.getOutputStream(),
                     pair.getString("cihaz"), Secure.decode(pair.getString("anahtar")))
-                fun send(key: String): Boolean {
+                fun send(key: String?, error: String? = null): Boolean {
                     link.send("anahtarlar " + JSONObject().put("yandex", key))
                     val answer = link.receive()
                     check(!answer.contains(sample))
-                    return JSONObject(answer).getBoolean("ok")
+                    val result = JSONObject(answer)
+                    if (error != null) check(result.optString("hata") == error)
+                    return result.getBoolean("ok")
                 }
                 check(send(sample)) { "valid transfer denied" }
                 inst.waitForIdleSync()
                 check(Prefs.readMapKey() == sample) { "protected key read failed" }
                 check(SkyPrefs.yandexKey == sample && SkyPrefs.mapEngine == "yandex")
-                check(!send("invalid")) { "invalid input accepted" }
+                check(!send("invalid", "format"))
+                check(!send("https://example.invalid/?key=$sample", "format"))
+                check(!send(null, "missing"))
+                check(Prefs.readMapKey() == sample)
+                check(send("\u200B" + sample.replace("-", "‑\n") + "\uFEFF"))
+                check(!send("invalid", "format"))
                 check(Prefs.readMapKey() == sample)
                 check(!Prefs.getString("mapkit_protected").orEmpty().contains(sample))
                 check(Prefs.getString("yandex_key")==null)

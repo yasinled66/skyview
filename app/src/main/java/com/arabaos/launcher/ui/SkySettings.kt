@@ -49,6 +49,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
 import com.arabaos.launcher.data.Prefs
+import com.arabaos.launcher.data.MapKeyInput
 import com.arabaos.launcher.voice.Speaker
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -300,7 +301,10 @@ fun SettingsPanel(onClose: () -> Unit, modifier: Modifier = Modifier) {
                         onClose()
                     } else android.widget.Toast.makeText(ctx, "Anahtar kaydedilemedi", android.widget.Toast.LENGTH_LONG).show()
                 }
-                FilledTonalButton(enabled = validMapKey(key), onClick = { saveKey(key) }) { Text("Kaydet ve Yandex 3B’yi aç") }
+                val parsed = MapKeyInput.parse(key)
+                if (key.isNotBlank() && parsed == null)
+                    Text("Yalnızca MapKit anahtarını girin. Bağlantı veya açıklama eklemeyin.", fontSize = 13.sp)
+                FilledTonalButton(enabled = parsed != null, onClick = { parsed?.let { saveKey(it) } }) { Text("Kaydet ve Yandex 3B’yi aç") }
                 if (SkyPrefs.yandexKey.isNotEmpty()) Choice("Anahtarı sil", false) { saveKey("") }
                 Text("Anahtarı developer.tech.yandex.ru adresinden (MapKit mobile SDK) alıp buraya girin. Yalnızca bu araçta saklanır. " +
                     "Harita boş ızgara olarak kalırsa anahtar geçersizdir. Anahtar değişirse SkyView'u yeniden başlatın. Yandex'in kullanım koşulları ve ücretleri geçerlidir.",
@@ -440,5 +444,3 @@ private fun Choice(label: String, on: Boolean, enabled: Boolean = true, onClick:
             .clickable(enabled = enabled, onClick = onClick).padding(horizontal = 12.dp, vertical = 7.dp),
     )
 }
-
-internal fun validMapKey(value: String) = Regex("[A-Za-z0-9_-]{16,128}").matches(value)
