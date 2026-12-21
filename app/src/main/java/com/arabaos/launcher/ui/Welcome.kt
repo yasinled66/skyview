@@ -4,6 +4,10 @@ import android.content.Intent
 import android.net.Uri
 import android.widget.Toast
 import android.widget.VideoView
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontStyle
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Image
@@ -47,9 +51,9 @@ internal fun IntroPicker() {
             runCatching { picker.launch(arrayOf("video/*")) }
                 .onFailure { Toast.makeText(ctx, "Android dosya seçicisi bulunamadı", Toast.LENGTH_LONG).show() }
         }) { Text(if (old == null) "Açılış videosu seç" else "Videoyu değiştir") }
-        if (old != null) TextButton(onClick = { releaseOld(); SkyPrefs.saveIntro(null) }) { Text("Kaldır") }
+        if (old != null) TextButton(onClick = { releaseOld(); SkyPrefs.saveIntro(null) }) { Text("Varsayılana dön") }
     }
-    Text("Video yalnızca duruş doğrulandığında sessiz oynar. En fazla 5 saniye gösterilir.", fontSize = 12.sp)
+    Text("Açılış videosu araç dururken sessiz oynar. Atlamak için ekrana dokunun.", fontSize = 12.sp)
 }
 
 @Composable
@@ -64,26 +68,49 @@ internal fun SkyViewSplash() {
     val speed = gps?.takeIf { it.hasSpeed() && android.os.SystemClock.elapsedRealtimeNanos() - it.elapsedRealtimeNanos in 0L..3000000000L }?.speed
     val moving = (speed ?: 0f) > 0.3f || gear in listOf("D", "R") ||
         (status == com.arabaos.launcher.telemetry.DataStatus.LIVE && (vehicle.speedKmh ?: 0) > 0)
-    val uri = SkyPrefs.introUri?.takeIf { !moving && (gear == "P" || speed == 0f) }
-    LaunchedEffect(Unit) { delay(if (SkyPrefs.introUri == null) 2300L else 5000L); show = false }
-    if (moving) {
+    val gpsKmh by SpeedRepo.state.collectAsState()
+    if (moving || (gpsKmh.kmh ?: 0) > 0) {
         LaunchedEffect(Unit) { show = false }
         return
     }
-    Box(Modifier.fillMaxSize().background(Color(0xFF071B2C)).clickable { show = false }, contentAlignment = Alignment.Center) {
-        val art = remember { VehicleArt.bitmap(ctx, SkyPrefs.carModel, false).asImageBitmap() }
-        Image(art, "Skywell", Modifier.fillMaxHeight(.62f).padding(top = 30.dp))
-        if (uri != null) AndroidView(factory = { context ->
-            VideoView(context).apply {
-                setAudioFocusRequest(android.media.AudioManager.AUDIOFOCUS_NONE)
-                setOnPreparedListener { it.setVolume(0f, 0f); start() }
-                setOnCompletionListener { show = false }
-                setOnErrorListener { _, _, _ -> show = false; true }
-                setVideoURI(Uri.parse(uri))
+
+    // Unknown speed is not a parking signal. Allow an explicit parked confirmation.
+    var confirmed by remember { mutableStateOf(false) }
+    val play = confirmed || gear == "P" || speed == 0f
+    LaunchedEffect(play) {
+        delay(if (play) 11500L else 3200L)
+        show = false
+    }
+    val source = remember {
+        SkyPrefs.introUri?.let { Uri.parse(it) }
+            ?: Uri.parse("android.resource://${ctx.packageName}/${com.arabaos.launcher.R.raw.skywell_welcome}")
+    }
+    androidx.activity.compose.BackHandler { show = false }
+    Box(Modifier.fillMaxSize().background(Color(0xFF071B2C)), contentAlignment = Alignment.Center) {
+        if (play) {
+            AndroidView(factory = { context ->
+                VideoView(context).apply {
+                    setAudioFocusRequest(android.media.AudioManager.AUDIOFOCUS_NONE)
+                    setOnPreparedListener { it.setVolume(0f, 0f); start() }
+                    setOnCompletionListener { show = false }
+                    setOnErrorListener { _, _, _ -> show = false; true }
+                    setVideoURI(source)
+                }
+            }, modifier = Modifier.fillMaxSize(), onReset = null, onRelease = { it.stopPlayback() })
+        } else {
+            val art = remember { VehicleArt.bitmap(ctx, SkyPrefs.carModel, false).asImageBitmap() }
+            Image(art, "Skywell", Modifier.fillMaxHeight(.58f).padding(top = 20.dp))
+            Column(Modifier.align(Alignment.TopCenter).padding(top = 22.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                Text("Hoş geldiniz,", color = Color.White, fontFamily = FontFamily.Serif, fontStyle = FontStyle.Italic, fontSize = 46.sp)
+                Text("SKYWELL AİLESİ", color = Color(0xFF80D8DD), fontWeight = FontWeight.Medium, fontSize = 20.sp, letterSpacing = 4.sp)
             }
-        }, modifier = Modifier.fillMaxSize(), onReset = null, onRelease = { it.stopPlayback() })
-        Text("Skywell, iyi yolculuklar", Modifier.align(Alignment.TopCenter).padding(20.dp)
-            .background(Color(0x99071B2C), MaterialTheme.shapes.large).padding(14.dp), color = Color.White, fontSize = 32.sp)
-        Text("Atla", Modifier.align(Alignment.BottomEnd).padding(24.dp), color = Color.White)
+        }
+        Box(Modifier.fillMaxSize().clickable { show = false }) {
+            if (!play) FilledTonalButton(onClick = { confirmed = true },
+                modifier = Modifier.align(Alignment.BottomCenter).padding(22.dp)) { Text("Park halindeyim · Videoyu oynat") }
+            Text("Atla", Modifier.align(Alignment.BottomEnd).padding(20.dp)
+                .background(Color(0xAA071B2C), RoundedCornerShape(24.dp)).padding(horizontal = 22.dp, vertical = 10.dp),
+                fontSize = 17.sp, color = Color.White)
+        }
     }
 }

@@ -35,6 +35,18 @@ class MusicLaunchTest {
         check(CompanionApp.MUSIC.supports(listOf("arm64-v8a")))
     }
 
+    @Test fun welcomeVideoDecodes() {
+        val ctx = InstrumentationRegistry.getInstrumentation().targetContext
+        val media = android.media.MediaMetadataRetriever()
+        try {
+            ctx.resources.openRawResourceFd(com.arabaos.launcher.R.raw.skywell_welcome).use {
+                media.setDataSource(it.fileDescriptor, it.startOffset, it.length)
+            }
+            check(media.extractMetadata(android.media.MediaMetadataRetriever.METADATA_KEY_DURATION)!!.toLong() in 9900L..10100L)
+            checkNotNull(media.getFrameAtTime(2000000L))
+        } finally { media.release() }
+    }
+
     @Test fun panelAndNavigationArt() {
         val ctx = InstrumentationRegistry.getInstrumentation().targetContext
         for (model in listOf("suv", "sedan")) {

@@ -10,10 +10,24 @@ adb install -g ../v35.apk
 adb install -r -g "$APK"
 adb shell dumpsys package "$pkg" > package.txt
 grep -F 'versionCode=46 ' package.txt
+# Synthetic stationary position in Pendik followed by a short move.
+adb shell settings put secure location_mode 3
+adb emu geo fix 29.2330 40.8800 20 9 0
 adb logcat -c
 adb shell am start -W -n "$pkg/.MainActivity" | tee launch.txt
 grep -q 'Status: ok' launch.txt
-sleep 12
+for i in 1 2 3; do
+  adb emu geo fix 29.2330 40.8800 20 9 0
+  sleep 1
+done
+adb exec-out screencap -p > intro.png
+sleep 10
+for lon in 29.2331 29.2332 29.2333; do
+  adb emu geo fix "$lon" 40.8800 20 9 15
+  sleep 1
+done
+sleep 2
+adb exec-out screencap -p > gps.png
 adb shell pidof "$pkg"
 adb shell dumpsys activity activities > activities.txt
 grep -E '(mResumedActivity|topResumedActivity|ResumedActivity).*com.arabaos.launcher/.*MainActivity' activities.txt
