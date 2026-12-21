@@ -71,6 +71,8 @@ fun AppRoot() {
     var settingsOpen by rememberSaveable { mutableStateOf(false) }
     SkyPrefs.load()
     NativeInstallDialog()
+    var welcome by rememberSaveable { mutableStateOf(true) }
+    LaunchedEffect(Unit) { com.arabaos.launcher.apps.AppRepo.prepareIcons(context.applicationContext) }
 
     // Launcher'da geri tuşu haritaya döner, uygulamadan çıkmaz.
     BackHandler(enabled = true) { tab = Tab.Map }
@@ -140,8 +142,8 @@ fun AppRoot() {
         // Geniş ekranda (araç ekranı) solda gösterge paneli; dar ekranda sadece hız haritanın üstünde
         val showDashboard = maxWidth >= 900.dp
         val smallDash = (maxWidth * 0.235f).coerceIn(292.dp, 440.dp)
-        // Harita sekmesinde harita ekranın %58'i; kalan %42 menü (78) + araç paneli + boşluklar (8+8+8)
-        val dashWidth = if (tab == Tab.Map) (maxWidth * com.arabaos.launcher.telemetry.DashboardLayout.VEHICLE_PANEL_WEIGHT - 102.dp).coerceAtLeast(292.dp) else smallDash
+        // Panel oranından sağ menü ve boşlukları çıkar.
+        val dashWidth = if (tab == Tab.Map) (maxWidth * SkyPrefs.panelWidth - 102.dp).coerceAtLeast(292.dp) else smallDash
         val mediaWidth = ((maxWidth - 102.dp) * 0.44f).coerceAtMost(com.arabaos.launcher.telemetry.DashboardLayout.MEDIA_MAX_WIDTH_DP.dp)
         val panelShown = showDashboard && !settingsOpen && !radioOpen
 
@@ -158,7 +160,7 @@ fun AppRoot() {
 
                 Box(Modifier.weight(1f).fillMaxHeight().clip(androidx.compose.foundation.shape.RoundedCornerShape(20.dp))) {
                     when (tab) {
-                        Tab.Map -> if (SkyPrefs.mapEngine == "yandex" && SkyPrefs.yandexKey.isNotBlank()) YandexMapScreen() else MapScreen(showSpeed = !showDashboard)
+                        Tab.Map -> if (!welcome) { if (SkyPrefs.mapEngine == "yandex" && SkyPrefs.yandexKey.isNotBlank()) YandexMapScreen() else MapScreen(showSpeed = !showDashboard) }
                         Tab.Radio -> RadioScreen(onBack = { tab = Tab.Map })
                         Tab.Music -> Panel { MusicScreen() }
                         Tab.Apps -> Panel { AppsScreen() }
@@ -182,7 +184,7 @@ fun AppRoot() {
             ClimateBar(Modifier.padding(start = 8.dp, end = 94.dp, top = 8.dp, bottom = 8.dp)) { CarHubState.sub = "klima"; tab = Tab.Car }
         }
 
-        SkyViewSplash()
+        if (welcome) SkyViewSplash { welcome = false }
     }
     }
 }

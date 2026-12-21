@@ -1,5 +1,8 @@
 package com.arabaos.launcher.ui
 
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.repeatOnLifecycle
+
 import androidx.compose.foundation.layout.statusBars
 import android.content.Context
 import android.content.Intent
@@ -50,7 +53,6 @@ import androidx.compose.material.icons.filled.WbSunny
 import androidx.compose.material.icons.filled.Umbrella
 import androidx.compose.material.icons.filled.AcUnit
 import androidx.compose.material.icons.filled.Thunderstorm
-import androidx.compose.runtime.collectAsState
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
@@ -96,8 +98,9 @@ fun rememberNow(): LocalDateTime {
     var now by remember { mutableStateOf(safeNow()) }
     LaunchedEffect(Unit) {
         while (true) {
-            now = safeNow()
-            delay(1000)
+            val current = safeNow()
+            if (current.withSecond(0).withNano(0) != now.withSecond(0).withNano(0)) now = current
+            delay(minOf(10000L, (60L - current.second) * 1000L))
         }
     }
     return now
@@ -113,8 +116,8 @@ fun TopBar(tab: Tab, onTab: (Tab) -> Unit, showGear: Boolean = true) {
     val context = LocalContext.current
     val now = rememberNow()
     var pickerFor by remember { mutableStateOf<String?>(null) }
-    val weather by com.arabaos.launcher.info.WeatherRepo.state.collectAsState()
-    val veh by com.arabaos.launcher.car.VehicleRepo.state.collectAsState()
+    val weather by com.arabaos.launcher.info.WeatherRepo.state.collectAsStateWithLifecycle()
+    val veh by com.arabaos.launcher.car.VehicleRepo.state.collectAsStateWithLifecycle()
     Row(
         Modifier.fillMaxWidth().height(68.dp).padding(horizontal = 12.dp, vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -164,8 +167,8 @@ fun TopBar(tab: Tab, onTab: (Tab) -> Unit, showGear: Boolean = true) {
         StatusStrip(veh)
         // Vites normalde sol panelde büyük gösterilir; panel kapalıyken burada
         if (showGear) GearPill(com.arabaos.launcher.telemetry.DashboardLayout.displayGear(veh.gear,
-            com.arabaos.launcher.car.VehicleRepo.dataStatus(veh),
-            maxOf(com.arabaos.launcher.drive.SpeedRepo.state.collectAsState().value.kmh ?: 0, veh.speedKmh ?: 0)))
+            vehicleStatus(veh),
+            maxOf(com.arabaos.launcher.drive.SpeedRepo.state.collectAsStateWithLifecycle().value.kmh ?: 0, veh.speedKmh ?: 0)))
     }
 
     pickerFor?.let { key ->
@@ -173,7 +176,7 @@ fun TopBar(tab: Tab, onTab: (Tab) -> Unit, showGear: Boolean = true) {
             onPick = { app ->
                 Prefs.putString(key, app.packageName)
                 pickerFor = null
-                AppRepo.launch(context, app.packageName)
+                AppRepo.launch(context, app.packageName, app.component)
             },
             onDismiss = { pickerFor = null },
         )
@@ -187,12 +190,19 @@ fun TopBar(tab: Tab, onTab: (Tab) -> Unit, showGear: Boolean = true) {
 @Composable
 private fun StatusStrip(veh: com.arabaos.launcher.car.VehicleRepo.Vehicle) {
     val context = LocalContext.current
-    var tick by remember { mutableStateOf(0) }
-    LaunchedEffect(Unit) { while (true) { delay(1000); tick++ } }
     var net by remember { mutableStateOf<com.arabaos.launcher.telemetry.NetworkState?>(null) }
-    LaunchedEffect(Unit) { while (true) { net = com.arabaos.launcher.telemetry.NetworkDiagnostics.read(context); delay(3000) } }
-    // Saniyede bir yenilenir: eskiyen veri "GÜNCEL DEĞİL" olur
-    val st = remember(tick, veh) { com.arabaos.launcher.car.VehicleRepo.dataStatus(veh) }
+    val lifecycle = androidx.lifecycle.compose.LocalLifecycleOwner.current.lifecycle
+    LaunchedEffect(lifecycle) {
+        lifecycle.repeatOnLifecycle(androidx.lifecycle.Lifecycle.State.STARTED) {
+            while (true) {
+                net = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                    com.arabaos.launcher.telemetry.NetworkDiagnostics.read(context)
+                }
+                delay(5000)
+            }
+        }
+    }
+    val st = vehicleStatus(veh)
     val warn = statusColor(com.arabaos.launcher.telemetry.DataStatus.UNVERIFIED)
     @Composable fun item(name: String, value: String, color: Color) {
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -217,7 +227,7 @@ private fun StatusStrip(veh: com.arabaos.launcher.car.VehicleRepo.Vehicle) {
 fun SquareButton(icon: ImageVector, desc: String, selected: Boolean = false, onClick: () -> Unit) {
     Box(
         Modifier
-            .size(56.dp)
+            .size(62.dp)
             .clip(RoundedCornerShape(14.dp))
             .background(if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surface)
             .border(1.dp, MaterialTheme.colorScheme.outline, RoundedCornerShape(14.dp))
@@ -225,7 +235,7 @@ fun SquareButton(icon: ImageVector, desc: String, selected: Boolean = false, onC
         contentAlignment = Alignment.Center,
     ) {
         Icon(
-            icon, contentDescription = desc, modifier = Modifier.size(30.dp),
+            icon, contentDescription = desc, modifier = Modifier.size(34.dp),
             tint = if (selected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface,
         )
     }
@@ -271,10 +281,10 @@ private fun QuickButtonBase(icon: ImageVector, label: String, selected: Boolean,
 }
 
 @Composable
-private fun AppPickerDialog(onPick: (AppEntry) -> Unit, onDismiss: () -> Unit) {
+internal fun AppPickerDialog(onPick: (AppEntry) -> Unit, onDismiss: () -> Unit) {
     val context = LocalContext.current
     var apps by remember { mutableStateOf<List<AppEntry>?>(null) }
-    LaunchedEffect(Unit) { apps = AppRepo.load(context) }
+    LaunchedEffect(Unit) { apps = AppRepo.load(context, allIcons = true) }
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text("Bu düğme hangi uygulamayı açsın?") },
@@ -284,7 +294,7 @@ private fun AppPickerDialog(onPick: (AppEntry) -> Unit, onDismiss: () -> Unit) {
                 CircularProgressIndicator()
             } else {
                 LazyColumn(Modifier.heightIn(max = 420.dp)) {
-                    items(list, key = { it.packageName }) { app ->
+                    items(list, key = { it.component.flattenToString() }) { app ->
                         Row(
                             Modifier.fillMaxWidth().clickable { onPick(app) }.padding(vertical = 8.dp),
                             verticalAlignment = Alignment.CenterVertically,

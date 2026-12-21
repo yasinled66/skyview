@@ -1,5 +1,8 @@
 package com.arabaos.launcher.ui
 
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.repeatOnLifecycle
+
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -33,7 +36,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -52,8 +54,8 @@ import com.arabaos.launcher.radio.RadioPlayer
 /** Bluetooth/müzik uygulaması ya da SkyView radyosu çalıyor mu (kart gösterilsin mi) */
 @Composable
 fun miniPlayerActive(): Boolean {
-    val now by MediaRepo.nowPlaying.collectAsState()
-    val radio by RadioPlayer.state.collectAsState()
+    val now by MediaRepo.nowPlaying.collectAsStateWithLifecycle()
+    val radio by RadioPlayer.state.collectAsStateWithLifecycle()
     return radio.station != null || now.isReal()
 }
 
@@ -82,8 +84,8 @@ private fun sourceName(pkg: String): Pair<String, Boolean> {
  */
 @Composable
 fun MiniPlayer(modifier: Modifier = Modifier) {
-    val now by MediaRepo.nowPlaying.collectAsState()
-    val radio by RadioPlayer.state.collectAsState()
+    val now by MediaRepo.nowPlaying.collectAsStateWithLifecycle()
+    val radio by RadioPlayer.state.collectAsStateWithLifecycle()
     val rs = radio.station
     Row(
         modifier.clip(RoundedCornerShape(16.dp)).background(MaterialTheme.colorScheme.surfaceVariant).padding(8.dp),
@@ -141,7 +143,7 @@ private fun Art(art: android.graphics.Bitmap?, icon: ImageVector, size: Int = 52
 
 @Composable
 private fun Ctl(icon: ImageVector, desc: String, onClick: () -> Unit) {
-    Icon(icon, desc, modifier = Modifier.size(44.dp).clip(RoundedCornerShape(22.dp)).clickable(onClick = onClick).padding(8.dp))
+    Icon(icon, desc, modifier = Modifier.size(50.dp).clip(RoundedCornerShape(25.dp)).clickable(onClick = onClick).padding(8.dp))
 }
 
 /**
@@ -151,11 +153,10 @@ private fun Ctl(icon: ImageVector, desc: String, onClick: () -> Unit) {
 @Composable
 fun MediaCard(modifier: Modifier = Modifier, onRadio: () -> Unit = {}, onMusic: () -> Unit = {}) {
     val ctx = LocalContext.current
-    val now by MediaRepo.nowPlaying.collectAsState()
-    val radio by RadioPlayer.state.collectAsState()
+    val now by MediaRepo.nowPlaying.collectAsStateWithLifecycle()
+    val radio by RadioPlayer.state.collectAsStateWithLifecycle()
     val rs = radio.station
     var tick by remember { mutableStateOf(0) }
-    LaunchedEffect(Unit) { while (true) { kotlinx.coroutines.delay(1000); tick++ } }
     val n = now?.takeIf { it.isReal() }
     val local = rs?.id?.startsWith("local:") == true
     Row(
@@ -181,6 +182,12 @@ fun MediaCard(modifier: Modifier = Modifier, onRadio: () -> Unit = {}, onMusic: 
                 title = "Çalan yok"; sub = "Kaynak seçin"; playing = false
             }
         }
+        val lifecycle = androidx.lifecycle.compose.LocalLifecycleOwner.current.lifecycle
+        LaunchedEffect(lifecycle, playing, local, rs != null) {
+            if (playing && (local || rs == null)) lifecycle.repeatOnLifecycle(androidx.lifecycle.Lifecycle.State.STARTED) {
+                while (true) { kotlinx.coroutines.delay(1000); tick++ }
+            }
+        }
         val prog = if (tick >= 0) (if (rs != null) RadioPlayer.progress() else if (n != null) MediaRepo.progress() else null) else null
         Column(Modifier.weight(1f).padding(horizontal = 8.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text(title, fontWeight = FontWeight.Bold, fontSize = 15.sp, lineHeight = 18.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -195,7 +202,7 @@ fun MediaCard(modifier: Modifier = Modifier, onRadio: () -> Unit = {}, onMusic: 
         Ctl(Icons.Filled.SkipPrevious, "Önceki") { if (rs != null) RadioPlayer.step(-1) else if (n != null) MediaRepo.previous() else none() }
         Ctl(if (playing) Icons.Filled.Pause else Icons.Filled.PlayArrow, "Çal/Duraklat") { if (rs != null) RadioPlayer.toggle() else if (n != null) MediaRepo.playPause() else none() }
         Ctl(Icons.Filled.SkipNext, "Sonraki") { if (rs != null) RadioPlayer.step(1) else if (n != null) MediaRepo.next() else none() }
-        Column(Modifier.width(178.dp).padding(start = 6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Column(Modifier.width(212.dp).padding(start = 6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                 Src("Radyo", Modifier.weight(1f)) { onRadio() }
                 Src("Bluetooth", Modifier.weight(1.25f)) { openBluetooth(ctx) }
@@ -204,7 +211,7 @@ fun MediaCard(modifier: Modifier = Modifier, onRadio: () -> Unit = {}, onMusic: 
             Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                 Src("Spotify", Modifier.weight(1f)) { app(ctx, com.arabaos.launcher.apps.AppRepo.SPOTIFY, "Spotify") }
                 Src("YT Music", Modifier.weight(1.1f)) { openYouTubeMusic(ctx) }
-                Src("Yandex", Modifier.weight(0.95f)) { app(ctx, "ru.yandex.music", "Yandex Music") }
+                Src("Yandex", Modifier.weight(0.95f)) { Shortcut.NAV.open(ctx) }
             }
         }
     }
@@ -218,6 +225,6 @@ private fun app(ctx: android.content.Context, pkg: String, name: String) {
 
 @Composable
 private fun Src(label: String, modifier: Modifier = Modifier, onClick: () -> Unit) {
-    Text(label, fontSize = 11.sp, lineHeight = 14.sp, maxLines = 1, softWrap = false, color = SkyCyan, textAlign = androidx.compose.ui.text.style.TextAlign.Center,
-        modifier = modifier.clip(RoundedCornerShape(8.dp)).background(MaterialTheme.colorScheme.surface).clickable(onClick = onClick).padding(horizontal = 2.dp, vertical = 6.dp))
+    Text(label, fontSize = 13.sp, lineHeight = 16.sp, maxLines = 1, softWrap = false, color = SkyCyan, textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+        modifier = modifier.clip(RoundedCornerShape(8.dp)).background(MaterialTheme.colorScheme.surface).clickable(onClick = onClick).padding(horizontal = 2.dp, vertical = 9.dp))
 }

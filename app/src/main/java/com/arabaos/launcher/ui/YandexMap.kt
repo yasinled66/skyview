@@ -1,5 +1,8 @@
 package com.arabaos.launcher.ui
 
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.repeatOnLifecycle
+
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.Canvas
@@ -7,6 +10,7 @@ import android.graphics.Paint
 import android.widget.Toast
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -41,7 +45,6 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -140,16 +143,16 @@ fun YandexMapScreen() {
     val st = remember { YandexState() }
     val mapView = remember { MapView(context) }
     val night = ThemeState.night
-    val routes by YandexNav.routes.collectAsState()
-    val sel by YandexNav.selected.collectAsState()
-    val dest by YandexNav.destName.collectAsState()
-    val status by YandexNav.status.collectAsState()
+    val routes by YandexNav.routes.collectAsStateWithLifecycle()
+    val sel by YandexNav.selected.collectAsStateWithLifecycle()
+    val dest by YandexNav.destName.collectAsStateWithLifecycle()
+    val status by YandexNav.status.collectAsStateWithLifecycle()
     var query by remember { mutableStateOf("") }
     var results by remember { mutableStateOf<List<YandexNav.Place>>(emptyList()) }
     var chargersOn by remember { mutableStateOf(false) }
     var fuelOn by remember { mutableStateOf(false) }
     var parkOn by remember { mutableStateOf(false) }
-    val navNow by com.arabaos.launcher.drive.Navigator.nav.collectAsState()
+    val navNow by com.arabaos.launcher.drive.Navigator.nav.collectAsStateWithLifecycle()
 
     fun routeTo(p: Point, name: String) {
         results = emptyList()
@@ -160,8 +163,13 @@ fun YandexMapScreen() {
     }
     st.onLongTap = { p -> routeTo(p, "Seçilen nokta") }
 
-    DisposableEffect(Unit) {
-        MapKitFactory.getInstance().onStart(); mapView.onStart()
+    val lifecycle = androidx.lifecycle.compose.LocalLifecycleOwner.current.lifecycle
+    androidx.lifecycle.compose.LifecycleStartEffect(mapView) {
+        MapKitFactory.getInstance().onStart()
+        mapView.onStart()
+        onStopOrDispose { mapView.onStop(); MapKitFactory.getInstance().onStop() }
+    }
+    DisposableEffect(mapView) {
         val map = mapView.mapWindow.map
         map.setMapLoadedListener(java.lang.ref.WeakReference(st.loadedListener))
         map.addCameraListener(st.cameraRef)
@@ -177,7 +185,6 @@ fun YandexMapScreen() {
         onDispose {
             map.removeCameraListener(st.cameraRef)
             map.removeInputListener(st.inputRef)
-            mapView.onStop(); MapKitFactory.getInstance().onStop()
         }
     }
     LaunchedEffect(SkyPrefs.carModel) {
@@ -209,14 +216,16 @@ fun YandexMapScreen() {
     }
 
     // Konum: araç simgesi ve kamera takibi (yön yukarı / kuzey yukarı / 3B, Ayarlar'daki görünüme göre)
-    LaunchedEffect(SkyPrefs.mapMode) {
+    LaunchedEffect(SkyPrefs.mapMode, lifecycle) {
         var bearing = 0f
-        SpeedRepo.position.collect { loc ->
-            if (loc == null) return@collect
-            val p = Point(loc.latitude, loc.longitude)
-            if (loc.hasBearing() && (!loc.hasSpeed() || loc.speed > 1.5f)) bearing = loc.bearing
-            st.placemark?.apply { geometry = p; direction = bearing; isVisible = true }
-            if (st.follow) moveTo(mapView, p, bearing, if (loc.hasSpeed()) loc.speed * 3.6f else null)
+        lifecycle.repeatOnLifecycle(androidx.lifecycle.Lifecycle.State.STARTED) {
+            SpeedRepo.position.collect { loc ->
+                if (loc == null) return@collect
+                val p = Point(loc.latitude, loc.longitude)
+                if (loc.hasBearing() && (!loc.hasSpeed() || loc.speed > 1.5f)) bearing = loc.bearing
+                st.placemark?.apply { geometry = p; direction = bearing; isVisible = true }
+                if (st.follow) moveTo(mapView, p, bearing, if (loc.hasSpeed()) loc.speed * 3.6f else null)
+            }
         }
     }
 
@@ -247,7 +256,7 @@ fun YandexMapScreen() {
 
     Box(Modifier.fillMaxSize()) {
         AndroidView({ mapView }, Modifier.fillMaxSize())
-        Column(Modifier.align(Alignment.CenterStart).padding(10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Column(Modifier.align(Alignment.CenterStart).padding(10.dp).verticalScroll(androidx.compose.foundation.rememberScrollState()), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             MapBtn(Icons.Filled.Add, "Yakınlaş") { zoomBy(mapView, 1f) }
             MapBtn(Icons.Filled.Remove, "Uzaklaş") { zoomBy(mapView, -1f) }
             MapBtn(Icons.Filled.MyLocation, "Konumum") {
@@ -340,7 +349,7 @@ fun YandexMapScreen() {
                     .background(MaterialTheme.colorScheme.surface.copy(alpha = 0.95f)).clickable { routeTo(pl.point, pl.name.substringBefore(',')) }.padding(10.dp))
             }
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-                val favs by com.arabaos.launcher.data.Favorites.list.collectAsState()
+                val favs by com.arabaos.launcher.data.Favorites.list.collectAsStateWithLifecycle()
                 favs.take(3).forEach { f -> FilledTonalButton(onClick = { routeTo(Point(f.lat, f.lon), f.label) }) { Text(f.label) } }
                 OutlinedTextField(query, { query = it; results = emptyList() }, singleLine = true,
                     keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(imeAction = androidx.compose.ui.text.input.ImeAction.Search),
@@ -445,7 +454,7 @@ private fun zoomBy(mapView: MapView, d: Float) {
 private fun MapBtn(icon: ImageVector, desc: String, on: Boolean = false, onClick: () -> Unit) {
     IconButton(
         onClick = onClick,
-        modifier = Modifier.size(50.dp).clip(RoundedCornerShape(14.dp))
+        modifier = Modifier.size(57.dp).clip(RoundedCornerShape(14.dp))
             .background(if (on) SkyCyan.copy(alpha = 0.35f) else MaterialTheme.colorScheme.surface.copy(alpha = 0.9f)),
-    ) { Icon(icon, desc) }
+    ) { Icon(icon, desc, Modifier.size(30.dp)) }
 }

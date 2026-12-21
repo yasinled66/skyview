@@ -2,11 +2,10 @@ package com.arabaos.launcher.telemetry
 
 object DashboardLayout {
     /** Sol taraf (menü + araç paneli) ve harita; ekran genişliğine oran */
-    const val VEHICLE_PANEL_WEIGHT = 0.42f
-    const val MAP_PANEL_WEIGHT = 0.58f
+    const val VEHICLE_PANEL_WEIGHT = 0.37f
 
     const val MEDIA_MAX_WIDTH_DP = 640
-    const val MEDIA_HEIGHT_DP = 72
+    const val MEDIA_HEIGHT_DP = 84
 
     const val GEAR_TEXT_SIZE_SP = 28
     const val SPEED_TEXT_SIZE_SP = 64

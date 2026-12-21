@@ -273,6 +273,7 @@ object Updater {
                 if (item != null && intent.getStringExtra(PackageInstaller.EXTRA_PACKAGE_NAME) == item.pkg) {
                     if (item.navKey != null) {
                         com.arabaos.launcher.data.Prefs.init(context)
+                        com.arabaos.launcher.ui.Shortcut.NAV.bind(context, null)
                         com.arabaos.launcher.ui.SkyPrefs.saveNavProvider(item.navKey)
                     }
                     android.widget.Toast.makeText(context, item.label + if (item.navKey != null) " kuruldu ve seçildi" else " kuruldu", android.widget.Toast.LENGTH_LONG).show()

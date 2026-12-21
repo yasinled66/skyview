@@ -1,5 +1,7 @@
 package com.arabaos.launcher.ui
 
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+
 import androidx.compose.material.icons.filled.Map
 
 import androidx.compose.material.icons.filled.PlayArrow
@@ -55,7 +57,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -111,15 +112,13 @@ fun NavRail(tab: Tab, onTab: (Tab) -> Unit, listening: Boolean, onMic: () -> Uni
         NavItem(Icons.Filled.MusicNote, "Medya", tab == Tab.Music) { onTab(Tab.Music) }
         NavItem(Icons.Filled.PlayArrow, "YT Music", false) { openYouTubeMusic(context) }
         NavItem(androidx.compose.material.icons.Icons.Filled.Map, "Yandex", false) {
-            val item = if (preferredYandex(context) == "yandexnavi") com.arabaos.launcher.update.CompanionApp.NAVI
-                else com.arabaos.launcher.update.CompanionApp.MAPS
-            openCompanion(context, item)
+            Shortcut.NAV.open(context)
         }
         NavItem(Icons.Filled.DirectionsCar, "Araç", tab == Tab.Car) { onTab(Tab.Car) }
         NavItem(Icons.Filled.Apps, "Uygulama", tab == Tab.Apps) { onTab(Tab.Apps) }
         NavItem(Icons.Filled.Settings, "Ayarlar", settingsOpen, onSettings)
         // "Hey SkyView" bekleniyorsa düğmede "Dinliyor" yazar (mikrofon açık olduğu görünsün)
-        val wakeOn by com.arabaos.launcher.voice.VoiceController.wakeListening.collectAsState()
+        val wakeOn by com.arabaos.launcher.voice.VoiceController.wakeListening.collectAsStateWithLifecycle()
         NavItem(if (listening) Icons.Filled.MicOff else Icons.Filled.Mic, if (listening) "Dinliyor" else if (wakeOn) "Hey SkyView" else "Sesli", listening || wakeOn, onMic)
     }
 }
@@ -180,9 +179,9 @@ fun SocRing(soc: Int?, charging: Boolean, modifier: Modifier = Modifier, plugged
         soc <= 15 -> Color(0xFFE53935)
         else -> SkyCyan
     }
-    val t = rememberInfiniteTransition(label = "ring")
-    val glow by t.animateFloat(0f, 1f, infiniteRepeatable(tween(1600, easing = LinearEasing)), label = "g")
-    val pulse by t.animateFloat(0.4f, 1f, infiniteRepeatable(tween(800), RepeatMode.Reverse), label = "p")
+    val t = if (charging) rememberInfiniteTransition(label = "ring") else null
+    val glow = t?.animateFloat(0f, 1f, infiniteRepeatable(tween(1600, easing = LinearEasing)), label = "g")
+    val pulse = t?.animateFloat(0.4f, 1f, infiniteRepeatable(tween(800), RepeatMode.Reverse), label = "p")
     Box(modifier, contentAlignment = Alignment.Center) {
         Canvas(Modifier.fillMaxSize().padding(6.dp)) {
             val w = size.minDimension * 0.065f
@@ -195,13 +194,13 @@ fun SocRing(soc: Int?, charging: Boolean, modifier: Modifier = Modifier, plugged
                 drawArc(color, 135f, 270f * pct, false, tl, sz, style = Stroke(w, cap = StrokeCap.Round))
                 if (charging && pct > 0.02f) {
                     // Dolan yayın üzerinde ilerleyen açık yeşil parıltı
-                    val a = 135f + 270f * pct * glow
+                    val a = 135f + 270f * pct * (glow?.value ?: 0f)
                     drawArc(Color(0xFFB9F6CA).copy(alpha = 0.9f), a - 6f, 12f, false, tl, sz, style = Stroke(w * 0.8f, cap = StrokeCap.Round))
                 }
             }
         }
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            if (charging) Icon(androidx.compose.material.icons.Icons.Filled.Bolt, null, tint = SkyGreen.copy(alpha = pulse), modifier = Modifier.size(17.dp))
+            if (charging) Icon(androidx.compose.material.icons.Icons.Filled.Bolt, null, tint = SkyGreen.copy(alpha = pulse?.value ?: 1f), modifier = Modifier.size(17.dp))
             Text(soc?.let { "%$it" } ?: "—", fontSize = com.arabaos.launcher.telemetry.DashboardLayout.BATTERY_TEXT_SIZE_SP.sp, fontWeight = FontWeight.Bold)
             Text(
                 when { soc == null -> "Batarya"; charging -> "Şarj oluyor"; plugged -> "Kablo takılı"; else -> "Batarya" },
@@ -224,7 +223,7 @@ fun QuickRow(modifier: Modifier = Modifier, rows: Int = 1, narrow: Boolean = fal
     val ctx = LocalContext.current
     fun send(c: CarCommand) { CarBridge.send(ctx, c) }
     LaunchedEffect(Unit) { ClimateRepo.start(ctx) }
-    val cl by ClimateRepo.state.collectAsState()
+    val cl by ClimateRepo.state.collectAsStateWithLifecycle()
     val tiles = mutableListOf<@Composable (Modifier) -> Unit>()
     run {
         val hid = SkyPrefs.hiddenQuick
@@ -249,7 +248,7 @@ fun QuickRow(modifier: Modifier = Modifier, rows: Int = 1, narrow: Boolean = fal
         if ("regen" !in hid) tiles += { w -> MenuTile(Icons.Filled.Eco, "Rejen", w, listOf(0, 25, 50, 75, 100).map { l -> "Rejen $l" to { send(CarCommand.Regen(l)) } }, tint = SkyGreen) }
         if ("outlet" !in hid) tiles += { w ->
             // Yeşil yalnızca aracın kendi düğmesinden "açık" okunduysa
-            val outlet by CarBridge.outlet.collectAsState()
+            val outlet by CarBridge.outlet.collectAsStateWithLifecycle()
             QTile(Icons.Filled.Power, if (outlet == true) "220 V açık" else "220 V", w, on = outlet == true, tint = if (outlet == true) SkyGreen else SkyCyan) { send(CarCommand.Outlet220V) }
         }
     }
@@ -309,7 +308,7 @@ fun ClimateBar(modifier: Modifier = Modifier, onDetail: () -> Unit = {}) {
     val ctx = LocalContext.current
     fun send(c: CarCommand) { CarBridge.send(ctx, c) }
     LaunchedEffect(Unit) { ClimateRepo.start(ctx) }
-    val cl by ClimateRepo.state.collectAsState()
+    val cl by ClimateRepo.state.collectAsStateWithLifecycle()
     fun t(v: Float?) = v?.let { String.format(java.util.Locale.US, "%.1f°", it) } ?: "—°"
     Row(modifier.fillMaxWidth().height(64.dp), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
         // Klima aç/kapat: ayrı büyük düğme yerine durum kartının içinde küçük simge (karta dokununca aç/kapat)

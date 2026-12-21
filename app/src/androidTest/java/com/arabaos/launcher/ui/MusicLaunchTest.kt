@@ -35,6 +35,36 @@ class MusicLaunchTest {
         check(CompanionApp.MUSIC.supports(listOf("arm64-v8a")))
     }
 
+    @Test fun boundIconsLaunchExplicitlyAndPersist() {
+        val inst = InstrumentationRegistry.getInstrumentation()
+        val calls = mutableListOf<Intent>()
+        val context = object : ContextWrapper(inst.targetContext) {
+            override fun startActivity(intent: Intent) { calls.add(intent) }
+        }
+        val apps = kotlinx.coroutines.runBlocking {
+            com.arabaos.launcher.apps.AppRepo.load(context, allIcons = true)
+        }
+        val settings = apps.first { it.packageName == "com.android.settings" }
+        inst.runOnMainSync {
+            for (slot in Shortcut.values()) {
+                try {
+                    slot.bind(context, settings)
+                    check(slot.chosen(context) == settings.component)
+                    calls.clear()
+                    slot.open(context)
+                    val call = calls.single()
+                    check(call.action == Intent.ACTION_MAIN)
+                    check(call.component == settings.component && call.data == null)
+                    check(call.hasCategory(Intent.CATEGORY_LAUNCHER))
+                    check(call.flags and Intent.FLAG_ACTIVITY_NEW_TASK != 0)
+                } finally {
+                    slot.bind(context, null)
+                }
+                check(slot.chosen(context) == null)
+            }
+        }
+    }
+
     @Test fun welcomeVideoDecodes() {
         val ctx = InstrumentationRegistry.getInstrumentation().targetContext
         val media = android.media.MediaMetadataRetriever()
@@ -43,7 +73,10 @@ class MusicLaunchTest {
                 media.setDataSource(it.fileDescriptor, it.startOffset, it.length)
             }
             check(media.extractMetadata(android.media.MediaMetadataRetriever.METADATA_KEY_DURATION)!!.toLong() in 9900L..10100L)
+            check(media.extractMetadata(android.media.MediaMetadataRetriever.METADATA_KEY_VIDEO_WIDTH) == "854")
+            check(media.extractMetadata(android.media.MediaMetadataRetriever.METADATA_KEY_VIDEO_HEIGHT) == "480")
             checkNotNull(media.getFrameAtTime(2000000L))
+            checkNotNull(media.getFrameAtTime(9000000L, android.media.MediaMetadataRetriever.OPTION_CLOSEST))
         } finally { media.release() }
     }
 

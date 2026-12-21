@@ -84,7 +84,7 @@ fun AppsScreen() {
                 Column(
                     Modifier
                         .clip(RoundedCornerShape(16.dp))
-                        .clickable { AppRepo.launch(context, app.packageName) }
+                        .clickable { AppRepo.launch(context, app.packageName, app.component) }
                         .padding(8.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {

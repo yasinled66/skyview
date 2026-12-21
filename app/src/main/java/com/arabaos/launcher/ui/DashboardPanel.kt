@@ -1,5 +1,7 @@
 package com.arabaos.launcher.ui
 
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.ui.graphics.Brush
@@ -43,7 +45,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.rememberCoroutineScope
@@ -106,14 +107,24 @@ object CarPhoto {
     }
 }
 
+// Fresh readings already invalidate the UI. Only schedule a wake-up if they stop.
+@Composable
+internal fun vehicleStatus(veh: VehicleRepo.Vehicle): Status {
+    var expired by androidx.compose.runtime.remember(veh) { androidx.compose.runtime.mutableStateOf(VehicleRepo.stale(veh)) }
+    if (veh.status == "ok" && !expired) androidx.compose.runtime.LaunchedEffect(veh) {
+        kotlinx.coroutines.delay((veh.readAt + 21000L - android.os.SystemClock.elapsedRealtime()).coerceAtLeast(1L))
+        expired = true
+    }
+    return VehicleRepo.dataStatus(veh)
+}
+
 @Composable
 fun DashboardPanel(modifier: Modifier = Modifier) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    val speed by SpeedRepo.state.collectAsState()
-    val trip by TripRepo.state.collectAsState()
-    val weather by WeatherRepo.state.collectAsState()
-    val veh by VehicleRepo.state.collectAsState()
+    val speed by SpeedRepo.state.collectAsStateWithLifecycle()
+    val trip by TripRepo.state.collectAsStateWithLifecycle()
+    val veh by VehicleRepo.state.collectAsStateWithLifecycle()
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
         if (uri != null) scope.launch {
             runCatching { CarPhoto.set(context, uri); SkyPrefs.usePhoto(true) }
@@ -121,7 +132,7 @@ fun DashboardPanel(modifier: Modifier = Modifier) {
         }
     }
 
-    val sessions by com.arabaos.launcher.car.ChargeLog.sessions.collectAsState()
+    val sessions by com.arabaos.launcher.car.ChargeLog.sessions.collectAsStateWithLifecycle()
     val charging = isCharging(veh, sessions)
 
     Column(
@@ -131,10 +142,7 @@ fun DashboardPanel(modifier: Modifier = Modifier) {
     ) {
         val hide = SkyPrefs.hiddenPanel
         val plugged = veh.chargePortConnected == true
-        // Test/eski/okunamayan veri canlı gibi gösterilmez; süre dolunca kendiliğinden yenilensin diye saniyede bir bakılır
-        var tick by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(0) }
-        androidx.compose.runtime.LaunchedEffect(Unit) { while (true) { kotlinx.coroutines.delay(1000); tick++ } }
-        val st = androidx.compose.runtime.remember(tick, veh) { VehicleRepo.dataStatus(veh) }
+        val st = vehicleStatus(veh)
         val shows = Layout.showsValue(st)
         // Hız ve hız sınırı (GPS)
         if ("speed" !in hide) Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
@@ -154,7 +162,7 @@ fun DashboardPanel(modifier: Modifier = Modifier) {
         Column(Modifier.fillMaxWidth().weight(1f).verticalScroll(rememberScrollState()),
             horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)) {
         val car: @Composable (Modifier) -> Unit = { m -> Box(
-            m.height(100.dp).clip(RoundedCornerShape(16.dp))
+            m.height(110.dp).clip(RoundedCornerShape(16.dp))
                 .background(Brush.radialGradient(listOf(SkyCyan.copy(alpha = .16f), Color.Transparent), radius = with(androidx.compose.ui.platform.LocalDensity.current) { 135.dp.toPx() }))
                 .clickable { picker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) },
             contentAlignment = Alignment.Center) {
@@ -167,7 +175,7 @@ fun DashboardPanel(modifier: Modifier = Modifier) {
         val ring: @Composable () -> Unit = { SocRing(veh.socPct.takeIf { shows }, charging && shows, Modifier.size(138.dp), plugged && shows, st) }
         // Geniş panelde (harita ekranı) araç ve batarya yan yana, dar panelde alt alta
         androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxWidth()) {
-            if (maxWidth >= 380.dp) Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center) {
+            if (maxWidth >= 318.dp) Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center) {
                 if ("car" !in hide) car(Modifier.weight(1f))
                 if ("battery" !in hide) ring()
             } else Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -240,8 +248,8 @@ private fun Tile(label: String, value: String, modifier: Modifier, onReset: (() 
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(label, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
-            if (onReset != null) Text(" ↺", fontSize = 15.sp, color = SkyCyan, modifier = Modifier.clickable(onClick = onReset).padding(horizontal = 4.dp))
+            Text(label, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
+            if (onReset != null) Text(" ↺", fontSize = 19.sp, color = SkyCyan, modifier = Modifier.clickable(onClick = onReset).padding(horizontal = 8.dp, vertical = 5.dp))
         }
         Text(value, fontSize = if (value.length > 8) 14.sp else 18.sp, fontWeight = FontWeight.Bold, maxLines = 1, textAlign = TextAlign.Center)
     }

@@ -1,5 +1,8 @@
 package com.arabaos.launcher.ui
 
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.repeatOnLifecycle
+
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.size
 import androidx.compose.ui.focus.onFocusChanged
@@ -45,7 +48,6 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -222,17 +224,19 @@ fun MapScreen(showSpeed: Boolean) {
     LaunchedEffect(mapRef) {
         val map = mapRef ?: return@LaunchedEffect
         var zoomed = false
-        SpeedRepo.position.collect { loc ->
-            drawMe(map, loc)
-            if (loc == null) return@collect
-            if (!zoomed) { zoomed = true; MapFollow.on = true }
-            followTo(map, loc)
+        lifecycle.repeatOnLifecycle(androidx.lifecycle.Lifecycle.State.STARTED) {
+            SpeedRepo.position.collect { loc ->
+                drawMe(map, loc)
+                if (loc == null) return@collect
+                if (!zoomed) { zoomed = true; MapFollow.on = true }
+                followTo(map, loc)
+            }
         }
     }
 
-    val preview by com.arabaos.launcher.drive.Navigator.preview.collectAsState()
-    val nav by com.arabaos.launcher.drive.Navigator.nav.collectAsState()
-    val navError by com.arabaos.launcher.drive.Navigator.error.collectAsState()
+    val preview by com.arabaos.launcher.drive.Navigator.preview.collectAsStateWithLifecycle()
+    val nav by com.arabaos.launcher.drive.Navigator.nav.collectAsStateWithLifecycle()
+    val navError by com.arabaos.launcher.drive.Navigator.error.collectAsStateWithLifecycle()
     LaunchedEffect(mapRef, night, preview, nav?.route) {
         val map = mapRef ?: return@LaunchedEffect
         val pts = (nav?.route ?: preview)?.points
@@ -320,7 +324,7 @@ fun MapScreen(showSpeed: Boolean) {
             Text("Harita yüklenemedi: $e", fontSize = 13.sp, color = Color.White,
                 modifier = Modifier.align(Alignment.Center).background(Color(0xCC000000), RoundedCornerShape(10.dp)).padding(10.dp))
         }
-        if (SpeedRepo.position.collectAsState().value == null) {
+        if (SpeedRepo.position.collectAsStateWithLifecycle().value == null) {
             Text("Konum bekleniyor (GPS)…", fontSize = 13.sp, color = Color.White,
                 modifier = Modifier.align(Alignment.BottomEnd).padding(12.dp).background(Color(0x99000000), RoundedCornerShape(10.dp)).padding(horizontal = 10.dp, vertical = 4.dp))
         }
@@ -389,7 +393,7 @@ fun MapScreen(showSpeed: Boolean) {
         // Varış noktası arama
         if (nav == null) Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(12.dp)) {
             // Arama kutusuna dokununca, henüz bir şey yazılmadıysa son gidilen yerler
-            val recent by com.arabaos.launcher.data.Favorites.recent.collectAsState()
+            val recent by com.arabaos.launcher.data.Favorites.recent.collectAsStateWithLifecycle()
             if (searchFocused && query.isBlank() && results.isEmpty() && recent.isNotEmpty()) {
                 Column(
                     Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(MaterialTheme.colorScheme.surface)
@@ -421,7 +425,7 @@ fun MapScreen(showSpeed: Boolean) {
                     }
                 }
             }
-            val favs by com.arabaos.launcher.data.Favorites.list.collectAsState()
+            val favs by com.arabaos.launcher.data.Favorites.list.collectAsStateWithLifecycle()
             Row(
                 Modifier.fillMaxWidth().horizontalScroll(androidx.compose.foundation.rememberScrollState()).padding(top = 8.dp),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),

@@ -57,6 +57,11 @@ import kotlinx.coroutines.withContext
 
 /** SkyView'un kendi ayarları (cihazda saklanır). Değişince ekran hemen güncellenir. */
 object SkyPrefs {
+    var panelWidth by mutableFloatStateOf(com.arabaos.launcher.telemetry.DashboardLayout.VEHICLE_PANEL_WEIGHT)
+    fun savePanelWidth(width: Float) {
+        panelWidth = width.coerceIn(.33f, .42f)
+        Prefs.putString("panel_width", panelWidth.toString())
+    }
     var carModel by mutableStateOf("suv")
     var customPhoto by mutableStateOf(true)
     var introUri by mutableStateOf<String?>(null)
@@ -142,6 +147,8 @@ object SkyPrefs {
             yandexKey = Prefs.readMapKey()
             mapEngine = Prefs.getString("map_engine") ?: if (yandexKey.isNotBlank()) "yandex" else "maplibre"
             traffic = Prefs.getString("map_traffic") != "0"
+            panelWidth = Prefs.getString("panel_width")?.toFloatOrNull()?.takeIf { it in 0.33f..0.42f }
+                ?: com.arabaos.launcher.telemetry.DashboardLayout.VEHICLE_PANEL_WEIGHT
             carModel = Prefs.getString("car_model") ?: "suv"
             customPhoto = Prefs.getString("custom_photo") != "0"
             introUri = Prefs.getString("intro_uri")
@@ -191,9 +198,15 @@ val NAV_APPS = listOf(
 
 fun isInstalled(ctx: Context, pkg: String) = runCatching { ctx.packageManager.getPackageInfo(pkg, 0); true }.getOrDefault(false)
 
-internal fun preferredYandex(ctx: Context): String =
-    SkyPrefs.navProvider.takeIf { it == "yandexnavi" || it == "yandexmaps" }
-        ?: if (isInstalled(ctx, "ru.yandex.yandexnavi")) "yandexnavi" else "yandexmaps"
+internal fun preferredYandex(ctx: Context): String {
+    val selected = SkyPrefs.navProvider
+    val first = if (selected == "yandexmaps") "yandexmaps" else "yandexnavi"
+    val other = if (first == "yandexmaps") "yandexnavi" else "yandexmaps"
+    for (key in listOf(first, other)) {
+        if (com.arabaos.launcher.apps.AppRepo.resolve(ctx, "ru.yandex.$key") != null) return key
+    }
+    return if (selected == "yandexnavi") selected else "yandexmaps"
+}
 
 // true also means the external request was handled by a prompt or an error.
 // Never substitute a traffic-free route after an explicit external selection.
@@ -231,6 +244,7 @@ fun SettingsPanel(onClose: () -> Unit, modifier: Modifier = Modifier) {
             Icon(Icons.Filled.Close, "Kapat", modifier = Modifier.size(44.dp).clip(RoundedCornerShape(22.dp)).clickable(onClick = onClose).padding(8.dp))
         }
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Section("Uygulama kısayolları") { ShortcutSettings() }
             Section("Kullanıcı adı") {
                 var name by remember { mutableStateOf(SkyPrefs.brandName) }
                 androidx.compose.material3.OutlinedTextField(
@@ -280,6 +294,11 @@ fun SettingsPanel(onClose: () -> Unit, modifier: Modifier = Modifier) {
                 }
             }
             Section("Sol panel") {
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    for ((label, width) in listOf("Dar" to .33f, "İnce" to .37f, "Geniş" to .42f)) {
+                        Choice(label, SkyPrefs.panelWidth == width) { SkyPrefs.savePanelWidth(width) }
+                    }
+                }
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.horizontalScroll(rememberScrollState())) {
                     PANEL_IDS.forEach { (id, label) -> Choice(label, id !in SkyPrefs.hiddenPanel) { SkyPrefs.togglePanel(id) } }
                 }
@@ -364,7 +383,10 @@ fun SettingsPanel(onClose: () -> Unit, modifier: Modifier = Modifier) {
                     val item = com.arabaos.launcher.update.CompanionApp.values().firstOrNull { it.navKey == key }
                     Choice(app.second + when { inst -> ""; item != null -> " · İndir ve kur"; else -> " (yüklü değil)" },
                         inst && provider == key, enabled = inst || item != null) {
-                        if (inst) SkyPrefs.saveNavProvider(key) else installRequest.value = item
+                        if (inst) {
+                            if (item != null) Shortcut.NAV.bind(ctx, null)
+                            SkyPrefs.saveNavProvider(key)
+                        } else installRequest.value = item
                     }
                 }
                 Text("Harici uygulama rotayı kendi ekranında açar. Yandex uygulamaları için SkyView MapKit anahtarı gerekmez.",
@@ -488,10 +510,10 @@ private fun Section(title: String, content: @Composable () -> Unit) {
 @Composable
 private fun Choice(label: String, on: Boolean, enabled: Boolean = true, onClick: () -> Unit) {
     Text(
-        label, fontSize = 14.sp, fontWeight = if (on) FontWeight.Bold else FontWeight.Normal,
+        label, fontSize = 16.sp, fontWeight = if (on) FontWeight.Bold else FontWeight.Normal,
         color = when { on -> MaterialTheme.colorScheme.onPrimary; enabled -> MaterialTheme.colorScheme.onSurface; else -> MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f) },
         modifier = Modifier.clip(RoundedCornerShape(14.dp))
             .background(if (on) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surface)
-            .clickable(enabled = enabled, onClick = onClick).padding(horizontal = 12.dp, vertical = 7.dp),
+            .clickable(enabled = enabled, onClick = onClick).padding(horizontal = 13.dp, vertical = 11.dp),
     )
 }

@@ -4,12 +4,16 @@ cd out
 sha256sum -c SHA256SUMS.txt
 [[ $(adb shell getprop ro.build.version.sdk | tr -d '\r') == "$API" ]]
 pkg=com.arabaos.launcher
-curl -fsSL --retry 2 'https://github.com/yasinled66/skyview/releases/download/v0.9.35/SkyView-0.9.35-a9.apk' -o ../v35.apk
-echo '65ab5c1017ad00d23dcc108b32eb9f73305276f525d059f3a4bda5d03ca3fdaa  ../v35.apk' | sha256sum -c -
-adb install -g ../v35.apk
+curl -fsSL --retry 2 'https://github.com/yasinled66/skyview/releases/download/v0.9.36/SkyView-0.9.36-a9.apk' -o ../v36.apk
+echo '9022e5aa2aa626fdc12968e2a38352b7e00b8d2be364be677e898525f38c4899  ../v36.apk' | sha256sum -c -
+adb install -g ../v36.apk
 adb install -r -g "$APK"
 adb shell dumpsys package "$pkg" > package.txt
-grep -F 'versionCode=46 ' package.txt
+grep -F 'versionCode=47 ' package.txt
+adb shell wm size 720x1280
+adb shell settings put system accelerometer_rotation 0
+adb shell settings put system user_rotation 1
+sleep 2
 # Synthetic stationary position in Pendik followed by a short move.
 adb shell settings put secure location_mode 3
 adb emu geo fix 29.2330 40.8800 20 9 0
@@ -21,7 +25,9 @@ for i in 1 2 3; do
   sleep 1
 done
 adb exec-out screencap -p > intro.png
-sleep 10
+sleep 4
+adb exec-out screencap -p > playing.png
+sleep 9
 for lon in 29.2331 29.2332 29.2333; do
   adb emu geo fix "$lon" 40.8800 20 9 15
   sleep 1

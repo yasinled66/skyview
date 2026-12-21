@@ -53,13 +53,11 @@ internal fun IntroPicker() {
         }) { Text(if (old == null) "Açılış videosu seç" else "Videoyu değiştir") }
         if (old != null) TextButton(onClick = { releaseOld(); SkyPrefs.saveIntro(null) }) { Text("Varsayılana dön") }
     }
-    Text("Açılış videosu araç dururken sessiz oynar. Atlamak için ekrana dokunun.", fontSize = 12.sp)
+    Text("Orijinal video araç dururken tam hızda ve sessiz oynar. Atlamak için ekrana dokunun.", fontSize = 12.sp)
 }
 
 @Composable
-internal fun SkyViewSplash() {
-    var show by rememberSaveable { mutableStateOf(true) }
-    if (!show) return
+internal fun SkyViewSplash(finish: () -> Unit) {
     val ctx = LocalContext.current
     val gps by SpeedRepo.position.collectAsState()
     val vehicle by VehicleRepo.state.collectAsState()
@@ -70,30 +68,35 @@ internal fun SkyViewSplash() {
         (status == com.arabaos.launcher.telemetry.DataStatus.LIVE && (vehicle.speedKmh ?: 0) > 0)
     val gpsKmh by SpeedRepo.state.collectAsState()
     if (moving || (gpsKmh.kmh ?: 0) > 0) {
-        LaunchedEffect(Unit) { show = false }
+        LaunchedEffect(Unit) { finish() }
         return
     }
 
     // Unknown speed is not a parking signal. Allow an explicit parked confirmation.
     var confirmed by remember { mutableStateOf(false) }
-    val play = confirmed || gear == "P" || speed == 0f
-    LaunchedEffect(play) {
-        delay(if (play) 11500L else 3200L)
-        show = false
+    // Latch the start. Brief loss of a stationary fix must not recreate VideoView.
+    var playing by remember { mutableStateOf(false) }
+    var prepared by remember { mutableStateOf(false) }
+    val play = playing || confirmed || gear == "P" || speed == 0f
+    LaunchedEffect(play, prepared) {
+        if (play) playing = true
+        // Use completion for normal playback. Only bound startup errors and custom clips.
+        delay(if (!play) 6000L else if (!prepared) 8000L else 16000L)
+        finish()
     }
     val source = remember {
         SkyPrefs.introUri?.let { Uri.parse(it) }
             ?: Uri.parse("android.resource://${ctx.packageName}/${com.arabaos.launcher.R.raw.skywell_welcome}")
     }
-    androidx.activity.compose.BackHandler { show = false }
+    androidx.activity.compose.BackHandler { finish() }
     Box(Modifier.fillMaxSize().background(Color(0xFF071B2C)), contentAlignment = Alignment.Center) {
         if (play) {
             AndroidView(factory = { context ->
                 VideoView(context).apply {
                     setAudioFocusRequest(android.media.AudioManager.AUDIOFOCUS_NONE)
-                    setOnPreparedListener { it.setVolume(0f, 0f); start() }
-                    setOnCompletionListener { show = false }
-                    setOnErrorListener { _, _, _ -> show = false; true }
+                    setOnPreparedListener { it.setVolume(0f, 0f); start(); prepared = true }
+                    setOnCompletionListener { finish() }
+                    setOnErrorListener { _, _, _ -> finish(); true }
                     setVideoURI(source)
                 }
             }, modifier = Modifier.fillMaxSize(), onReset = null, onRelease = { it.stopPlayback() })
@@ -105,7 +108,14 @@ internal fun SkyViewSplash() {
                 Text("SKYWELL AİLESİ", color = Color(0xFF80D8DD), fontWeight = FontWeight.Medium, fontSize = 20.sp, letterSpacing = 4.sp)
             }
         }
-        Box(Modifier.fillMaxSize().clickable { show = false }) {
+        if (prepared && SkyPrefs.introUri == null) {
+            var title by remember { mutableStateOf(true) }
+            LaunchedEffect(Unit) { delay(6600L); title = false }
+            // The original clip has its own end title. Keep the opening greeting separate.
+            if (title) Text("Hoş geldiniz, Skywell ailesi", Modifier.align(Alignment.TopCenter).padding(top = 18.dp),
+                fontFamily = FontFamily.Serif, fontStyle = FontStyle.Italic, fontSize = 38.sp, color = Color(0xFF0C3042))
+        }
+        Box(Modifier.fillMaxSize().clickable { finish() }) {
             if (!play) FilledTonalButton(onClick = { confirmed = true },
                 modifier = Modifier.align(Alignment.BottomCenter).padding(22.dp)) { Text("Park halindeyim · Videoyu oynat") }
             Text("Atla", Modifier.align(Alignment.BottomEnd).padding(20.dp)
