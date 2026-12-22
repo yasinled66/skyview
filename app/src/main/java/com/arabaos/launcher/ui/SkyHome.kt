@@ -1,5 +1,7 @@
 package com.arabaos.launcher.ui
 
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.material.icons.filled.VerticalSplit
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 
 import androidx.compose.material.icons.filled.Map
@@ -115,6 +117,10 @@ fun NavRail(tab: Tab, onTab: (Tab) -> Unit, listening: Boolean, onMic: () -> Uni
         NavItem(Icons.Filled.MusicNote, "Medya", tab == Tab.Map && media && !settingsOpen) { onTab(Tab.Music) }
         NavItem(Icons.Filled.PlayArrow, "YT Music", false) { openYouTubeMusic(context) }
         NavItem(Icons.Filled.Map, "Yandex", false) { Shortcut.NAV.open(context) }
+        // Yandex ile YouTube Music ekranın yarı yarıya iki yanında
+        val splitScope = rememberCoroutineScope()
+        val splitNav = remember(tab, settingsOpen) { com.arabaos.launcher.apps.SplitLauncher.installedNav(context).firstOrNull()?.first }
+        if (splitNav != null) NavItem(Icons.Filled.VerticalSplit, "Yan yana", false) { openWithMusic(context, splitScope, splitNav) }
         // Yandex'in yanındaki serbest düğme: kullanıcının seçtiği herhangi bir kurulu uygulama
         var picking by remember { mutableStateOf(false) }
         val extra = remember(Shortcut.revision.intValue, tab, settingsOpen) { Shortcut.EXTRA.appLabel(context) }

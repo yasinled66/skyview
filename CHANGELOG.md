@@ -4,6 +4,11 @@
 - Genel kaynak paketinde kisisel acilis fotografi yerine SkyView logosu ve standart emulator sertifika ayarlari kullanilir.
 - Fiziksel ET5 testi ve yayin APK dogrulamasi bekliyor.
 
+## 0.9.39 (build 49) – Yandex + YouTube Music yan yana
+- Yan menüde "Yan yana" düğmesi (Yandex kuruluyken): ekranı ikiye bölüp Yandex ile YouTube Music'i açar.
+- Erişilebilirlik yardımcısı kapalıysa önce aracın ADB bağlantısıyla dener (yalnızca uygulama açar); olmazsa yardımcının ayar ekranını açar.
+- Gerçek araçta denenmedi.
+
 ## 0.9.38 (build 48) – üç ekran modu, dört tema, yeni medya paneli ve ayarlar
 0.9.37 kaynağı (commit 7bec87c) üzerine Claude tarafından geliştirildi; 0.9.35–0.9.37 değişiklikleri (doğrudan kısayollar, açılış filmi ve sesli karşılama, ince araç paneli, Yandex rota, uygulama kurulumu, vites korumaları) korunur. GitHub'da yayınlanmadı. Gerçek araçta denenmedi.
 - Uygulama sekmesinde "Program kur (APK dosyası)": adı, paketi ve istenen izinleri gösterip onay ister; kurulumu Android yapar. İlk seferde "Bu kaynaktan izin ver" gerekir.
