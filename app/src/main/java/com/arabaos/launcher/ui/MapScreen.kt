@@ -162,6 +162,8 @@ fun MapScreen(showSpeed: Boolean) {
         // textureMode: haritanın köşeleri yuvarlatılabilsin diye
         MapView(context, MapLibreMapOptions.createFromAttributes(context).textureMode(true)).apply {
             onCreate(null)
+            // Harita önbelleği en çok 80 MB
+            runCatching { org.maplibre.android.offline.OfflineManager.getInstance(context).setMaximumAmbientCacheSize(80L * 1024 * 1024, null) }
             addOnDidFailLoadingMapListener { msg -> mapError = msg ?: "bilinmeyen hata" }
             // Elle kaydırınca takip durur
             getMapAsync { m -> m.addOnMoveListener(object : MapLibreMap.OnMoveListener {
@@ -274,10 +276,17 @@ fun MapScreen(showSpeed: Boolean) {
             }
         }
         lifecycle.addObserver(obs)
+        val mem = object : android.content.ComponentCallbacks2 {
+            override fun onTrimMemory(level: Int) { if (level >= android.content.ComponentCallbacks2.TRIM_MEMORY_RUNNING_LOW && level != android.content.ComponentCallbacks2.TRIM_MEMORY_UI_HIDDEN) mapView.onLowMemory() }
+            override fun onConfigurationChanged(c: android.content.res.Configuration) {}
+            @Deprecated("") override fun onLowMemory() { mapView.onLowMemory() }
+        }
+        context.applicationContext.registerComponentCallbacks(mem)
         if (lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)) mapView.onStart()
         if (lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) mapView.onResume()
         onDispose {
             lifecycle.removeObserver(obs)
+            context.applicationContext.unregisterComponentCallbacks(mem)
             mapView.onPause()
             mapView.onStop()
             mapView.onDestroy()
@@ -458,8 +467,8 @@ fun MapScreen(showSpeed: Boolean) {
             OutlinedTextField(
                 value = query,
                 onValueChange = { searchId++; searching = false; results = emptyList(); query = it },
-                singleLine = true,
-                placeholder = { Text("Varış noktası ara") },
+                enabled = !LocalDriveLock.current, singleLine = true,
+                placeholder = { Text(if (LocalDriveLock.current) "Sürüşte yazı kapalı; kayıtlı yerleri ya da sesli komutu kullanın" else "Varış noktası ara") },
                 leadingIcon = {
                     if (searching) androidx.compose.material3.CircularProgressIndicator(Modifier.size(22.dp))
                     else IconButton(onClick = { runSearch() }) { Icon(Icons.Filled.Search, "Ara") }

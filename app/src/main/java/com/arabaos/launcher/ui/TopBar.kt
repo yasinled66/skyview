@@ -112,7 +112,7 @@ private fun Context.open(action: String) {
 }
 
 @Composable
-fun TopBar(tab: Tab, onTab: (Tab) -> Unit, showGear: Boolean = true) {
+fun TopBar(tab: Tab, onTab: (Tab) -> Unit, showGear: Boolean = true, onMode: (com.arabaos.launcher.settings.DashboardMode) -> Unit = {}) {
     val context = LocalContext.current
     val now = rememberNow()
     var pickerFor by remember { mutableStateOf<String?>(null) }
@@ -150,6 +150,8 @@ fun TopBar(tab: Tab, onTab: (Tab) -> Unit, showGear: Boolean = true) {
             }
         }
         Spacer(Modifier.weight(1f))
+        ModeSwitch(onMode)
+        Spacer(Modifier.weight(1f))
         // Küçük simge düğmeleri (yazısız): uzun basınca Android Auto / Mirror uygulaması seçilir
         IconBtn(Icons.Filled.Call, "Telefon") {
             context.packageManager.getLaunchIntentForPackage("com.skyworth.car.skycommunication")
@@ -163,7 +165,10 @@ fun TopBar(tab: Tab, onTab: (Tab) -> Unit, showGear: Boolean = true) {
         IconBtn(Icons.Filled.Bluetooth, "Bluetooth") { openBluetooth(context) }
         IconBtn(Icons.Filled.Wifi, "Wi-Fi") { context.open(Settings.ACTION_WIFI_SETTINGS) }
         IconBtn(Icons.Filled.GpsFixed, "GPS") { context.open(Settings.ACTION_LOCATION_SOURCE_SETTINGS) }
-        IconBtn(if (ThemeState.night) Icons.Filled.DarkMode else Icons.Filled.LightMode, if (ThemeState.night) "Gece" else "Gündüz") { ThemeState.toggle() }
+        IconBtn(if (ThemeState.night) Icons.Filled.DarkMode else Icons.Filled.LightMode, if (ThemeState.night) "Gece" else "Gündüz") {
+            if (SkyPrefs.autoNight) Toast.makeText(context, "Otomatik gece/gündüz kapatıldı; Ayarlar > Görünüm'den açılır", Toast.LENGTH_LONG).show()
+            ThemeState.toggle()
+        }
         StatusStrip(veh)
         // Vites normalde sol panelde büyük gösterilir; panel kapalıyken burada
         if (showGear) GearPill(com.arabaos.launcher.telemetry.DashboardLayout.displayGear(veh.gear,
@@ -329,27 +334,20 @@ private fun playBtSoon() {
  * Bağlı değilse: aracın Bluetooth ayarlarını aç.
  */
 internal fun openBluetooth(context: android.content.Context) {
-    val connected = runCatching {
-        val a = android.bluetooth.BluetoothAdapter.getDefaultAdapter()
-        a != null && a.isEnabled &&
-            (a.getProfileConnectionState(android.bluetooth.BluetoothProfile.A2DP) == android.bluetooth.BluetoothProfile.STATE_CONNECTED ||
-                a.getProfileConnectionState(android.bluetooth.BluetoothProfile.HEADSET) == android.bluetooth.BluetoothProfile.STATE_CONNECTED ||
-                a.getProfileConnectionState(11) == android.bluetooth.BluetoothProfile.STATE_CONNECTED ||
-                a.getProfileConnectionState(16) == android.bluetooth.BluetoothProfile.STATE_CONNECTED ||
-                a.bondedDevices.isNotEmpty())
-    }.getOrDefault(false)
+    // Eşleşmiş olmak bağlı olmak değildir: yalnızca gerçek ses/telefon bağlantısı sayılır
+    val connected = com.arabaos.launcher.telemetry.BluetoothInfo.read().phoneConnected == true
     val pm = context.packageManager
     fun launch(pkg: String) = pm.getLaunchIntentForPackage(pkg)?.let {
         runCatching { context.startActivity(it.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)) }.isSuccess
     } ?: false
-    // Telefon (A2DP kaynak) bağlıysa veya eşleşmiş cihaz varsa: radyoyu durdur, aracın Bluetooth müzik ekranını aç
+    // Telefon bağlıysa: radyoyu durdur, aracın Bluetooth müzik ekranını aç
     val btApps = pm.queryIntentActivities(android.content.Intent(android.content.Intent.ACTION_MAIN).addCategory(android.content.Intent.CATEGORY_LAUNCHER), 0)
         .map { it.activityInfo.packageName }.distinct().filter { p -> val q = p.lowercase(); ("bt" in q && ("music" in q || "media" in q || "audio" in q)) || ("bluetooth" in q && "setting" !in q) }
     if (connected) {
         runCatching { com.arabaos.launcher.radio.RadioPlayer.stop() }
         for (p in listOf("com.skyworth.car.carbtmusic") + btApps) if (launch(p)) { playBtSoon(); return }
     }
-    for (p in listOf("com.skyworth.car.carbtmusic") + btApps) if (launch(p)) { runCatching { com.arabaos.launcher.radio.RadioPlayer.stop() }; return }
+    for (p in listOf("com.skyworth.car.carbtmusic") + btApps) if (launch(p)) return // telefon bağlı değil: ekran açılır, radyo çalmaya devam eder
     if (launch("com.skyworth.car.systemsettings")) return
     runCatching {
         context.startActivity(android.content.Intent(Settings.ACTION_BLUETOOTH_SETTINGS).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK))

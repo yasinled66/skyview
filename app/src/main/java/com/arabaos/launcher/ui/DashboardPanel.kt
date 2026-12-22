@@ -225,7 +225,7 @@ fun DashboardPanel(modifier: Modifier = Modifier) {
                 else -> "Araç verisi: bu cihazda android.car yok"
             }, fontSize = 12.sp, color = Muted,
         )
-        if (!miniPlayerActive()) MediaPermissionChip()
+        MediaPermissionChip()
         }
     }
 }

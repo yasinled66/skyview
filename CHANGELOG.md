@@ -4,6 +4,38 @@
 - Genel kaynak paketinde kisisel acilis fotografi yerine SkyView logosu ve standart emulator sertifika ayarlari kullanilir.
 - Fiziksel ET5 testi ve yayin APK dogrulamasi bekliyor.
 
+## 0.9.38 (build 48) – üç ekran modu, dört tema, yeni medya paneli ve ayarlar
+0.9.37 kaynağı (commit 7bec87c) üzerine Claude tarafından geliştirildi; 0.9.35–0.9.37 değişiklikleri (doğrudan kısayollar, açılış filmi ve sesli karşılama, ince araç paneli, Yandex rota, uygulama kurulumu, vites korumaları) korunur. GitHub'da yayınlanmadı. Gerçek araçta denenmedi.
+- Uygulama sekmesinde "Program kur (APK dosyası)": adı, paketi ve istenen izinleri gösterip onay ister; kurulumu Android yapar. İlk seferde "Bu kaynaktan izin ver" gerekir.
+- Yan menüde atanabilir serbest düğme (Ekle); basılı tutulan uygulama listenin başına sabitlenir.
+- "Yandex Navigasyon + YouTube Music": ikisini yan yana açar. SkyView erişilebilirlik yardımcısı açık ve cihaz bölünmüş ekranı destekliyor olmalıdır; değilse navigasyon önde açılır ve nedeni yazılır.
+- Üç ekran modu (üst çubuktan): Sürüş (araç %42, harita %58), Navigasyon (geniş harita, dar araç sütunu, tam ekran düğmesi, yüzen medya paneli), Multimedya (büyük kapak ve düğmeler, kaynaklar, istasyonlar). Son mod hatırlanır; başlangıç ekranı seçilebilir.
+- Dört tema: Premium, Sport, Comfort, Light. Otomatik gece/gündüz ya da elle seçim; seçim saklanır. Uyarı ve tehlike renkleri tema vurgusundan ayrıdır.
+- Medya paneli: 72, 80 ya da 90 dp yüksek, en çok 640 dp geniş, düğmeler en az 48 dp. Navigasyon modunda sürüklenir, küçülür, yeri saklanır. Parça bilgisi yalnızca Android müzik oturumundan okunur; desteklenmeyen düğme kapalı görünür.
+- Bluetooth: "açık" ile "telefon bağlı" ayrı gösterilir. Eşleşmiş telefon artık bağlı sayılmaz.
+- FM radyo: doğrudan ayar yapılmaz (sistem izni ister). Aracın radyo uygulaması açılır; frekans ve ad yalnızca o uygulama yayınlıyorsa görünür. İnternet radyosunda son istasyon hatırlanır.
+- Ayarlar yedi bölüme ayrıldı. Sesli yönlendirme açma/kapama, ayar yedekleme/geri yükleme, cihazda kalan hata kaydı ve yalnızca okuyan güncelleme denetimi eklendi.
+- Sürüş kilidi: hız 5 km/sa üstündeyken ayarlar ve yazı alanları kapanır; durduktan 3 saniye sonra açılır.
+- Performans: harita önbelleği 80 MB ile sınırlı, kapak resimleri önbellekte, ekran kapalıyken GPS ve araç okuması azalır, şarj olmazken batarya halkası sürekli çizilmez.
+- Yeni araç komutu yok. Telefon uygulaması değişmedi.
+
+## 0.9.34 (build 44) – uygulama içi haritalar, medya ve gösterge düzeltmesi
+- Ana araç panelinde ET5 görseli varsayılan; kullanıcı kendi fotoğrafını seçmeye devam edebilir.
+- Google Haritalar ve Yandex Haritalar rota sayfaları SkyView içinde açılır. Google Maps URL kullanımı için API anahtarı gerekmez.
+- Yandex MapKit anahtarı Android Keystore ile şifrelenir; başlatma hatası sessizce başka haritaya geçmek yerine ekranda açıklanır.
+- YouTube Music kısayolu SkyView içindeki resmi web oynatıcısını açar; Android medya denetimleri korunur.
+- PRND ekranı güncel gerçek vitesi önce, seçilen vitesi yedek olarak gösterir. Vites değiştirme komutu eklenmedi.
+- Android 9 ve imza aynı kalır; açılış kararlılığı ayrıca Android 9 emülatöründe doğrulanacak.
+
+## 0.9.33 (build 43) – küçültülmüş araç paketi
+- R8 ile kullanılmayan uygulama kodu ve kaynaklar ayıklanır; araç özellikleri ve harita/ses kitaplıkları korunur.
+- ARM64 ve ARMv7 desteği korunur; Android 9 araç paketi.
+- Küçültülmüş sürüm emülatörde açılıp ana ekran ve harita uyumluluk kartı kontrol edildi.
+
+## 0.9.32 (build 42) – premium panel düzeni ve harita uyumluluk açıklaması
+- Araç ve batarya göstergeleri daha belirgin; veri doğrulama durumu daha kolay fark edilir.
+- Harita motoru açılamayan cihazlarda boş ekran yerine OpenGL gereksinimini ve alternatif sağlayıcı ayarını açıklayan bir kart gösterilir.
+- Araçtan okunan veriler ve kontrol izinleri değiştirilmedi; harita desteklenmiyorsa sahte yol veya konum çizilmez.
 # SkyView – Değişiklikler
 
 ## 0.9.30 (build 40) – veri durumu etiketleri, sensör teşhisi, geniş araç paneli

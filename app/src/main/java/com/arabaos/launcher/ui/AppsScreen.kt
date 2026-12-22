@@ -1,7 +1,8 @@
 package com.arabaos.launcher.ui
 
 import androidx.compose.foundation.Image
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -34,38 +35,59 @@ import androidx.compose.ui.unit.dp
 import com.arabaos.launcher.apps.AppEntry
 import com.arabaos.launcher.apps.AppRepo
 
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
 fun AppsScreen() {
     val context = LocalContext.current
     var apps by remember { mutableStateOf<List<AppEntry>?>(null) }
     var query by remember { mutableStateOf("") }
-    LaunchedEffect(Unit) { apps = AppRepo.load(context) }
+    var pinned by remember { mutableStateOf(com.arabaos.launcher.data.Prefs.getString("pinned_apps").orEmpty().split(',').filter { it.isNotBlank() }) }
+    // Yeni kurulan ya da kaldırılan program listeye kendiliğinden yansır
+    var change by remember { androidx.compose.runtime.mutableIntStateOf(0) }
+    LaunchedEffect(change) { apps = AppRepo.load(context) }
+    androidx.compose.runtime.DisposableEffect(Unit) {
+        val r = object : android.content.BroadcastReceiver() { override fun onReceive(c: android.content.Context, i: android.content.Intent) { change++ } }
+        context.registerReceiver(r, android.content.IntentFilter(android.content.Intent.ACTION_PACKAGE_ADDED).apply { addAction(android.content.Intent.ACTION_PACKAGE_REMOVED); addDataScheme("package") })
+        onDispose { context.unregisterReceiver(r) }
+    }
 
     Column(Modifier.fillMaxSize().padding(16.dp)) {
-        androidx.compose.foundation.layout.Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        val scope = androidx.compose.runtime.rememberCoroutineScope()
+        val locked = LocalDriveLock.current
+        var apk by remember { mutableStateOf<com.arabaos.launcher.apps.ApkInstaller.Apk?>(null) }
+        val pick = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.GetContent()) { uri ->
+            if (uri != null) scope.launch {
+                com.arabaos.launcher.apps.ApkInstaller.read(context, uri)
+                    .onSuccess { apk = it }
+                    .onFailure { android.widget.Toast.makeText(context, it.message ?: "Dosya okunamadı", android.widget.Toast.LENGTH_LONG).show() }
+            }
+        }
+        val navs = remember(apps) { com.arabaos.launcher.apps.SplitLauncher.installedNav(context) }
+        androidx.compose.foundation.layout.Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(bottom = 8.dp).horizontalScroll(androidx.compose.foundation.rememberScrollState())) {
             com.arabaos.launcher.update.CompanionApp.values().forEach { app ->
                 androidx.compose.material3.Button(onClick = { openCompanion(context, app) }) { Text(app.label) }
             }
-        }
-        val storeScope = androidx.compose.runtime.rememberCoroutineScope()
-        val storeCtx = androidx.compose.ui.platform.LocalContext.current
-        androidx.compose.material3.OutlinedButton(
-            onClick = { storeScope.launch { com.arabaos.launcher.update.Updater.installExternal(storeCtx, "Aurora Store", "fdroid:com.aurora.store") } },
-            modifier = Modifier.padding(bottom = 8.dp),
-        ) { Text("Aurora Store'u kur (Yandex Navigasyon ve diğer uygulamalar için)") }
-        androidx.compose.foundation.layout.Row(horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp), modifier = Modifier.padding(bottom = 8.dp)) {
+            navs.forEach { (pkg, name) ->
+                androidx.compose.material3.Button(onClick = { openWithMusic(context, scope, pkg) }) { Text("$name + YouTube Music") }
+            }
+            androidx.compose.material3.FilledTonalButton(enabled = !locked, onClick = {
+                runCatching { pick.launch("application/vnd.android.package-archive") }
+                    .onFailure { android.widget.Toast.makeText(context, "Bu araçta dosya seçici yok", android.widget.Toast.LENGTH_LONG).show() }
+            }) { Text("Program kur (APK dosyası)") }
+            androidx.compose.material3.OutlinedButton(enabled = !locked,
+                onClick = { scope.launch { com.arabaos.launcher.update.Updater.installExternal(context, "Aurora Store", "fdroid:com.aurora.store") } }) { Text("Aurora Store'u kur") }
             listOf(
                 Triple("▶ YouTube", "com.google.android.youtube", "https://m.youtube.com"),
                 Triple("▶ Prime Video", "com.amazon.avod.thirdpartyclient", "https://www.primevideo.com"),
-            ).forEach { (label, pkg, web) ->
-                androidx.compose.material3.Button(onClick = { openOrGet(storeCtx, pkg, web) }) { Text(label) }
-            }
+            ).forEach { (label, pkg, web) -> androidx.compose.material3.OutlinedButton(onClick = { openOrGet(context, pkg, web) }) { Text(label) } }
         }
+        Text("Bir programa basılı tutunca başa sabitlenir.", style = androidx.compose.material3.MaterialTheme.typography.bodySmall, color = androidx.compose.material3.MaterialTheme.colorScheme.onSurfaceVariant)
+        apk?.let { x -> ApkDialog(x, onInstall = { apk = null; scope.launch { com.arabaos.launcher.apps.ApkInstaller.install(context, x) } }, onCancel = { apk = null; x.file.delete() }) }
         OutlinedTextField(
             value = query,
             onValueChange = { query = it },
             placeholder = { Text("Uygulama ara") },
-            singleLine = true,
+            enabled = !LocalDriveLock.current, singleLine = true,
             modifier = Modifier.fillMaxWidth(),
         )
         val list = apps
@@ -73,7 +95,7 @@ fun AppsScreen() {
             Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
             return@Column
         }
-        val shown = list.filter { it.label.contains(query, ignoreCase = true) }
+        val shown = list.filter { it.label.contains(query, ignoreCase = true) }.sortedBy { a -> pinned.indexOf(a.packageName).let { if (it < 0) Int.MAX_VALUE else it } }
         LazyVerticalGrid(
             columns = GridCells.Adaptive(110.dp),
             contentPadding = PaddingValues(vertical = 16.dp),
@@ -84,13 +106,16 @@ fun AppsScreen() {
                 Column(
                     Modifier
                         .clip(RoundedCornerShape(16.dp))
-                        .clickable { AppRepo.launch(context, app.packageName, app.component) }
+                        .combinedClickable(onLongClick = {
+                            pinned = if (app.packageName in pinned) pinned - app.packageName else pinned + app.packageName
+                            com.arabaos.launcher.data.Prefs.putString("pinned_apps", pinned.joinToString(","))
+                        }) { AppRepo.launch(context, app.packageName, app.component) }
                         .padding(8.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
                     Image(app.icon, contentDescription = app.label, modifier = Modifier.size(64.dp))
                     Text(
-                        app.label,
+                        (if (app.packageName in pinned) "★ " else "") + app.label,
                         maxLines = 2,
                         overflow = TextOverflow.Ellipsis,
                         textAlign = TextAlign.Center,
@@ -115,4 +140,30 @@ private fun openOrGet(context: android.content.Context, pkg: String, web: String
     }
     android.widget.Toast.makeText(context, "Kurulu değil, web sürümü açılıyor (kurmak için önce Aurora Store'u kurun)", android.widget.Toast.LENGTH_LONG).show()
     WebPlayerActivity.open(context, web)
+}
+
+/** Yandex ile YouTube Music'i yan yana açmayı dener; olmazsa nedenini yazar */
+internal fun openWithMusic(context: android.content.Context, scope: kotlinx.coroutines.CoroutineScope, nav: String) {
+    scope.launch {
+        com.arabaos.launcher.apps.SplitLauncher.open(context, nav).message?.let {
+            android.widget.Toast.makeText(context.applicationContext, it, android.widget.Toast.LENGTH_LONG).show()
+        }
+    }
+}
+
+@Composable
+private fun ApkDialog(x: com.arabaos.launcher.apps.ApkInstaller.Apk, onInstall: () -> Unit, onCancel: () -> Unit) {
+    androidx.compose.material3.AlertDialog(
+        onDismissRequest = onCancel,
+        title = { Text(x.label + (if (x.replaces) " güncellensin mi?" else " kurulsun mu?")) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text("Sürüm ${x.version} · ${x.packageName}")
+                if (x.permissions.isNotEmpty()) Text("İstediği hassas izinler: " + x.permissions.joinToString(", "))
+                Text("SkyView bu dosyanın güvenli olduğunu denetleyemez. Yalnızca kaynağına güvendiğiniz programı kurun. Son onayı Android sorar.")
+            }
+        },
+        confirmButton = { androidx.compose.material3.Button(onClick = onInstall) { Text("Kur") } },
+        dismissButton = { androidx.compose.material3.TextButton(onClick = onCancel) { Text("Vazgeç") } },
+    )
 }

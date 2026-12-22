@@ -165,8 +165,8 @@ fun PhoneLinkCard() {
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text("Kurulum adımları: SkyView Mobile README > Firebase. Boş bırakılırsa yalnızca Wi-Fi ve Bluetooth çalışır.")
-                    OutlinedTextField(db, { db = it.trim() }, label = { Text("Veritabanı adresi (https://…firebasedatabase.app)") }, singleLine = true)
-                    OutlinedTextField(api, { api = it.trim() }, label = { Text("Web API anahtarı") }, singleLine = true)
+                    OutlinedTextField(db, { db = it.trim() }, label = { Text("Veritabanı adresi (https://…firebasedatabase.app)") }, enabled = !LocalDriveLock.current, singleLine = true)
+                    OutlinedTextField(api, { api = it.trim() }, label = { Text("Web API anahtarı") }, enabled = !LocalDriveLock.current, singleLine = true)
                 }
             },
             confirmButton = {

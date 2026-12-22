@@ -201,6 +201,21 @@ object Updater {
         r.onFailure { _state.value = State.Failed("$name kurulamadı. ${explain(it)}") }
     }
 
+    /** Kullanıcının seçtiği APK dosyasını Android'in kurulum ekranına verir */
+    suspend fun installFile(context: Context, name: String, file: File, pkg: String) {
+        val app = context.applicationContext
+        if (Build.VERSION.SDK_INT >= 26 && !app.packageManager.canRequestPackageInstalls()) {
+            runCatching {
+                app.startActivity(Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:${app.packageName}"))
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            }
+            _state.value = State.Failed("Önce açılan ekranda \"Bu kaynaktan izin ver\"i açın, sonra tekrar deneyin.")
+            return
+        }
+        val r = runCatching { withContext(Dispatchers.IO) { install(app, file, pkg) } }
+        _state.value = r.fold({ State.Installing(Info(0, name, "", "")) }, { State.Failed("$name kurulamadı: ${it.message ?: it.javaClass.simpleName}") })
+    }
+
     private fun download(context: Context, info: Info): File {
         val dir = File(context.cacheDir, "update").apply { mkdirs() }
         dir.listFiles()?.forEach { it.delete() }

@@ -100,6 +100,12 @@ class ClickHelper : AccessibilityService() {
 
         val enabled get() = instance != null
 
+        /** Ekran şu an gerçekten ikiye bölünmüş mü (ayırıcı çizgi penceresi var mı) */
+        fun isSplit(): Boolean = runCatching {
+            instance?.windows?.any { it.type == android.view.accessibility.AccessibilityWindowInfo.TYPE_SPLIT_SCREEN_DIVIDER } == true
+        }.getOrDefault(false)
+        fun toggleSplit(): Boolean = instance?.performGlobalAction(GLOBAL_ACTION_TOGGLE_SPLIT_SCREEN) == true
+
         /** Ekranı açar ve yazısı labels'tan birine uyan düğmeye basar. Hizmet kapalıysa ayarını açar. */
         fun press(context: Context, title: String, open: Intent, labels: List<String>, onState: ((Boolean?) -> Unit)? = null): Boolean {
             if (instance == null) {

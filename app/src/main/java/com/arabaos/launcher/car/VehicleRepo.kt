@@ -134,6 +134,7 @@ object VehicleRepo {
         loadRangeProp(app)
         verifiedMake = com.arabaos.launcher.data.Prefs.getString("veri_dogru_marka")
         Telemetry.load()
+        val power = app.getSystemService(android.os.PowerManager::class.java)
         job = CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
             var lastAdb = 0L
             val adbRef = java.util.concurrent.atomic.AtomicReference<Vehicle?>(null)
@@ -179,7 +180,9 @@ object VehicleRepo {
                     runCatching { ChargeLog.onVehicle(_state.value) }
                     runCatching { EnergyLog.onVehicle(_state.value) }
                 }
-                delay(2_000)
+                // Ekran kapalıyken (telefon paylaşımı ve yönlendirme yoksa) araç seyrek okunur
+                val idle = !power.isInteractive && !PhoneLink.enabled && com.arabaos.launcher.drive.Navigator.nav.value == null
+                delay(if (idle) 15_000 else 2_000)
             }
         }
     }

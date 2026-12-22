@@ -22,7 +22,12 @@ internal fun launchFeedback(context: Context, label: String): String {
 }
 
 internal enum class Shortcut(val label: String, private val key: String) {
-    NAV("Yandex", "shortcut_nav"), MUSIC("YT Music", "shortcut_music");
+    NAV("Yandex", "shortcut_nav"), MUSIC("YT Music", "shortcut_music"), EXTRA("Serbest düğme", "shortcut_extra");
+
+    companion object { val revision = mutableIntStateOf(0) }
+
+    /** Seçilen uygulamanın adı; seçilmemişse ya da kaldırılmışsa null */
+    fun appLabel(context: Context): String? = chosen(context)?.let { c -> runCatching { context.packageManager.getActivityInfo(c, 0).loadLabel(context.packageManager).toString() }.getOrNull() }
 
     fun chosen(context: Context): ComponentName? {
         Prefs.init(context)
@@ -32,6 +37,7 @@ internal enum class Shortcut(val label: String, private val key: String) {
     fun bind(context: Context, entry: AppEntry?) {
         Prefs.init(context)
         Prefs.putString(key, entry?.component?.flattenToString())
+        revision.intValue++
         if (this == NAV && entry != null) {
             CompanionApp.values().firstOrNull { it.pkg == entry.packageName }?.navKey?.let(SkyPrefs::saveNavProvider)
         }
@@ -39,9 +45,14 @@ internal enum class Shortcut(val label: String, private val key: String) {
 
     fun open(context: Context): String {
         val picked = chosen(context)
-        if (picked != null && AppRepo.launch(context, picked.packageName, picked)) return launchFeedback(context, label)
+        if (picked != null && AppRepo.launch(context, picked.packageName, picked)) return launchFeedback(context, appLabel(context) ?: label)
         if (picked != null && isInstalled(context, picked.packageName)) {
-            val message = "$label açılamadı. Ayarlar → Uygulama kısayolları bölümünden simgeyi yeniden seçin."
+            val message = "$label açılamadı. Ayarlar → Genel → Uygulama kısayolları bölümünden simgeyi yeniden seçin."
+            Toast.makeText(context, message, Toast.LENGTH_LONG).show()
+            return message
+        }
+        if (this == EXTRA) {
+            val message = "Ayarlar → Genel → Uygulama kısayolları bölümünden bir uygulama seçin."
             Toast.makeText(context, message, Toast.LENGTH_LONG).show()
             return message
         }
@@ -69,6 +80,7 @@ internal fun ShortcutSettings() {
             val pm = context.packageManager
             if (chosen != null) runCatching { pm.getActivityInfo(chosen, 0).loadLabel(pm).toString() }
                 .getOrDefault("Simge değişti")
+            else if (slot == Shortcut.EXTRA) "seçilmedi"
             else if (slot == Shortcut.MUSIC) "YouTube Music"
             else if (preferredYandex(context) == "yandexnavi") "Yandex Navigasyon" else "Yandex Haritalar"
         }
@@ -79,7 +91,7 @@ internal fun ShortcutSettings() {
             if (chosen != null) TextButton(onClick = { slot.bind(context, null); revision++ }) { Text("Sıfırla") }
         }
     }
-    Text("Seçtiğiniz simge tek dokunuşla açılır. Rota hedefi için Harici navigasyon uygulaması ayarını kullanın.", fontSize = 13.sp)
+    Text("Seçtiğiniz simge tek dokunuşla açılır. Rota hedefi için Ayarlar → Navigasyon → Rota sağlayıcısı ayarını kullanın.", fontSize = 13.sp)
     if (!remember(revision) { isInstalled(context, "com.google.android.gms") })
         Text("Google Play Hizmetleri bulunamadı. YouTube Music oturumu veya oynatma çalışmayabilir.", fontSize = 13.sp)
     picker?.let { slot ->

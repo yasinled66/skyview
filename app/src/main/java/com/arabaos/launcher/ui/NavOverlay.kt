@@ -164,4 +164,5 @@ internal fun NavOverlay(
     }
 }
 
-private val Color0 = androidx.compose.ui.graphics.Color(0xFF0B3D91)
+/** Manevra kartı: vurgu renginin koyusu, üstünde her temada beyaz yazı okunur */
+private val Color0 get() = androidx.compose.ui.graphics.Color(com.arabaos.launcher.settings.ThemeManager.mix(ThemeState.colors.accent, 0xFF000000, 0.60f))

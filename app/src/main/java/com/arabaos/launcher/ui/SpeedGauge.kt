@@ -26,8 +26,7 @@ import androidx.compose.ui.unit.sp
 import com.arabaos.launcher.drive.SpeedRepo
 
 private val SignRed = Color(0xFFD32F2F)
-private val OverBg = Color(0xFF4A1212)
-private val OverText = Color(0xFFFF6B6B)
+private val OverText: Color get() = SkyDanger
 
 /** Anlık hız + yolun hız sınırı tabelası. compact = harita üstünde küçük hali. */
 @Composable
@@ -37,7 +36,7 @@ fun SpeedGauge(modifier: Modifier = Modifier, compact: Boolean = false) {
     // (test aracının ve eski verinin hızı kullanılmaz)
     val carKmh = com.arabaos.launcher.car.VehicleRepo.state.collectAsState().value
         .takeIf { com.arabaos.launcher.car.VehicleRepo.dataStatus(it).let { s -> s == com.arabaos.launcher.telemetry.DataStatus.LIVE || s == com.arabaos.launcher.telemetry.DataStatus.UNVERIFIED } }?.speedKmh
-    val bg = if (s.over) OverBg else MaterialTheme.colorScheme.surface
+    val bg = MaterialTheme.colorScheme.surface
 
     Row(
         modifier

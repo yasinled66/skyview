@@ -351,7 +351,7 @@ fun YandexMapScreen() {
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
                 val favs by com.arabaos.launcher.data.Favorites.list.collectAsStateWithLifecycle()
                 favs.take(3).forEach { f -> FilledTonalButton(onClick = { routeTo(Point(f.lat, f.lon), f.label) }) { Text(f.label) } }
-                OutlinedTextField(query, { query = it; results = emptyList() }, singleLine = true,
+                OutlinedTextField(query, { query = it; results = emptyList() }, enabled = !LocalDriveLock.current, singleLine = true,
                     keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(imeAction = androidx.compose.ui.text.input.ImeAction.Search),
                     keyboardActions = androidx.compose.foundation.text.KeyboardActions(onSearch = { submitSearch() }),
                     placeholder = { Text("Varış noktası ara (ya da haritaya uzun basın)") },

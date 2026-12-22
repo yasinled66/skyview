@@ -171,6 +171,7 @@ object RadioPlayer {
         session(context)
         val p = get(context)
         want = true; retries = 0
+        if (!s.id.startsWith("local:")) Prefs.putString("radio_last", JSONObject().put("id", s.id).put("name", s.name).put("url", s.url).put("tags", s.tags).toString())
         _state.value = RadioState(station = s, buffering = true)
         p.setMediaItem(MediaItem.fromUri(s.url))
         p.prepare()
@@ -178,6 +179,21 @@ object RadioPlayer {
     }
 
     fun isPlaying() = player?.isPlaying == true
+
+    /** Önceki/sonraki için en az iki kayıt var mı */
+    fun canStep() = playlist.ifEmpty { RadioRepo.favorites() }.size > 1
+
+    /** İstenen duruma getirir; çalınacak bir şey yoksa false */
+    fun setPlaying(on: Boolean): Boolean {
+        if (player == null) { val last = lastStation() ?: return false; val c = appCtx ?: return false; if (on) play(c, last); return on }
+        if (isPlaying() != on) toggle()
+        return true
+    }
+
+    /** Son çalınan internet radyosu (uygulama kapanınca da hatırlanır) */
+    fun lastStation(): Station? = runCatching {
+        JSONObject(Prefs.getString("radio_last") ?: return null).let { Station(it.getString("id"), it.getString("name"), it.getString("url"), it.optString("tags")) }
+    }.getOrNull()
 
     /** Yerel/USB dosyada konum ve süre (ms); canlı radyoda null */
     fun progress(): Pair<Long, Long>? {

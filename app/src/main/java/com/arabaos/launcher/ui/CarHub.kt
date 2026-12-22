@@ -155,7 +155,7 @@ fun TelemetryScreen() {
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Text(
             "Kaynak: $src · ADB: ${VehicleRepo.adbStatus} · son güncelleme ${age} sn önce" + if (stale && v.status == "ok") "  ·  ESKİ VERİ (canlı değil)" else "",
-            fontSize = 14.sp, color = if (stale) Color(0xFFFFB300) else MaterialTheme.colorScheme.onSurfaceVariant,
+            fontSize = 14.sp, color = if (stale) SkyWarn else MaterialTheme.colorScheme.onSurfaceVariant,
         )
         SourceCheckCard(v, st)
         Section("Batarya ve sürüş") {
@@ -188,7 +188,7 @@ fun TelemetryScreen() {
                 if (editing == item.key) Column(Modifier.padding(start = 12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         OutlinedTextField(input, { input = it.replace(',', '.').filter { c -> c.isDigit() || c == '.' || c == '-' }.take(8) },
-                            label = { Text("Araç ekranındaki ${item.unit}") }, singleLine = true,
+                            label = { Text("Araç ekranındaki ${item.unit}") }, enabled = !LocalDriveLock.current, singleLine = true,
                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), modifier = Modifier.width(220.dp))
                         OutlinedButton(enabled = !busy && input.toFloatOrNull() != null, onClick = {
                             busy = true
@@ -306,7 +306,7 @@ fun ClimateScreen() {
 
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         if (cl == null) Text("Klima verisi okunamadı (aracın klima sağlayıcısına erişilemiyor). Komutlar yine gönderilebilir; sonuç okunamaz.",
-            color = Color(0xFFFFB300))
+            color = SkyWarn)
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Section("Sıcaklık") {

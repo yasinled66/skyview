@@ -48,6 +48,7 @@ import androidx.compose.material.icons.filled.PowerSettingsNew
 import androidx.compose.material.icons.filled.Radio
 import androidx.compose.material.icons.filled.Remove
 import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.filled.Whatshot
 import androidx.compose.material.icons.filled.Window
 import androidx.compose.material3.DropdownMenu
@@ -82,20 +83,21 @@ import com.arabaos.launcher.car.CarBridge
 import com.arabaos.launcher.car.CarCommand
 import com.arabaos.launcher.car.ClimateRepo
 
-val SkyCyan get() = if (ThemeState.night) Color(0xFF47EFDC) else Color(0xFF006977)
-val SkyGreen get() = if (ThemeState.night) Color(0xFF61EDAD) else Color(0xFF007453)
+/** Temanın vurgu rengi (ad eski sürümden kaldı) */
+val SkyCyan get() = Color(ThemeState.colors.accent)
+val SkyGreen get() = Color(com.arabaos.launcher.settings.ThemeManager.ok(ThemeState.theme))
 
-/** Koyu temada ince açık mavi kenarlı kart; gündüz temasında normal kart */
+/** Temanın panel renginden ince kenarlı kart */
 @Composable
 fun Modifier.skyCard(radius: Dp = 18.dp, selected: Boolean = false): Modifier {
     val night = ThemeState.night
     val shape = RoundedCornerShape(radius)
-    val base = MaterialTheme.colorScheme.surface
+    val p = ThemeState.colors
+    fun m(a: Long, b: Long, t: Float) = Color(com.arabaos.launcher.settings.ThemeManager.mix(a, b, t))
     val colors = when {
-        selected && night -> listOf(Color(0xFF105063), Color(0xFF092B3C))
-        selected -> listOf(Color(0xFFC9F5F1), Color(0xFFE2F6FA))
-        night -> listOf(Color(0xFF122A3D), base, Color(0xFF081522))
-        else -> listOf(base, Color(0xFFF0F7FA))
+        selected -> listOf(m(p.panel, p.accent, 0.30f), m(p.panel, p.accent, 0.16f))
+        night -> listOf(m(p.panel, p.text, 0.05f), Color(p.panel), m(p.panel, p.background, 0.55f))
+        else -> listOf(Color(p.panel), m(p.panel, p.background, 0.55f))
     }
     return this.clip(shape).background(Brush.verticalGradient(colors))
         .border(1.dp, if (selected) SkyCyan else MaterialTheme.colorScheme.outline, shape)
@@ -106,14 +108,18 @@ fun Modifier.skyCard(radius: Dp = 18.dp, selected: Boolean = false): Modifier {
 @Composable
 fun NavRail(tab: Tab, onTab: (Tab) -> Unit, listening: Boolean, onMic: () -> Unit, modifier: Modifier = Modifier, radioOpen: Boolean = false, settingsOpen: Boolean = false, onSettings: () -> Unit = {}) {
     val context = LocalContext.current
+    val media = com.arabaos.launcher.settings.SkyUi.mode == com.arabaos.launcher.settings.DashboardMode.MULTIMEDIA
     Column(modifier.width(78.dp).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-        NavItem(Icons.Filled.Home, "Harita", tab == Tab.Map && !radioOpen && !settingsOpen) { onTab(Tab.Map) }
+        NavItem(Icons.Filled.Home, "Harita", tab == Tab.Map && !media && !radioOpen && !settingsOpen) { onTab(Tab.Map) }
         NavItem(Icons.Filled.Radio, "Radyo", radioOpen && !settingsOpen) { onTab(Tab.Radio) }
-        NavItem(Icons.Filled.MusicNote, "Medya", tab == Tab.Music) { onTab(Tab.Music) }
+        NavItem(Icons.Filled.MusicNote, "Medya", tab == Tab.Map && media && !settingsOpen) { onTab(Tab.Music) }
         NavItem(Icons.Filled.PlayArrow, "YT Music", false) { openYouTubeMusic(context) }
-        NavItem(androidx.compose.material.icons.Icons.Filled.Map, "Yandex", false) {
-            Shortcut.NAV.open(context)
-        }
+        NavItem(Icons.Filled.Map, "Yandex", false) { Shortcut.NAV.open(context) }
+        // Yandex'in yanındaki serbest düğme: kullanıcının seçtiği herhangi bir kurulu uygulama
+        var picking by remember { mutableStateOf(false) }
+        val extra = remember(Shortcut.revision.intValue, tab, settingsOpen) { Shortcut.EXTRA.appLabel(context) }
+        NavItem(if (extra == null) Icons.Filled.Add else Icons.Filled.Star, extra ?: "Ekle", false) { if (extra == null) picking = true else Shortcut.EXTRA.open(context) }
+        if (picking) AppPickerDialog(onPick = { Shortcut.EXTRA.bind(context, it); picking = false }, onDismiss = { picking = false })
         NavItem(Icons.Filled.DirectionsCar, "Araç", tab == Tab.Car) { onTab(Tab.Car) }
         NavItem(Icons.Filled.Apps, "Uygulama", tab == Tab.Apps) { onTab(Tab.Apps) }
         NavItem(Icons.Filled.Settings, "Ayarlar", settingsOpen, onSettings)
@@ -149,13 +155,13 @@ fun GearPill(gear: String?, big: Boolean = false) {
             val on = g == gear
             Text(
                 g, fontSize = size, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center,
-                color = if (on) Color.White else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = if (gear == null) 0.35f else 0.6f),
+                color = if (on) OnAccent else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = if (gear == null) 0.35f else 0.6f),
                 modifier = Modifier.width(cell).clip(RoundedCornerShape(14.dp))
-                    .background(if (on) Brush.verticalGradient(listOf(Color(0xFF008D91), Color(0xFF07546A))) else Brush.linearGradient(listOf(Color.Transparent, Color.Transparent)))
+                    .background(if (on) Brush.linearGradient(listOf(SkyCyan, SkyCyan)) else Brush.linearGradient(listOf(Color.Transparent, Color.Transparent)))
                     .padding(vertical = 2.dp),
             )
         }
-        if (gear == null) Text("—", fontSize = size, fontWeight = FontWeight.Bold, color = Color(0xFFFFB300),
+        if (gear == null) Text("—", fontSize = size, fontWeight = FontWeight.Bold, color = SkyWarn,
             textAlign = TextAlign.Center, modifier = Modifier.width(if (big) 36.dp else 22.dp))
     }
 }
@@ -163,7 +169,7 @@ fun GearPill(gear: String?, big: Boolean = false) {
 /** Araç verisinin durumu: CANLI yeşil, DOĞRULANMADI/TEST/GÜNCEL DEĞİL sarı, diğerleri gri */
 fun statusColor(s: com.arabaos.launcher.telemetry.DataStatus): Color = when (s) {
     com.arabaos.launcher.telemetry.DataStatus.LIVE -> SkyGreen
-    com.arabaos.launcher.telemetry.DataStatus.UNVERIFIED, com.arabaos.launcher.telemetry.DataStatus.SIMULATED, com.arabaos.launcher.telemetry.DataStatus.STALE, com.arabaos.launcher.telemetry.DataStatus.WAITING -> if (ThemeState.night) Color(0xFFFFB300) else Color(0xFF9A5B00)
+    com.arabaos.launcher.telemetry.DataStatus.UNVERIFIED, com.arabaos.launcher.telemetry.DataStatus.SIMULATED, com.arabaos.launcher.telemetry.DataStatus.STALE, com.arabaos.launcher.telemetry.DataStatus.WAITING -> SkyWarn
     else -> Color.Gray
 }
 
@@ -176,9 +182,10 @@ fun SocRing(soc: Int?, charging: Boolean, modifier: Modifier = Modifier, plugged
     val color = when {
         charging -> SkyGreen
         soc == null -> Color.Gray
-        soc <= 15 -> Color(0xFFE53935)
+        soc <= 15 -> SkyDanger
         else -> SkyCyan
     }
+    // Parıltı yalnızca şarjdayken çalışır; boşta ekran sürekli yeniden çizilmez
     val t = if (charging) rememberInfiniteTransition(label = "ring") else null
     val glow = t?.animateFloat(0f, 1f, infiniteRepeatable(tween(1600, easing = LinearEasing)), label = "g")
     val pulse = t?.animateFloat(0.4f, 1f, infiniteRepeatable(tween(800), RepeatMode.Reverse), label = "p")

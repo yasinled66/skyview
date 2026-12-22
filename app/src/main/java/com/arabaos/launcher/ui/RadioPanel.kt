@@ -57,7 +57,7 @@ import kotlinx.coroutines.launch
  * İstasyona dokununca çalar; × ile gösterge paneline dönülür, radyo çalmaya devam eder.
  */
 @Composable
-fun RadioPanel(onClose: () -> Unit, modifier: Modifier = Modifier) {
+fun RadioPanel(onClose: (() -> Unit)?, modifier: Modifier = Modifier) {
     val ctx = LocalContext.current
     val scope = rememberCoroutineScope()
     val st by RadioPlayer.state.collectAsState()
@@ -83,7 +83,7 @@ fun RadioPanel(onClose: () -> Unit, modifier: Modifier = Modifier) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Icon(Icons.Filled.Radio, null, tint = SkyCyan, modifier = Modifier.size(26.dp))
             Text("  İnternet Radyosu", fontSize = 20.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
-            Icon(Icons.Filled.Close, "Kapat", modifier = Modifier.size(44.dp).clip(RoundedCornerShape(22.dp)).clickable(onClick = onClose).padding(8.dp))
+            if (onClose != null) Icon(Icons.Filled.Close, "Kapat", modifier = Modifier.size(44.dp).clip(RoundedCornerShape(22.dp)).clickable(onClick = onClose).padding(8.dp))
         }
 
         // Çalan istasyon
@@ -96,7 +96,7 @@ fun RadioPanel(onClose: () -> Unit, modifier: Modifier = Modifier) {
                     Text(s.name, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     Text(
                         st.error ?: when { st.buffering -> "Bağlanıyor…"; st.playing -> "Çalıyor"; else -> "Durdu" },
-                        fontSize = 12.sp, maxLines = 2, color = if (st.error != null) androidx.compose.ui.graphics.Color(0xFFFF8A80) else MaterialTheme.colorScheme.onSurfaceVariant,
+                        fontSize = 12.sp, maxLines = 2, color = if (st.error != null) SkyDanger else MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
                 if (st.buffering) CircularProgressIndicator(Modifier.size(28.dp), strokeWidth = 3.dp)
@@ -108,7 +108,7 @@ fun RadioPanel(onClose: () -> Unit, modifier: Modifier = Modifier) {
 
         // Arama
         OutlinedTextField(
-            query, { query = it }, singleLine = true, placeholder = { Text("İstasyon ara") },
+            query, { query = it }, enabled = !LocalDriveLock.current, singleLine = true, placeholder = { Text("İstasyon ara") },
             leadingIcon = { Icon(Icons.Filled.Search, null) },
             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
             keyboardActions = KeyboardActions(onSearch = { load("search") }),

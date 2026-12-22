@@ -25,6 +25,21 @@ private const val DESIGN_W = 1280f
 private const val DESIGN_H = 700f
 
 class MainActivity : ComponentActivity() {
+    /** Ekran kapanınca GPS bırakılır; yönlendirme ya da telefon paylaşımı sürüyorsa çalışmaya devam eder */
+    private val screenReceiver = object : android.content.BroadcastReceiver() {
+        override fun onReceive(c: android.content.Context, i: android.content.Intent) {
+            if (i.action == android.content.Intent.ACTION_SCREEN_ON) com.arabaos.launcher.drive.SpeedRepo.start(c)
+            else if (com.arabaos.launcher.drive.Navigator.nav.value == null && !com.arabaos.launcher.car.PhoneLink.enabled) com.arabaos.launcher.drive.SpeedRepo.stop()
+        }
+    }
+
+    override fun onDestroy() { runCatching { unregisterReceiver(screenReceiver) }; super.onDestroy() }
+
+    override fun onTrimMemory(level: Int) {
+        super.onTrimMemory(level)
+        if (level >= android.content.ComponentCallbacks2.TRIM_MEMORY_RUNNING_LOW) com.arabaos.launcher.media.ArtCache.clear()
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         // Android 9 TLS 1.3 bilmiyor; Conscrypt TLS 1.3 verir. Güven kararını Conscrypt değil Android verir (network_security_config ve uygulamadaki güncel kök listesi).
         if (java.security.Security.getProvider("Conscrypt") == null) runCatching { java.security.Security.insertProviderAt(org.conscrypt.Conscrypt.newProviderBuilder().provideTrustManager(false).build(), 1) }
@@ -33,8 +48,12 @@ class MainActivity : ComponentActivity() {
         com.arabaos.launcher.net.TimeTrustManager.install(this)
         super.onCreate(savedInstanceState)
         Prefs.init(this)
+        com.arabaos.launcher.data.CrashLog.install(this)
+        com.arabaos.launcher.settings.SkyUi.load(this)
         com.arabaos.launcher.data.Favorites.load()
         ThemeState.load()
+        com.arabaos.launcher.ui.SkyPrefs.load()
+        registerReceiver(screenReceiver, android.content.IntentFilter(android.content.Intent.ACTION_SCREEN_OFF).apply { addAction(android.content.Intent.ACTION_SCREEN_ON) })
         CarPhoto.load(this)
         com.arabaos.launcher.car.VehicleRepo.start(this)
         // SKYAyça telefon paylaşımı açık bırakıldıysa yeniden başlat

@@ -86,7 +86,9 @@
             android:name=".ui.WebPlayerActivity"
             android:exported="false"
             android:launchMode="singleTask"
-            android:configChanges="orientation|screenSize|keyboardHidden|density|uiMode"
+            android:taskAffinity="com.arabaos.launcher.web"
+            android:resizeableActivity="true"
+            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboardHidden|density|uiMode"
             android:theme="@android:style/Theme.Material.NoActionBar" />
         <service android:name=".overlay.FloatingBarService" android:exported="false" />
         <!-- SKYAyça telefon paylaşımı (Wi-Fi, Bluetooth, Firebase); yalnızca okuma -->

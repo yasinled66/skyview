@@ -105,8 +105,8 @@ class WebPlayerActivity : Activity() {
     companion object {
         private const val EXTRA_URL = "url"
         fun open(context: Context, url: String) {
-            context.startActivity(Intent(context, WebPlayerActivity::class.java).putExtra(EXTRA_URL, url)
-                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_REORDER_TO_FRONT))
+            context.startActivity(intent(context, url).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_REORDER_TO_FRONT))
         }
+        fun intent(context: Context, url: String): Intent = Intent(context, WebPlayerActivity::class.java).putExtra(EXTRA_URL, url)
     }
 }

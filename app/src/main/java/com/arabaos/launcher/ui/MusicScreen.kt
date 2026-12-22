@@ -53,30 +53,14 @@ import androidx.lifecycle.compose.LifecycleResumeEffect
 import com.arabaos.launcher.apps.AppRepo
 import com.arabaos.launcher.media.MediaRepo
 
+/** Multimedya ekranının USB / yerel müzik bölümü */
 @Composable
-fun MusicScreen() {
-    Column(
-        Modifier.fillMaxSize().padding(24.dp),
-        verticalArrangement = Arrangement.spacedBy(20.dp),
-    ) {
-        Text("Müzik", fontSize = 28.sp, fontWeight = FontWeight.Bold)
-        NowPlayingCard(big = true)
-        LocalLibraryList(Modifier.weight(1f))
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            Text("Kaynak seç", color = MaterialTheme.colorScheme.onSurfaceVariant)
-            val ctx = LocalContext.current
-        }
-        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            // Bluetooth: telefon araca bağlıysa aracın Bluetooth müzik ekranı açılır ve çalma başlar; bağlı değilse Bluetooth ayarları
-            val context = LocalContext.current
-            FilledTonalButton(onClick = { openBluetooth(context) }) { Text("Bluetooth") }
-            SourceButton("YouTube Music", AppRepo.YT_MUSIC, "https://music.youtube.com")
-            SourceButton("Spotify", AppRepo.SPOTIFY, "https://open.spotify.com")
-            SourceButton("Yandex Music", "ru.yandex.music", "https://music.yandex.com")
-            LocalMusicButton()
-            FolderButton()
-        }
-    }
+internal fun androidx.compose.foundation.layout.ColumnScope.UsbSource() {
+    Text("USB / yerel müzik", fontSize = 18.sp, fontWeight = FontWeight.Bold)
+    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) { LocalMusicButton(); FolderButton() }
+    val files by LocalLibrary.files.collectAsState()
+    if (files.isEmpty()) Text("Dosya ya da klasör seçin; USB bellek de seçicide görünür.", fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    LocalLibraryList(Modifier.weight(1f))
 }
 
 /**
@@ -187,91 +171,4 @@ private fun LocalMusicButton() {
         runCatching { pick.launch(arrayOf("audio/*")) }
             .onFailure { Toast.makeText(context, "Bu araçta dosya seçici yok", Toast.LENGTH_LONG).show() }
     }) { Text("USB / yerel") }
-}
-
-@Composable
-private fun SourceButton(label: String, pkg: String, webUrl: String) {
-    val context = LocalContext.current
-    FilledTonalButton(onClick = {
-        if (pkg == AppRepo.YT_MUSIC) openYouTubeMusic(context)
-        else if (!AppRepo.launch(context, pkg)) {
-            // Uygulama yoksa web oynatıcısı (hesapla giriş yapılır, hatırlanır)
-            Toast.makeText(context, "$label uygulaması yok, web oynatıcısı açılıyor", Toast.LENGTH_SHORT).show()
-            WebPlayerActivity.open(context, webUrl)
-        }
-    }) { Text(label) }
-}
-
-/** Şu an çalan parça + kontroller. Ana sayfada küçük, Müzik sekmesinde büyük gösterilir. */
-@Composable
-fun NowPlayingCard(big: Boolean, modifier: Modifier = Modifier) {
-    val context = LocalContext.current
-    var hasPermission by remember { mutableStateOf(MediaRepo.hasPermission(context)) }
-    LifecycleResumeEffect(Unit) {
-        hasPermission = MediaRepo.hasPermission(context)
-        onPauseOrDispose { }
-    }
-    val now by MediaRepo.nowPlaying.collectAsState()
-    val artSize = if (big) 160.dp else 72.dp
-
-    Row(
-        modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(24.dp))
-            .background(MaterialTheme.colorScheme.surface)
-            .padding(16.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        if (!hasPermission) {
-            Column(Modifier.weight(1f)) {
-                Text("Müzik kontrolü için izin gerekli", fontWeight = FontWeight.SemiBold)
-                Text(
-                    "Açılan listede SkyView'u etkinleştirin.",
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-            Button(onClick = {
-                context.startActivity(
-                    Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)
-                        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                )
-            }) { Text("İzin ver") }
-            return@Row
-        }
-
-        val n = now
-        Box(
-            Modifier.size(artSize).clip(RoundedCornerShape(16.dp))
-                .background(MaterialTheme.colorScheme.surfaceVariant),
-            contentAlignment = Alignment.Center,
-        ) {
-            if (n?.art != null) {
-                Image(
-                    n.art.asImageBitmap(), contentDescription = null,
-                    contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize(),
-                )
-            } else {
-                Icon(Icons.Filled.MusicNote, contentDescription = null, tint = Muted)
-            }
-        }
-        Spacer(Modifier.width(16.dp))
-        Column(Modifier.weight(1f)) {
-            Text(
-                n?.title ?: "Çalan müzik yok",
-                fontSize = if (big) 24.sp else 17.sp,
-                fontWeight = FontWeight.SemiBold,
-                maxLines = 1, overflow = TextOverflow.Ellipsis,
-            )
-            Text(
-                n?.artist ?: "YouTube Music veya Spotify'ı açın",
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 1, overflow = TextOverflow.Ellipsis,
-            )
-        }
-        IconButton(onClick = MediaRepo::previous) { Icon(Icons.Filled.SkipPrevious, "Önceki") }
-        FilledIconButton(onClick = MediaRepo::playPause, modifier = Modifier.size(56.dp)) {
-            Icon(if (n?.isPlaying == true) Icons.Filled.Pause else Icons.Filled.PlayArrow, "Oynat/Duraklat")
-        }
-        IconButton(onClick = MediaRepo::next) { Icon(Icons.Filled.SkipNext, "Sonraki") }
-    }
 }
