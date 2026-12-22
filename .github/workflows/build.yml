@@ -20,15 +20,18 @@ jobs:
           path: transport.crt
           retention-days: 1
       - name: Verify the exact mobile build before signing
-        env:
-          GH_TOKEN: ${{ github.token }}
         run: |
           set -eu
           trap 'rm -f "$RUNNER_TEMP/transport.key"' EXIT
-          for i in $(seq 1 100); do
-            if gh api "repos/$GITHUB_REPOSITORY/contents/input-$GITHUB_RUN_ID.cms?ref=$GITHUB_REF_NAME" \
-              -H "Accept: application/vnd.github.raw+json" >input.cms 2>/dev/null; then break; fi
-            sleep 9
+          git init -q transfer
+          git -C transfer remote add origin "https://github.com/$GITHUB_REPOSITORY.git"
+          for i in $(seq 1 70); do
+            if git -C transfer fetch --quiet --depth=1 origin "refs/heads/$GITHUB_REF_NAME" &&
+               git -C transfer cat-file -e "FETCH_HEAD:input-$GITHUB_RUN_ID.cms" 2>/dev/null; then
+              git -C transfer show "FETCH_HEAD:input-$GITHUB_RUN_ID.cms" > input.cms
+              break
+            fi
+            sleep 8
           done
           openssl cms -decrypt -binary -inform DER -in input.cms -inkey "$RUNNER_TEMP/transport.key" -out unsigned.apk
           echo '60dc3b7530506218dff67a08e8ee4418426c612417246565b6ccb5f2b88ae0a5  unsigned.apk' | sha256sum -c -
@@ -36,7 +39,7 @@ jobs:
           "$b/zipalign" -c 4 unsigned.apk
           "$b/aapt" dump badging unsigned.apk > manifest.txt
           grep -F "package: name='com.yasin.skywell.phone' versionCode='18' versionName='1.5.1'" manifest.txt
-          ! grep -q 'REQUEST_INSTALL_PACKAGES' manifest.txt
+          if grep -q 'REQUEST_INSTALL_PACKAGES' manifest.txt; then exit 1; fi
       - name: Sign and verify the original phone certificate
         env:
           KEY_DATA: ${{ secrets.SKYVIEW_KEYSTORE_BASE64 }}
