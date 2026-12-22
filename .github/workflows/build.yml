@@ -1,0 +1,66 @@
+name: SkyView Mobile 1.5.1 signing
+on: workflow_dispatch
+permissions:
+  contents: read
+jobs:
+  sign:
+    if: github.ref == 'refs/heads/ci/mobile-151-sign'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Prepare a one-use transport certificate
+        run: |
+          umask 077
+          openssl req -x509 -newkey rsa:3072 -nodes -days 1 -subj "/CN=mobile-$GITHUB_RUN_ID" \
+            -keyout "$RUNNER_TEMP/transport.key" -out transport.crt 2>/dev/null
+          sha256sum transport.crt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: transport-certificate
+          path: transport.crt
+          retention-days: 1
+      - name: Verify the exact mobile build before signing
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -eu
+          trap 'rm -f "$RUNNER_TEMP/transport.key"' EXIT
+          for i in $(seq 1 100); do
+            if gh api "repos/$GITHUB_REPOSITORY/contents/input-$GITHUB_RUN_ID.cms?ref=$GITHUB_REF_NAME" \
+              -H "Accept: application/vnd.github.raw+json" >input.cms 2>/dev/null; then break; fi
+            sleep 9
+          done
+          openssl cms -decrypt -binary -inform DER -in input.cms -inkey "$RUNNER_TEMP/transport.key" -out unsigned.apk
+          echo '60dc3b7530506218dff67a08e8ee4418426c612417246565b6ccb5f2b88ae0a5  unsigned.apk' | sha256sum -c -
+          b="$ANDROID_HOME/build-tools/35.0.0"
+          "$b/zipalign" -c 4 unsigned.apk
+          "$b/aapt" dump badging unsigned.apk > manifest.txt
+          grep -F "package: name='com.yasin.skywell.phone' versionCode='18' versionName='1.5.1'" manifest.txt
+          ! grep -q 'REQUEST_INSTALL_PACKAGES' manifest.txt
+      - name: Sign and verify the original phone certificate
+        env:
+          KEY_DATA: ${{ secrets.SKYVIEW_KEYSTORE_BASE64 }}
+          SP: ${{ secrets.SKYVIEW_STORE_PASSWORD }}
+          KP: ${{ secrets.SKYVIEW_KEY_PASSWORD }}
+          SIGN_ALIAS: ${{ secrets.SKYVIEW_KEY_ALIAS }}
+        run: |
+          set -eu
+          umask 077
+          trap 'rm -f "$RUNNER_TEMP/mobile.ks"' EXIT
+          printf '%s' "$KEY_DATA" | base64 -d > "$RUNNER_TEMP/mobile.ks"
+          unset KEY_DATA
+          b="$ANDROID_HOME/build-tools/35.0.0"
+          apk=SkyView-Mobile-1.5.1.apk
+          "$b/apksigner" sign --ks "$RUNNER_TEMP/mobile.ks" --ks-key-alias "$SIGN_ALIAS" \
+            --ks-pass env:SP --key-pass env:KP --out "$apk" unsigned.apk
+          unset SP KP SIGN_ALIAS
+          "$b/apksigner" verify --verbose --print-certs "$apk" > verify.txt
+          grep -Fx 'Number of signers: 1' verify.txt
+          grep -Fx 'Signer #1 certificate SHA-256 digest: bb1e975d71d15e790f62e696f2e4ca74b4cc79b4bcd3dd6e931133551efba355' verify.txt
+          sha256sum "$apk"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: SkyView-Mobile-1.5.1
+          path: SkyView-Mobile-1.5.1.apk
+          retention-days: 1
+          if-no-files-found: error
