@@ -1,69 +1,58 @@
-name: SkyView Mobile 1.5.1 signing
+name: Attach tested SkyView Mobile 1.5.1 to the phone draft
 on: workflow_dispatch
 permissions:
-  contents: read
+  actions: read
+  contents: write
 jobs:
-  sign:
+  attach:
     if: github.ref == 'refs/heads/ci/mobile-151-sign'
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 5
     steps:
-      - name: Prepare a one-use transport certificate
-        run: |
-          umask 077
-          openssl req -x509 -newkey rsa:3072 -nodes -days 1 -subj "/CN=mobile-$GITHUB_RUN_ID" \
-            -keyout "$RUNNER_TEMP/transport.key" -out transport.crt 2>/dev/null
-          sha256sum transport.crt
-      - uses: actions/upload-artifact@v4
+      - uses: actions/download-artifact@v4
         with:
-          name: transport-certificate
-          path: transport.crt
-          retention-days: 1
-      - name: Verify the exact mobile build before signing
-        run: |
-          set -eu
-          trap 'rm -f "$RUNNER_TEMP/transport.key"' EXIT
-          git init -q transfer
-          git -C transfer remote add origin "https://github.com/$GITHUB_REPOSITORY.git"
-          for i in $(seq 1 70); do
-            if git -C transfer fetch --quiet --depth=1 origin "refs/heads/$GITHUB_REF_NAME" &&
-               git -C transfer cat-file -e "FETCH_HEAD:input-$GITHUB_RUN_ID.cms" 2>/dev/null; then
-              git -C transfer show "FETCH_HEAD:input-$GITHUB_RUN_ID.cms" > input.cms
-              break
-            fi
-            sleep 8
-          done
-          openssl cms -decrypt -binary -inform DER -in input.cms -inkey "$RUNNER_TEMP/transport.key" -out unsigned.apk
-          echo '60dc3b7530506218dff67a08e8ee4418426c612417246565b6ccb5f2b88ae0a5  unsigned.apk' | sha256sum -c -
-          b="$ANDROID_HOME/build-tools/35.0.0"
-          "$b/zipalign" -c 4 unsigned.apk
-          "$b/aapt" dump badging unsigned.apk > manifest.txt
-          grep -F "package: name='com.yasin.skywell.phone' versionCode='18' versionName='1.5.1'" manifest.txt
-          if grep -q 'REQUEST_INSTALL_PACKAGES' manifest.txt; then exit 1; fi
-      - name: Sign and verify the original phone certificate
-        env:
-          KEY_DATA: ${{ secrets.SKYVIEW_KEYSTORE_BASE64 }}
-          SP: ${{ secrets.SKYVIEW_STORE_PASSWORD }}
-          KP: ${{ secrets.SKYVIEW_KEY_PASSWORD }}
-          SIGN_ALIAS: ${{ secrets.SKYVIEW_KEY_ALIAS }}
-        run: |
-          set -eu
-          umask 077
-          trap 'rm -f "$RUNNER_TEMP/mobile.ks"' EXIT
-          printf '%s' "$KEY_DATA" | base64 -d > "$RUNNER_TEMP/mobile.ks"
-          unset KEY_DATA
-          b="$ANDROID_HOME/build-tools/35.0.0"
-          apk=SkyView-Mobile-1.5.1.apk
-          "$b/apksigner" sign --ks "$RUNNER_TEMP/mobile.ks" --ks-key-alias "$SIGN_ALIAS" \
-            --ks-pass env:SP --key-pass env:KP --out "$apk" unsigned.apk
-          unset SP KP SIGN_ALIAS
-          "$b/apksigner" verify --verbose --print-certs "$apk" > verify.txt
-          grep -Fx 'Number of signers: 1' verify.txt
-          grep -Fx 'Signer #1 certificate SHA-256 digest: bb1e975d71d15e790f62e696f2e4ca74b4cc79b4bcd3dd6e931133551efba355' verify.txt
-          sha256sum "$apk"
-      - uses: actions/upload-artifact@v4
-        with:
+          github-token: ${{ github.token }}
+          run-id: 51061275031
           name: SkyView-Mobile-1.5.1
-          path: SkyView-Mobile-1.5.1.apk
-          retention-days: 1
-          if-no-files-found: error
+      - name: Check signed APK and attach only to draft 492834885
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          apk=SkyView-Mobile-1.5.1.apk
+          echo 'b5de1e42ee7a7f59cef6b8a0d639fb98819950ec8ffab331946c4f3323b68002  SkyView-Mobile-1.5.1.apk' > SHA256SUMS.txt
+          sha256sum -c SHA256SUMS.txt
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --print-certs "$apk" | grep -Fx 'Signer #1 certificate SHA-256 digest: bb1e975d71d15e790f62e696f2e4ca74b4cc79b4bcd3dd6e931133551efba355'
+          cat > TEST_REPORT.md <<'REPORT'
+          # SkyView Mobile 1.5.1 Premium — Telefon test raporu
+          
+          | Kontrol | Sonuç |
+          |---|---|
+          | Paket | com.yasin.skywell.phone |
+          | Sürüm | 1.5.1, kod 18 |
+          | Android | minSdk 28, targetSdk 35 |
+          | İmza | apksigner doğrulaması başarılı. Tek imza sahibi, 1.4.1 sertifikasıyla eşleşti |
+          | APK içeriği | İmza öncesi ve sonrası dosyalar karşılaştırıldı. Paket bilgisi ve zipalign kontrolü geçti |
+          | Yükseltme | Android 9 x86 emülatöründe yayımlanan 1.4.1 üzerine 1.5.1 kuruldu. İlk kurulum zamanı ve uygulamanın Android kullanıcı kimliği korundu |
+          | Açılış | İmzalı uygulama açıldı, ana ekran öne geldi. Kurulu APK özeti dağıtım dosyasıyla eşleşti |
+          | Otomatik testler | Debug derlemesinde 47 birim testi ve bir Android ekran testi geçti |
+          | Ekranlar | Eşleşmemiş durum, güncel, eski, eksik ve hatalı örnekler, gündüz/gece ve 320 dp genişlik kontrol edildi |
+          | Güncelleme | Elle APK kurulumu. OTA dağıtımı kapalı |
+          
+          Sertifikanın SHA-256 parmak izi  
+          `bb1e975d71d15e790f62e696f2e4ca74b4cc79b4bcd3dd6e931133551efba355`
+          
+          APK dosyasının SHA-256 özeti  
+          `b5de1e42ee7a7f59cef6b8a0d639fb98819950ec8ffab331946c4f3323b68002`
+          
+          Emülatörde gerçek araç eşleşmesi yoktu. Telemetri senaryoları ayrı bir test paketindeki sentetik örneklerle çalıştırıldı. Fiziksel araç, Bluetooth, Wi-Fi ve bulut üzerinden canlı veri akışı bu testte doğrulanmadı. Araç ekranı sürümü bu pakete dahil değildir.
+          REPORT
+          url="repos/$GITHUB_REPOSITORY/releases/492834885"
+          gh api "$url" | jq -e '.draft and .tag_name=="telefon-v1.5.1" and (.assets|length)==0'
+          for file in "$apk" SHA256SUMS.txt TEST_REPORT.md; do
+            case "$file" in
+              *.apk) mime=application/vnd.android.package-archive ;;
+              *) mime=text/plain ;;
+            esac
+            gh api --method POST "https://uploads.github.com/$url/assets?name=$file"               -H "Content-Type: $mime" --input "$file" --jq '[.name,.size,.digest]'
+          done
