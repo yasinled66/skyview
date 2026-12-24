@@ -13,7 +13,9 @@ public class Probe {
     Constructor<?> k=DisplayManager.class.getDeclaredConstructor(Context.class); k.setAccessible(true); DisplayManager dm=(DisplayManager)k.newInstance(c);
     r=ImageReader.newInstance(1000,700,PixelFormat.RGBA_8888,3);
     int id=-1;
-    for(int f : new int[]{1|2|8|64, 2|8|64, 8|64, 8, 0}){ try { VirtualDisplay v=dm.createVirtualDisplay("skyview",1000,700,160,r.getSurface(),f); System.out.println("flags "+f+" display "+(v==null?null:v.getDisplay())); if(v!=null){ id=v.getDisplay().getDisplayId(); String s=sh("am start --display "+id+" -n "+a[0]); System.out.println(s); Thread.sleep(5000); if(sh("am stack list").contains("displayId="+id)) break; v.release(); id=-1; } } catch(Throwable e){ Throwable q=e.getCause()!=null?e.getCause():e; System.out.println("flags "+f+" "+q); } }
+    VirtualDisplay v=dm.createVirtualDisplay("skyview",1000,700,160,r.getSurface(),1|2|8|64); id=v.getDisplay().getDisplayId(); System.out.println("display "+id);
+    System.out.println(sh("pm list features | grep -E 'secondary|freeform'; am force-stop com.android.settings; logcat -c; am start --display "+id+" -f 0x18000000 -n "+a[0])); Thread.sleep(6000);
+    System.out.println(sh("logcat -d | grep -iE 'ActivityManager|ActivityStack|display' | tail -25")); System.out.println(sh("am stack list"));
     if(id<0){System.out.println("NO DISPLAY");System.exit(1);}
     save("vd1");
     try { Class<?> im=Class.forName("android.hardware.input.InputManager"); Object o=im.getMethod("getInstance").invoke(null); Object fwd=im.getMethod("createInputForwarder",int.class).invoke(o,id); System.out.println("forwarder "+fwd); tap(fwd,300,350); Thread.sleep(4000); save("vd2"); } catch(Throwable e){ e.printStackTrace(System.out); }
