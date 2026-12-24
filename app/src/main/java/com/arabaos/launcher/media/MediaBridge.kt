@@ -38,6 +38,7 @@ object MediaPackages {
         return when {
             // Sesli asistanın boş oturumu müzik değildir
             "googlequicksearchbox" in p || "assistant" in p -> MediaSource.NONE
+            "youtube.music" in p -> MediaSource.YTMUSIC
             "spotify" in p -> MediaSource.SPOTIFY
             "bt" in p.split('.') || "btmusic" in p || "bluetooth" in p || "a2dp" in p -> MediaSource.BLUETOOTH
             com.arabaos.launcher.apps.AppLauncher.isRadioPackage(p) -> MediaSource.RADIO

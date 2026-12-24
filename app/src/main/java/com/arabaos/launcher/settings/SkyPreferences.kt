@@ -10,7 +10,7 @@ enum class SkyTheme(val title: String) { PREMIUM("Premium"), SPORT("Sport"), COM
 /** Haritayı çizen motor. Rotayı hesaplayan servis ayrıdır (SkyPrefs.navProvider). EXTERNAL: gömülü resmi web haritası */
 enum class MapProvider(val title: String) { MAPLIBRE("SkyView haritası"), YANDEX("Yandex"), EXTERNAL("Google Haritalar") }
 
-enum class MediaSource(val title: String) { RADIO("Radyo"), BLUETOOTH("Bluetooth"), SPOTIFY("Spotify"), USB("USB"), OTHER("Diğer"), NONE("Yok") }
+enum class MediaSource(val title: String) { YTMUSIC("YT Music"), RADIO("Radyo"), BLUETOOTH("Bluetooth"), SPOTIFY("Spotify"), USB("USB"), OTHER("Diğer"), NONE("Yok") }
 
 /** Yüzen medya panelinin boyu (gerçek dp) */
 enum class PanelSize(val title: String, val heightDp: Int) { SMALL("Küçük", 72), NORMAL("Normal", 80), LARGE("Büyük", 90) }
@@ -37,6 +37,11 @@ class SkyPreferences(context: Context) {
         get() = read(MAP_PROVIDER, MapProvider.MAPLIBRE); set(v) = write(MAP_PROVIDER, v)
     var mediaSource: MediaSource
         get() = read(MEDIA_SOURCE, MediaSource.NONE); set(v) = write(MEDIA_SOURCE, v)
+    /** 0.9.42: YouTube Music bir kez öne alınır; sonraki seçimlere dokunulmaz */
+    fun preferYouTubeMusicOnce() {
+        if (sp.contains(YT_FIRST)) return
+        mediaSource = MediaSource.YTMUSIC; sp.edit().putBoolean(YT_FIRST, true).apply()
+    }
     var automaticNightMode: Boolean
         get() = runCatching { sp.getBoolean(AUTO_NIGHT, true) }.getOrDefault(true); set(v) = sp.edit().putBoolean(AUTO_NIGHT, v).apply()
     var panelSize: PanelSize
@@ -62,6 +67,7 @@ class SkyPreferences(context: Context) {
         const val NIGHT_THEME = "night_theme"
         const val MAP_PROVIDER = "map_provider"
         const val MEDIA_SOURCE = "media_source"
+        const val YT_FIRST = "yt_music_first"
         const val AUTO_NIGHT = "automatic_night_mode"
         const val PANEL_SIZE = "media_panel_size"
         const val PANEL_COLLAPSED = "media_panel_collapsed"

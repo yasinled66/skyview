@@ -115,8 +115,15 @@ fun NavRail(tab: Tab, onTab: (Tab) -> Unit, listening: Boolean, onMic: () -> Uni
         NavItem(Icons.Filled.Home, "Harita", tab == Tab.Map && !media && !radioOpen && !settingsOpen) { onTab(Tab.Map) }
         NavItem(Icons.Filled.Radio, "Radyo", radioOpen && !settingsOpen) { onTab(Tab.Radio) }
         NavItem(Icons.Filled.MusicNote, "Medya", tab == Tab.Map && media && !settingsOpen) { onTab(Tab.Music) }
-        NavItem(Icons.Filled.PlayArrow, "YT Music", false) { openYouTubeMusic(context) }
-        NavItem(Icons.Filled.Map, "Yandex", false) { Shortcut.NAV.open(context) }
+        NavItem(Icons.Filled.PlayArrow, "YT Music", false) { onTab(Tab.Music); openMusicPane(context) }
+        NavItem(Icons.Filled.Map, "Yandex", false) {
+            // Anahtar varsa Yandex SkyView'un harita alanında açılır; yoksa ayrı uygulama
+            if (SkyPrefs.yandexKey.isBlank()) Shortcut.NAV.open(context) else {
+                cancelPendingSplit()
+                if (SkyPrefs.mapEngine != "yandex") SkyPrefs.saveMapEngine("yandex")
+                onTab(Tab.Map); com.arabaos.launcher.settings.SkyUi.saveMode(com.arabaos.launcher.settings.DashboardMode.NAVIGATION)
+            }
+        }
         // Yandex ile YouTube Music ekranın yarı yarıya iki yanında
         val splitScope = rememberCoroutineScope()
         val splitNav = rememberSplitNavigation(context)

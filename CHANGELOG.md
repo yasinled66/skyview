@@ -4,6 +4,14 @@
 - Genel kaynak paketinde kisisel acilis fotografi yerine SkyView logosu ve standart emulator sertifika ayarlari kullanilir.
 - Fiziksel ET5 testi ve yayin APK dogrulamasi bekliyor.
 
+## 0.9.42 (build 52) – YouTube Music ve Yandex SkyView'un içinde
+- "YT Music" düğmesi YouTube Music'i Multimedya alanında, SkyView'un içinde açar. Harita ekranına geçince müzik sürer; medya panelinden oynatma, duraklatma ve parça geçişi yapılır.
+- Oturum açmadan dinlenir. Kendi listeleri için ayrı uygulama "Uygulamayı aç" ile açılır.
+- YouTube Music kaynaklarda ve panelde öndedir; Spotify en sondadır.
+- "Yandex" düğmesi, MapKit anahtarı kayıtlıysa SkyView'un harita alanındaki Yandex haritasını açar. Ayrı uygulama Navigasyon ekranındaki "Yandex uygulaması" düğmesindedir.
+- Müzik açılmıyorsa nedeni ekranda yazar: araç tarihi, WebView, uygulama ve Google Play Hizmetleri.
+- Sürüşte şarkı listesi kapanır, müzik sürer. Gerçek araçta denenmedi.
+
 ## 0.9.41 (build 51) – araç saatini GPS ile düzeltme
 - Araç tarihi 2022'ye döndüğünde uyarıda "Saati hep GPS ile düzelt" düğmesi çıkar. Bir kez açılır; sonra tarih her geri gittiğinde GPS saatiyle düzeltilir. Telefon kartından kapatılabilir.
 - Varsayılan kapalıdır. Araçta onaylanmış ADB bağlantısı ve GPS gerekir; doğru saate dokunulmaz.

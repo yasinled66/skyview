@@ -1,0 +1,78 @@
+package com.arabaos.launcher.ui
+
+import android.view.ViewGroup
+import android.widget.FrameLayout
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.viewinterop.AndroidView
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.arabaos.launcher.apps.AppRepo
+import com.arabaos.launcher.media.MediaRepo
+import com.arabaos.launcher.media.MusicWeb
+import com.arabaos.launcher.net.SafeTime
+import com.arabaos.launcher.settings.DashboardMode
+import com.arabaos.launcher.settings.MediaSource
+import com.arabaos.launcher.settings.SkyUi
+
+/** YouTube Music'i Multimedya alanında açar; ekranın geri kalanı yerinde kalır */
+internal fun openMusicPane(context: android.content.Context) {
+    cancelPendingSplit()
+    SkyUi.saveSource(MediaSource.YTMUSIC)
+    SkyUi.saveMode(DashboardMode.MULTIMEDIA)
+    MusicWeb.start(context)
+}
+
+@Composable
+internal fun YtMusicPane(modifier: Modifier) {
+    val ctx = LocalContext.current
+    val started by MusicWeb.started.collectAsStateWithLifecycle()
+    val notice by MusicWeb.notice.collectAsStateWithLifecycle()
+    val locked = LocalDriveLock.current
+    val installed = remember { isInstalled(ctx, AppRepo.YT_MUSIC) }
+    Column(modifier.skyCard(20.dp).padding(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text("YouTube Music", fontSize = 16.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f).padding(start = 8.dp))
+            if (started && !locked) {
+                TextButton(onClick = { MusicWeb.back() }) { Text("Geri") }
+                TextButton(onClick = { MusicWeb.reload() }) { Text("Yenile") }
+                TextButton(onClick = { MusicWeb.stop() }) { Text("Kapat") }
+            }
+            if (!locked) FilledTonalButton(onClick = { if (installed) MusicWeb.pause(); openYouTubeMusic(ctx) }) { Text(if (installed) "Uygulamayı aç" else "Uygulamayı kur", maxLines = 1) }
+        }
+        notice?.let { Text(it, fontSize = 14.sp, color = SkyDanger, modifier = Modifier.padding(horizontal = 8.dp)) }
+        if (notice != null && SafeTime.systemWrong()) ClockFixOffer()
+        when {
+            // Sürüşte liste ve arama kapalıdır; müzik ve soldaki büyük düğmeler çalışır
+            started && locked -> Box(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
+                Text("Müzik çalmaya devam eder.\nŞarkı seçmek için aracı durdurun.", fontSize = 18.sp)
+            }
+            started -> AndroidView(
+                factory = { c -> FrameLayout(c) },
+                update = { box -> MusicWeb.start(box.context); if (box.childCount == 0) MusicWeb.attach()?.let { box.addView(it, ViewGroup.LayoutParams(-1, -1)) } },
+                onRelease = { box -> if (box.childCount > 0) MusicWeb.detach(box.context) },
+                modifier = Modifier.fillMaxWidth().weight(1f).clip(RoundedCornerShape(14.dp)),
+            )
+            else -> {
+                FilledTonalButton(enabled = !locked, onClick = { MusicWeb.start(ctx) }, modifier = Modifier.fillMaxWidth().height(64.dp)) { Text("YouTube Music'i burada aç", fontSize = 18.sp) }
+                val pm = ctx.packageManager
+                fun version(p: String) = runCatching { pm.getPackageInfo(p, 0).versionName }.getOrNull()
+                InfoLine("Araç tarihi", if (SafeTime.systemWrong()) "yanlış (müzik bağlanamaz)" else "doğru")
+                InfoLine("Web oynatıcısı", remember { runCatching { android.webkit.WebView.getCurrentWebViewPackage()?.versionName }.getOrNull() } ?: "bulunamadı")
+                InfoLine("YouTube Music uygulaması", remember { version(AppRepo.YT_MUSIC) } ?: "yüklü değil")
+                InfoLine("Google Play Hizmetleri", remember { version("com.google.android.gms") } ?: "yok (uygulama çalışmayabilir)")
+                InfoLine("Bildirim erişimi", if (MediaRepo.hasPermission(ctx)) "verildi" else "verilmedi (uygulamanın şarkı adı görünmez)")
+                Text("Burada oturum açmadan dinlenir; reklam çıkabilir. Kendi listeleriniz için uygulama gerekir.", fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        }
+    }
+}

@@ -23,6 +23,7 @@ object SkyUi {
 
     fun load(context: Context) {
         prefs = SkyPreferences(context)
+        prefs.preferYouTubeMusicOnce()
         prefs.startScreen.takeIf { it != SkyPreferences.START_LAST }?.let { prefs.dashboardMode = DashboardMode.valueOf(it) }
         reload()
     }

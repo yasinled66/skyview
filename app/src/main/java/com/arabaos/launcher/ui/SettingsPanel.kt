@@ -296,7 +296,7 @@ private fun Navigation() {
 private fun Media() {
     val ctx = LocalContext.current
     SetSection("Varsayılan kaynak") {
-        Choices { listOf(MediaSource.NONE to "Otomatik", MediaSource.RADIO to "Radyo", MediaSource.BLUETOOTH to "Bluetooth", MediaSource.SPOTIFY to "Spotify", MediaSource.USB to "USB").forEach { (s, t) -> SetChoice(t, SkyUi.mediaSource == s) { SkyUi.saveSource(s) } } }
+        Choices { listOf(MediaSource.YTMUSIC to "YT Music", MediaSource.NONE to "Otomatik", MediaSource.RADIO to "Radyo", MediaSource.BLUETOOTH to "Bluetooth", MediaSource.USB to "USB", MediaSource.SPOTIFY to "Spotify").forEach { (s, t) -> SetChoice(t, SkyUi.mediaSource == s) { SkyUi.saveSource(s) } } }
         Note("Başka bir kaynak çalıyorsa panelde her zaman çalan görünür.")
     }
     SetSection("Kaynakların durumu") {

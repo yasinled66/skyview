@@ -85,7 +85,8 @@ fun rememberMedia(): MediaUi {
     val ver by MediaRepo.version.collectAsState()
     val radio by RadioPlayer.state.collectAsState()
     var tick by remember { mutableIntStateOf(0) }
-    val active = remember(ver, radio, tick, SkyUi.mediaSource) { hub.active(SkyUi.mediaSource) }
+    val web by com.arabaos.launcher.media.MusicWeb.state.collectAsState()
+    val active = remember(ver, radio, web, tick, SkyUi.mediaSource) { hub.active(SkyUi.mediaSource) }
     // Çalarken süre çubuğu için saniyede bir, dururken seyrek yenilenir
     LaunchedEffect(active.second.isPlaying) { while (true) { kotlinx.coroutines.delay(if (active.second.isPlaying) 1000 else 5000); tick++ } }
     return MediaUi(hub, active.first, active.second)
@@ -95,6 +96,7 @@ fun sourceIcon(s: MediaSource): ImageVector = when (s) {
     MediaSource.RADIO -> Icons.Filled.Radio
     MediaSource.BLUETOOTH -> Icons.Filled.Bluetooth
     MediaSource.USB -> Icons.Filled.Usb
+    MediaSource.YTMUSIC -> Icons.Filled.PlayArrow
     MediaSource.SPOTIFY -> Icons.Filled.LibraryMusic
     else -> Icons.Filled.MusicNote
 }
@@ -124,7 +126,7 @@ fun openSpotify(ctx: Context) {
 }
 
 /**
- * Medya paneli: [albüm] [şarkı/sanatçı/kaynak] [önceki][oynat][sonraki] [Radyo][Bluetooth][Spotify].
+ * Medya paneli: [albüm] [şarkı/sanatçı/kaynak] [önceki][oynat][sonraki] [Radyo][Bluetooth][YouTube Music].
  * Ölçüler arayüz ölçeğinden bağımsız gerçek dp'dir: 72–90 dp yüksek, en çok 640 dp geniş, dokunma alanları en az 48 dp.
  */
 @Composable
@@ -155,7 +157,7 @@ fun MediaPanel(modifier: Modifier = Modifier, onRadio: () -> Unit, onOpen: () ->
                     Box(Modifier.padding(horizontal = 4.dp).width(1.dp).height(36.dp).background(MaterialTheme.colorScheme.outline))
                     PanelBtn(Icons.Filled.Radio, "Radyo", on = m.source == MediaSource.RADIO) { SkyUi.saveSource(MediaSource.RADIO); onRadio() }
                     PanelBtn(Icons.Filled.Bluetooth, "Bluetooth müzik", on = m.source == MediaSource.BLUETOOTH) { SkyUi.saveSource(MediaSource.BLUETOOTH); openBluetooth(ctx) }
-                    PanelBtn(Icons.Filled.LibraryMusic, "Spotify", on = m.source == MediaSource.SPOTIFY) { openSpotify(ctx) }
+                    PanelBtn(Icons.Filled.MusicNote, "YouTube Music", on = m.source == MediaSource.YTMUSIC) { openMusicPane(ctx) }
                 }
                 if (floating) PanelBtn(Icons.Filled.ChevronLeft, "Medya panelini küçült") { SkyUi.saveCollapsed(true) }
             }

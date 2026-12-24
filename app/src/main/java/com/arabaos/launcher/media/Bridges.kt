@@ -49,6 +49,21 @@ abstract class SessionBridge(protected val context: Context, private val source:
 
 class SpotifyBridge(context: Context) : SessionBridge(context, MediaSource.SPOTIFY)
 
+/** YouTube Music: uygulama çalıyorsa onun oturumu, değilse SkyView içindeki oynatıcı */
+class YtMusicBridge(context: Context) : SessionBridge(context, MediaSource.YTMUSIC) {
+    private fun web() = MusicWeb.state.value.takeIf { it.ready && (it.playing || !super.getState().isPlaying) }
+    override fun getState(): MediaState {
+        val w = web() ?: return super.getState()
+        return MediaState(MediaSource.YTMUSIC, title = w.title, artist = w.artist,
+            durationMs = w.durationMs.takeIf { it > 0 }, positionMs = w.positionMs.takeIf { w.durationMs > 0 },
+            isPlaying = w.playing, connected = true, canPlay = !w.playing, canPause = w.playing, canSkipNext = true, canSkipPrevious = true)
+    }
+    override fun play() = if (web() != null) MusicWeb.play() else super.play()
+    override fun pause() = if (web() != null) MusicWeb.pause() else super.pause()
+    override fun next() = if (web() != null) MusicWeb.next() else super.next()
+    override fun previous() = if (web() != null) MusicWeb.previous() else super.previous()
+}
+
 /** Aracın Bluetooth müzik oturumu (AVRCP). connected: müzik oturumu var ya da medya profili bağlı. */
 class BluetoothMediaBridge(context: Context) : SessionBridge(context, MediaSource.BLUETOOTH) {
     override fun getState(): MediaState {
@@ -104,8 +119,9 @@ class OtherMediaBridge(context: Context) : SessionBridge(context, MediaSource.OT
 class MediaHub(context: Context) {
     val radio = RadioBridge(context); val bluetooth = BluetoothMediaBridge(context)
     val spotify = SpotifyBridge(context); val usb = UsbMediaBridge(); val other = OtherMediaBridge(context)
+    val ytMusic = YtMusicBridge(context)
     private val all: List<Pair<MediaSource, MediaBridge>> = listOf(
-        MediaSource.USB to usb, MediaSource.RADIO to radio, MediaSource.SPOTIFY to spotify, MediaSource.BLUETOOTH to bluetooth, MediaSource.OTHER to other)
+        MediaSource.YTMUSIC to ytMusic, MediaSource.USB to usb, MediaSource.RADIO to radio, MediaSource.BLUETOOTH to bluetooth, MediaSource.OTHER to other, MediaSource.SPOTIFY to spotify)
 
     fun bridge(s: MediaSource): MediaBridge? = all.firstOrNull { it.first == s }?.second
 

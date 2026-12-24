@@ -147,6 +147,7 @@ fun NavVehicleColumn(modifier: Modifier, onDriving: () -> Unit) {
         rememberSplitNavigation(ctx)?.let { pkg ->
             FilledTonalButton(onClick = { openWithMusic(ctx, scope, pkg) }, modifier = Modifier.fillMaxWidth().height(56.dp)) { Text("Yandex + Müzik", fontSize = 16.sp, maxLines = 1) }
         }
+        if (SkyPrefs.mapEngine == "yandex") FilledTonalButton(onClick = { Shortcut.NAV.open(ctx) }, modifier = Modifier.fillMaxWidth().height(56.dp)) { Text("Yandex uygulaması", fontSize = 16.sp, maxLines = 1) }
         FilledTonalButton(onClick = onDriving, modifier = Modifier.fillMaxWidth().height(56.dp)) { Text("Sürüş modu", fontSize = 16.sp, maxLines = 1) }
     }
 }
@@ -156,8 +157,8 @@ fun NavVehicleColumn(modifier: Modifier, onDriving: () -> Unit) {
 fun MultimediaScreen(onMap: () -> Unit) {
     val ctx = LocalContext.current
     val m = rememberMedia()
-    // Görünen sekme: kullanıcının seçtiği kaynak; seçmediyse çalan kaynak, o da yoksa radyo
-    val shown = SkyUi.mediaSource.takeIf { it != MediaSource.NONE } ?: m.source.takeIf { it != MediaSource.NONE } ?: MediaSource.RADIO
+    // Görünen sekme: kullanıcının seçtiği kaynak; seçmediyse çalan kaynak, o da yoksa YouTube Music
+    val shown = SkyUi.mediaSource.takeIf { it != MediaSource.NONE } ?: m.source.takeIf { it != MediaSource.NONE } ?: MediaSource.YTMUSIC
     Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         Column(Modifier.weight(1.05f).fillMaxHeight().skyCard(24.dp).padding(18.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
             Cover(m, 300)
@@ -178,7 +179,7 @@ fun MultimediaScreen(onMap: () -> Unit) {
         }
         Column(Modifier.weight(1.2f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                listOf(MediaSource.RADIO, MediaSource.BLUETOOTH, MediaSource.SPOTIFY, MediaSource.USB, MediaSource.OTHER).forEach { s ->
+                listOf(MediaSource.YTMUSIC, MediaSource.RADIO, MediaSource.BLUETOOTH, MediaSource.USB, MediaSource.OTHER, MediaSource.SPOTIFY).forEach { s ->
                     val on = s == shown
                     Column(Modifier.weight(1f).height(64.dp).skyCard(16.dp, on).clickable { SkyUi.saveSource(s) }, horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
                         Icon(sourceIcon(s), null, tint = if (on) SkyCyan else MaterialTheme.colorScheme.onSurface, modifier = Modifier.size(24.dp))
@@ -187,6 +188,7 @@ fun MultimediaScreen(onMap: () -> Unit) {
                 }
             }
             when (shown) {
+                MediaSource.YTMUSIC -> YtMusicPane(Modifier.weight(1f).fillMaxWidth())
                 MediaSource.RADIO -> { CarRadioCard(m); RadioPanel(onClose = null, modifier = Modifier.weight(1f).fillMaxWidth()) }
                 else -> Column(Modifier.weight(1f).fillMaxWidth().skyCard(20.dp).padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     when (shown) {
@@ -296,6 +298,5 @@ private fun SpotifyDetail(m: MediaUi) {
 private fun OtherSources() {
     val ctx = LocalContext.current
     Text("Diğer müzik uygulamaları", fontSize = 18.sp, fontWeight = FontWeight.Bold)
-    FilledTonalButton(onClick = { openYouTubeMusic(ctx) }, modifier = Modifier.fillMaxWidth().height(56.dp)) { Text("YouTube Music", fontSize = 16.sp) }
     FilledTonalButton(onClick = { if (!AppLauncher.open(ctx, "ru.yandex.music")) WebPlayerActivity.open(ctx, "https://music.yandex.com") }, modifier = Modifier.fillMaxWidth().height(56.dp)) { Text("Yandex Music", fontSize = 16.sp) }
 }

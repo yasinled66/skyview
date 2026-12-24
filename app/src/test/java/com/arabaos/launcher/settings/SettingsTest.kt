@@ -51,7 +51,7 @@ class SettingsTest {
         assertEquals(MediaSource.BLUETOOTH, MediaPackages.source("com.skyworth.car.carbtmusic"))
         assertEquals(MediaSource.BLUETOOTH, MediaPackages.source("com.android.bluetooth"))
         assertEquals(MediaSource.RADIO, MediaPackages.source("com.example.car.radio"))
-        assertEquals(MediaSource.OTHER, MediaPackages.source("com.google.android.apps.youtube.music"))
+        assertEquals(MediaSource.YTMUSIC, MediaPackages.source("com.google.android.apps.youtube.music"))
         assertEquals(MediaSource.NONE, MediaPackages.source("com.google.android.googlequicksearchbox"))
         assertEquals(MediaSource.NONE, MediaPackages.source(null))
         assertTrue(AppLauncher.isRadioPackage("com.x.fm")); assertFalse(AppLauncher.isRadioPackage("com.fmworld.app"))
