@@ -67,13 +67,13 @@ class EmbedDeviceTest {
             // Yerler gömülü alanın ekrandaki yerinden bulunur; ekran boyutu değişince de doğru yere dokunur
             val pane = IntArray(2)
             inst.runOnMainSync { find(a.window.decorView)!!.getLocationOnScreen(pane) }
-            // Üstteki "Bağlı cihazlar" satırı, Bluetooth'u olmayan emülatörde Ayarlar'ı çökertir: aşağıdaki satırlara dokunulur
+            // Üstteki "Bağlı cihazlar" satırı, Bluetooth'u olmayan emülatörde Ayarlar'ı çökertir: "Ağ" satırına dokunulur. Yeri, üstteki öneri kartına göre 300 ya da 350
             var taps = 0
-            while (taps < 4 && home in line(app)) { taps++; run("input tap ${pane[0] + 200} ${pane[1] + 420 + 80 * taps}"); wait(4) { home !in line(app) } }
+            while (taps < 4 && home in line(app)) { taps++; run("input tap ${pane[0] + 60} ${pane[1] + if (taps % 2 == 1) 300 else 350}"); wait(4) { home !in line(app) } }
             Log.i("SKYA_MUSIC", "taps=$taps"); SystemClock.sleep(1000); shot("e2")
             Log.i("SKYA_MUSIC", "after tap " + line(app))
             check("topActivity=ComponentInfo{com.android.settings/com.android.settings.Settings}" !in line(app)) { "tap did not reach the app: " + line(app) }
-            run("input tap ${pane[0] + 50} ${pane[1] - 35}") // SkyView'daki "Geri" düğmesi
+            run("input tap ${pane[0] + 30} ${pane[1] - 18}") // SkyView'daki "Geri" düğmesi
             check(wait(8) { "topActivity=ComponentInfo{com.android.settings/com.android.settings.Settings}" in line(app) }) { "back " + line(app) }
             inst.runOnMainSync { SkyUi.saveMode(DashboardMode.MULTIMEDIA) }; SystemClock.sleep(3000)
             check("displayId=0" !in line(app) && line(app).isNotEmpty()) { "left its display " + line(app) }
