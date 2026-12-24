@@ -49,9 +49,11 @@ object VehicleRepo {
      * Tek bir değerin durumu. Araç kendini "Toy Vehicle" diye tanıtsa da üreticinin kendi özelliklerinden (vites 0x11400460,
      * batarya 0x1160031B, menzil 0x11600333, km sayacı) gelen değer test verisi değildir: Android'in örnek aracında bunlar yoktur.
      */
-    fun statusOf(v: Vehicle, field: String, st: DataStatus = dataStatus(v)): DataStatus = when {
-        st != DataStatus.SIMULATED || field !in v.real -> st
-        stale(v) -> DataStatus.STALE
+    fun statusOf(v: Vehicle, field: String, st: DataStatus = dataStatus(v)): DataStatus =
+        if (st != DataStatus.SIMULATED) st else fieldStatus(field in v.real, stale(v))
+    internal fun fieldStatus(real: Boolean, stale: Boolean) = when {
+        !real -> DataStatus.SIMULATED
+        stale -> DataStatus.STALE
         else -> DataStatus.LIVE
     }
 

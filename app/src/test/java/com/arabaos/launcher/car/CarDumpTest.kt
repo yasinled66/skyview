@@ -30,8 +30,8 @@ class ParkRuleTest {
 /** Test aracı gibi görünen araçta yalnızca üreticinin kendi verisi gerçek sayılır */
 class RealFieldTest {
     @Test fun onlyMakerFieldsAreLive() {
-        val v = VehicleRepo.Vehicle(real = setOf("gear"))
-        val sim = com.arabaos.launcher.telemetry.DataStatus.SIMULATED
-        assertNotEquals(sim, VehicleRepo.statusOf(v, "gear", sim)); assertEquals(sim, VehicleRepo.statusOf(v, "soc", sim))
+        val s = com.arabaos.launcher.telemetry.DataStatus.values().associateBy { it.name }
+        assertEquals(s["LIVE"], VehicleRepo.fieldStatus(real = true, stale = false)); assertEquals(s["STALE"], VehicleRepo.fieldStatus(real = true, stale = true))
+        assertEquals(s["SIMULATED"], VehicleRepo.fieldStatus(real = false, stale = false))
     }
 }
