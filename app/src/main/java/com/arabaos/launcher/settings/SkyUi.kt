@@ -47,6 +47,9 @@ object SkyUi {
 /** Sürüş sırasında metin girişi ve ayarlar kilitlenir. Hız okunamıyorsa kilitlenmez ama bunu "duruyor" saymaz. */
 object DriveLock {
     const val LIMIT_KMH = 5
+    /** Kullanıcının ayarı: kapalıysa SkyView hareket hâlinde hiçbir ekranı kilitlemez. Bagaj ve koltuk komutlarının park koşulu ayrıdır, değişmez. */
+    var enabled by mutableStateOf(runCatching { com.arabaos.launcher.data.Prefs.getBool("drive_lock", true) }.getOrDefault(true)); private set
+    fun saveEnabled(v: Boolean) { enabled = v; com.arabaos.launcher.data.Prefs.putBool("drive_lock", v) }
     /** GPS hızı ya da güvenilir araç hızı sınırın üstündeyse hareket halinde */
     fun moving(gpsKmh: Int?, carKmh: Int?): Boolean = (gpsKmh ?: 0) > LIMIT_KMH || (carKmh ?: 0) > LIMIT_KMH
 }

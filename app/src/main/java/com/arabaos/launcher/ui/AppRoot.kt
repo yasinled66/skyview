@@ -171,7 +171,7 @@ fun AppRoot() {
         val openMedia = { setMode(DashboardMode.MULTIMEDIA) }
 
         Column(Modifier.fillMaxSize()) {
-            if (!full) TopBar(tab = tab, onTab = openTab, showGear = !panelShown, onMode = setMode)
+            if (!full) TopBar(tab = tab, onTab = openTab, showGear = !panelShown && !(tab == Tab.Map && mode == DashboardMode.NAVIGATION && !side), onMode = setMode)
 
             Row(
                 Modifier.weight(1f).padding(horizontal = if (full) 0.dp else 8.dp),

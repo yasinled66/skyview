@@ -4,6 +4,19 @@
 - Genel kaynak paketinde kisisel acilis fotografi yerine SkyView logosu ve standart emulator sertifika ayarlari kullanilir.
 - Fiziksel ET5 testi ve yayin APK dogrulamasi bekliyor.
 
+## 0.9.44 (build 54) – vites göstergesi ve gömme denemesi
+- P-R-N-D göstergesi üreticinin vites verisini (0x11400460) okur. Standart vites verisi bu araçta hep P kalıyordu. Yalnızca okuma yapılır.
+- Yandex ve müzik uygulaması, araç "ikinci ekran" özelliğini bildirmese de bir kez içeride açılmayı dener. Olmazsa nedeni ve aracın yanıtı ekranda yazar.
+- Araç, sürücüyü başka bir Android kullanıcısıyla çalıştırıyorsa gömme yardımcısı artık doğru kullanıcıya bağlanır.
+- YouTube Music sayfası eski web oynatıcısında boş kalırsa YouTube'un sade sayfası açılır; nedeni yazar. Multimedya alanında başka bir müzik uygulaması da seçilebilir.
+- Araç normal yetkiyle izin vermezse ve sistemde hazır "su" varsa, yalnızca uygulamayı içeride açma komutu onunla bir kez daha denenir.
+- Ayarlar → Genel → "Sürüşte ekran kilidi": kapatılırsa video, liste, arama ve ayarlar hareket hâlinde de açık kalır. Bagaj ve koltuk komutlarının park koşulu değişmez.
+- Bütün düğmeler ve yazılar %15 büyük; medya paneli, açılır menüler ve yüzen çubuk da. Ayarlar → "Ekran boyutu" ile değişir (%50–%130).
+- Bagaj aç/kapat, ekran değiştirmeden aracın ayar uygulamasına gider; uygulama kapalıysa önce başlatılır. Yalnızca hız 0 ve vites P iken.
+- Koltuk ısıtma ve soğutma, ekran açmadan aracın koltuk uygulamasına gider. Koltuk hareketi için aracın kendi ekranı açılır.
+- "Bagaj ve koltuk: doğrudan komut" ayarı kapatılırsa eski yol (aracın kendi ekranı) kullanılır.
+- Gerçek araçta denenmedi.
+
 ## 0.9.43 (build 53) – gerçek uygulamalar SkyView'un içinde
 - "Yandex" düğmesi, araç yazılımı izin veriyorsa kurulu gerçek Yandex uygulamasını harita alanının içinde açar; dokunuşlar uygulamaya gider. İzin vermiyorsa 0.9.42'deki gibi Yandex haritası açılır.
 - YouTube Music uygulaması kuruluysa Multimedya alanında aynı yolla açılabilir.

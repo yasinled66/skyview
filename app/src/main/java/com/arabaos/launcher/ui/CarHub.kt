@@ -435,18 +435,18 @@ private fun GearCalibration(shown: String?) {
     val tickNow = tick; if (tickNow < 0) return
     Section("Vites (PRND) eşleştirme") {
         Text("Ekranda: ${shown ?: "—"} · ${gm.lastReason}", fontSize = 14.sp, fontWeight = FontWeight.Bold)
-        listOf(gm.CURRENT to "Gerçek vites 0x11400401" to gm.cur, gm.SELECTION to "Seçilen vites 0x11400400" to gm.sel).forEach { (p, raw) ->
+        listOf(gm.LEVEL to "Üretici vites 0x11400460" to gm.lvl, gm.CURRENT to "Gerçek vites 0x11400401" to gm.cur, gm.SELECTION to "Seçilen vites 0x11400400" to gm.sel).forEach { (p, raw) ->
             val (id, title) = p
             val c = gm.custom(id)
             Text("$title: ham ${raw.value ?: "yok"} (${raw.via}${raw.ageSec()?.let { ", $it sn önce" } ?: ""}) → ${gm.letter(id, raw.value) ?: "?"}" +
-                if (c.isNotEmpty()) "  · eşleştirme: " + c.entries.joinToString { "${it.key}=${it.value}" } else "  · Android standardı",
+                if (c.isNotEmpty()) "  · eşleştirme: " + c.entries.joinToString { "${it.key}=${it.value}" } else if (id == gm.LEVEL) "  · 1=R 2=N 3=D 4=S 5=P" else "  · Android standardı",
                 fontSize = 13.sp)
         }
-        Text("PRND göstergesi seçilen vitesi (0x11400400) esas alır; gerçek vites teşhis içindir. Harf vites değişince değişmiyorsa üstteki ham değerin değişip değişmediğine bakın.",
+        Text("PRND göstergesi üreticinin vites verisini (0x11400460) esas alır; diğer ikisi bu araçta hep P gösterebilir. Harf vites değişince değişmiyorsa üstteki ham değerin değişip değişmediğine bakın.",
             fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
         Text("Hangi kaynak kullanılsın:", fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            listOf("sel" to "Seçilen vites", "cur" to "Gerçek vites", "auto" to "İkisi aynıysa").forEach { (k, t) ->
+            listOf("lvl" to "Üretici", "sel" to "Seçilen vites", "cur" to "Gerçek vites", "auto" to "İkisi aynıysa").forEach { (k, t) ->
                 if (src == k) FilledTonalButton(onClick = {}) { Text(t) } else OutlinedButton(onClick = { src = k; gm.source = k }) { Text(t) }
             }
         }
@@ -455,12 +455,12 @@ private fun GearCalibration(shown: String?) {
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
             listOf("P", "R", "N", "D").forEach { g ->
                 OutlinedButton(onClick = {
-                    val ids = when (src) { "cur" -> listOf(gm.CURRENT to gm.cur); "sel" -> listOf(gm.SELECTION to gm.sel); else -> listOf(gm.CURRENT to gm.cur, gm.SELECTION to gm.sel) }
+                    val ids = when (src) { "lvl" -> listOf(gm.LEVEL to gm.lvl); "cur" -> listOf(gm.CURRENT to gm.cur); "sel" -> listOf(gm.SELECTION to gm.sel); else -> listOf(gm.CURRENT to gm.cur, gm.SELECTION to gm.sel) }
                     val done = ids.mapNotNull { (id, r) -> r.value?.takeIf { (r.ageSec() ?: 99) <= 10 }?.let { gm.assign(id, it, g); "0x%08X=%d".format(id, it) } }
                     note = if (done.isEmpty()) "Son 10 sn içinde ham değer okunmadı; kaydedilmedi." else "$g kaydedildi: " + done.joinToString()
                 }) { Text("Bu $g") }
             }
-            TextButton(onClick = { gm.reset(); src = gm.source; note = "Eşleştirme silindi, Android standardına dönüldü." }) { Text("Sıfırla") }
+            TextButton(onClick = { gm.reset(); src = gm.source; note = "Eşleştirme silindi, üretici vites verisine dönüldü." }) { Text("Sıfırla") }
         }
         note?.let { Text(it, fontSize = 13.sp, color = SkyCyan) }
     }

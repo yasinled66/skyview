@@ -9,5 +9,6 @@ class EmbedTextTest {
     @Test fun findsAppOnItsDisplay() = assertEquals(13, EmbedText.stackOf(text, "ru.yandex.yandexnavi", 1))
     @Test fun otherDisplayDoesNotCount() = assertEquals(-1, EmbedText.stackOf(text, "ru.yandex.yandexnavi", 0))
     @Test fun similarNameDoesNotCount() = assertEquals(-1, EmbedText.stackOf(text, "ru.yandex.yandex", 1))
+    @Test fun tellsWhichDisplayTheAppIsOn() { assertEquals(1, EmbedText.displayOf(text, "ru.yandex.yandexnavi")); assertEquals(0, EmbedText.displayOf(text, "com.arabaos.launcher")); assertEquals(-1, EmbedText.displayOf(text, "yok")) }
     @Test fun brokenTextIsSafe() = assertEquals(-1, EmbedText.stackOf("Stack id=\nx", "a", 0))
 }

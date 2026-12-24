@@ -73,7 +73,7 @@ fun rememberDriveLock(): Boolean {
     var locked by remember { mutableStateOf(false) }
     // Kilit hemen kapanır, açılması için 3 sn durmak gerekir (dur-kalkta titremesin)
     LaunchedEffect(moving) { if (moving) locked = true else { kotlinx.coroutines.delay(3000); locked = false } }
-    return locked
+    return locked && DriveLock.enabled
 }
 
 /** Araç verisi ve o anki durumu (eskiyen veri kendiliğinden "GÜNCEL DEĞİL" olur) */

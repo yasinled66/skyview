@@ -55,6 +55,7 @@ class FloatingBarService : Service() {
         build()
     }
 
+    override fun attachBaseContext(base: android.content.Context) = super.attachBaseContext(base.createConfigurationContext(com.arabaos.launcher.settings.UiBoost.config(base)))
     private fun dp(v: Int) = (v * resources.displayMetrics.density).toInt()
 
     private fun bg(color: Int, radius: Int) = GradientDrawable().apply {

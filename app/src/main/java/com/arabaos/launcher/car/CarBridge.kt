@@ -61,6 +61,36 @@ object CarBridge {
     val experimental: Boolean get() = runCatching { com.arabaos.launcher.data.Prefs.getBool("exp_cmd", false) }.getOrDefault(false)
     fun setExperimental(on: Boolean) { com.arabaos.launcher.data.Prefs.putBool("exp_cmd", on) }
 
+    /** Bagaj ve koltuk ısıtma/soğutma: ekran açmadan doğrudan komut. Kapatılırsa aracın kendi ekranı kullanılır. */
+    val direct: Boolean get() = runCatching { com.arabaos.launcher.data.Prefs.getBool("direct_cmd", true) }.getOrDefault(true)
+    fun setDirect(on: Boolean) { com.arabaos.launcher.data.Prefs.putBool("direct_cmd", on) }
+    private val scope = kotlinx.coroutines.MainScope()
+
+    /** Bagaj: ayar uygulaması uyandırılır, park koşulu gönderimden hemen önce yeniden bakılır. Sonuç okunamadığı için "açıldı" denmez. */
+    private fun trunkDirect(c: Context, cmd: CarCommand) {
+        say("${cmd.label()}: gönderiliyor")
+        scope.launch {
+            val wait = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { Tianci.wake(c) }
+            kotlinx.coroutines.delay(wait)
+            say(when {
+                !parked() -> "Bagaj komutu gönderilmedi: araç artık park hâlinde görünmüyor"
+                Tianci.trunk(c, cmd == CarCommand.TrunkOpen) -> "${cmd.label()}: komut gönderildi, bagajı kontrol edin"
+                else -> "${cmd.label()}: komut gönderilemedi"
+            })
+        }
+    }
+
+    private fun seatDirect(c: Context, cmd: CarCommand.Seat) {
+        scope.launch {
+            var ok = true
+            SeatAssist.plan(cmd.driver, cmd.heat, cmd.level > 0).forEachIndexed { i, p ->
+                if (i > 0) kotlinx.coroutines.delay(SeatAssist.GAP_MS)
+                ok = SeatAssist.send(c, p) && ok
+            }
+            say(if (ok) "${cmd.label()}: komut gönderildi, koltuğu kontrol edin" else "${cmd.label()}: komut gönderilemedi")
+        }
+    }
+
     fun say(msg: String) { _notice.value = System.currentTimeMillis() to msg }
 
     /** Son komut sonuçları (teşhis ekranında): "basıldı", "bulunamadı", "gönderilemedi" olduğu gibi yazılır */
@@ -95,13 +125,10 @@ object CarBridge {
                 _notice.value = System.currentTimeMillis() to "Bagaj yalnızca araç park halindeyken (güncel hız 0 ve vites P) açılıp kapatılabilir"
                 return false
             }
-            if (experimental) {
-                val ok = Tianci.trunk(context, cmd == CarCommand.TrunkOpen)
-                _notice.value = System.currentTimeMillis() to (if (ok) "${cmd.label()}: deneysel yolla gönderildi (araçta doğrulanmadı), bagajı kontrol edin" else "${cmd.label()}: komut gönderilemedi")
-                return ok
-            }
-            // Varsayılan: üreticinin kendi ayar ekranındaki bagaj düğmesi (aşağıdaki ekran-düğme planı)
+            if (direct && Tianci.installed(context)) { trunkDirect(context.applicationContext, cmd); return true }
+            // Doğrudan komut kapalıysa: üreticinin kendi ayar ekranındaki bagaj düğmesi (aşağıdaki ekran-düğme planı)
         }
+        if (cmd is CarCommand.Seat && direct && SeatAssist.installed(context)) { seatDirect(context.applicationContext, cmd); return true }
         if (cmd is CarCommand.SeatMove && !parked()) {
             _notice.value = System.currentTimeMillis() to "Koltuk ayarı için güncel hız 0 ve vites P olmalı"
             return false
@@ -118,7 +145,9 @@ object CarBridge {
             val valueOnly = android.content.ContentValues().apply {
                 when (val x = v.get(field)) { is Float -> put("value", x); is Int -> put("value", x); else -> put("value", x.toString()) }
             }
-            val tries = listOf(fieldUri to v, fieldUri to valueOnly, HVAC_URI to v)
+            // Klima uygulaması değişikliği kimin yazdığını "clsname" alanından okur; bu alan olmadan yazılan değer uygulanmıyor olabilir
+            val named = android.content.ContentValues(v).apply { put("clsname", "com.coolwell.ai.skyhvac.SkyHvacActivity") }
+            val tries = listOf(fieldUri to named, fieldUri to v, fieldUri to valueOnly, HVAC_URI to v)
             var ok: Result<Int> = Result.failure(IllegalStateException("denenmedi"))
             var how = ""
             for ((u, cv) in tries) {

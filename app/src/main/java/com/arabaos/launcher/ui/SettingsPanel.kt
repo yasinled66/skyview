@@ -159,6 +159,10 @@ private fun General(onMode: (DashboardMode) -> Unit) {
             }
         }
     }
+    SetSection("Sürüşte ekran kilidi") {
+        Toggle("Araç hareket ederken listeleri, yazıyı ve ayarları kilitle", com.arabaos.launcher.settings.DriveLock.enabled) { com.arabaos.launcher.settings.DriveLock.saveEnabled(it) }
+        Note("Kapatırsanız video, müzik listesi, arama ve ayarlar hareket hâlinde de açık kalır. Sürüşte videoyu yalnızca yolcu izlemelidir. Bagaj ve koltuk komutları yine yalnızca park hâlinde çalışır.")
+    }
     SetSection("Sürücü profili") {
         val list = remember(SkyPrefs.profile) { SkyPrefs.profiles() }
         if (list.isEmpty()) Note("Henüz profil yok. Ayarları yapıp bir ad vererek kaydedin.")
@@ -205,7 +209,7 @@ private fun Look() {
     SetSection("Ekran boyutu") {
         Text("Düğme ve yazı boyutu: %${(SkyPrefs.scale * 100).toInt()}", fontSize = 14.sp)
         var v by remember { mutableFloatStateOf(SkyPrefs.scale) }
-        Slider(v, { v = it }, valueRange = 0.5f..1.1f, steps = 11, onValueChangeFinished = { SkyPrefs.saveScale(v) })
+        Slider(v, { v = it }, valueRange = 0.5f..1.3f, steps = 15, onValueChangeFinished = { SkyPrefs.saveScale(v) })
         Text("Üst çubukta saat", fontSize = 14.sp)
         Choices { listOf("auto" to "Otomatik", "on" to "Göster", "off" to "Gizle").forEach { (k, t) -> SetChoice(t, SkyPrefs.clock == k) { SkyPrefs.saveClock(k) } } }
     }
@@ -325,7 +329,10 @@ private fun CarInfo(onOpenCar: (String) -> Unit) {
     SetSection("Araç komut yolları") {
         var exp by remember { mutableStateOf(com.arabaos.launcher.car.CarBridge.experimental) }
         Toggle("Deneysel (doğrulanmamış) yollar", exp) { exp = it; com.arabaos.launcher.car.CarBridge.setExperimental(it) }
-        Note("Kapalıyken (önerilen) komutlar üreticinin kendi ekranı açılıp oradaki düğmeye basılarak gider; düğme bulunamazsa \"bulunamadı\" yazılır. Açıkken bagaj için üreticinin özel yayın kanalı ve klima için klima veritabanına yazma da denenir; bunlar araçta doğrulanmadı, sonuçları araçtan kontrol edin.")
+        Note("Kapalıyken (önerilen) klima ve rejen, üreticinin kendi ekranı açılıp oradaki düğmeye basılarak gider; düğme bulunamazsa \"bulunamadı\" yazılır. Açıkken klima için klima veritabanına yazma denenir. Gerçek araçta doğrulanmadı.")
+        var dir by remember { mutableStateOf(com.arabaos.launcher.car.CarBridge.direct) }
+        Toggle("Bagaj ve koltuk ısıtma/soğutma: doğrudan komut", dir) { dir = it; com.arabaos.launcher.car.CarBridge.setDirect(it) }
+        Note("Açıkken ekran değişmeden aracın kendi uygulamasına komut gider. Çalışmazsa kapatın: aracın kendi ekranı açılır. Bagaj yalnızca hız 0 ve vites P iken çalışır.")
     }
 }
 

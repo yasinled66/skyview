@@ -22,8 +22,32 @@ class EmbedDeviceTest {
     private fun wait(s: Int, ok: () -> Boolean): Boolean { repeat(s * 2) { if (ok()) return true; SystemClock.sleep(500) }; return ok() }
     private fun line(pkg: String): String { val l = run("am stack list").lines(); val i = l.indexOfFirst { it.trim().startsWith("taskId=") && ": $pkg/" in it }; return if (i < 0) "" else l.take(i).last { it.startsWith("Stack id=") } + l[i] }
 
+    /** Özelliği bildirmeyen araç: yine denenir, olmazsa nedeni yazılır ve bir daha denenmez. Özellik açıkken atlanır. */
+    @Test fun saysWhyWhenTheCarRefuses() {
+        if (Embed.declared(inst.targetContext)) return
+        val original = Embed.launch
+        Embed.launch = { _, command -> inst.uiAutomation.executeShellCommand(command); Adb.R.Out("") }
+        val a = inst.startActivitySync(Intent(inst.targetContext, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        try {
+            check(Embed.usable(inst.targetContext)) { "not tried" }
+            SystemClock.sleep(16000)
+            inst.runOnMainSync { SkyUi.embeddedNav = app; SkyUi.saveMode(DashboardMode.NAVIGATION) }
+            check(wait(40) { Embed.state(Embed.NAV).value.let { it == Embed.State.Shown || it is Embed.State.Failed } })
+            val s = Embed.state(Embed.NAV).value
+            Log.i("SKYA_MUSIC", "refused " + s)
+            check(s is Embed.State.Failed && s.why == EmbedServer.REFUSED && "ekran 0" in s.detail) { s.toString() }
+            check(!Embed.usable(inst.targetContext)) { "would try again" }
+        } finally { inst.runOnMainSync { SkyUi.embeddedNav = null; SkyUi.saveMode(DashboardMode.DRIVING); a.finish() }; Embed.launch = original }
+    }
+
+    private fun find(v: android.view.View): android.view.View? = when {
+        v is android.view.SurfaceView && v.isShown || v is android.view.TextureView && v.isShown -> v
+        v is android.view.ViewGroup -> (0 until v.childCount).firstNotNullOfOrNull { find(v.getChildAt(it)) }
+        else -> null
+    }
+
     @Test fun realAppRunsInsideSkyView() {
-        check(Embed.supported(inst.targetContext)) { "feature missing" }
+        check(Embed.declared(inst.targetContext)) { "feature missing" }
         // Yanlış anahtar reddedilmeli
         check(Embed.connected("yanlis", android.os.Binder()) == null)
         val original = Embed.launch
@@ -38,14 +62,17 @@ class EmbedDeviceTest {
             SystemClock.sleep(4000); shot("e1")
             val at = line(app); check("displayId=0" !in at && "displayId=" in at) { at }
             check("displayId=0" in line("com.arabaos.launcher") && "visible=true" in line("com.arabaos.launcher")) { line("com.arabaos.launcher") }
-            // Parmakla dokunur gibi: listedeki "Network & internet" satırına gerçek dokunuş
+            // Parmakla dokunur gibi: listedeki bir satıra gerçek dokunuş
             val home = "topActivity=ComponentInfo{com.android.settings/com.android.settings.Settings}"
+            // Yerler gömülü alanın ekrandaki yerinden bulunur; ekran boyutu değişince de doğru yere dokunur
+            val pane = IntArray(2)
+            inst.runOnMainSync { find(a.window.decorView)!!.getLocationOnScreen(pane) }
             var taps = 0
-            while (taps < 4 && home in line(app)) { taps++; run("input tap 400 410"); wait(4) { home !in line(app) } }
+            while (taps < 4 && home in line(app)) { taps++; run("input tap ${pane[0] + 450} ${pane[1] + 200 + 100 * taps}"); wait(4) { home !in line(app) } }
             Log.i("SKYA_MUSIC", "taps=$taps"); SystemClock.sleep(1000); shot("e2")
             Log.i("SKYA_MUSIC", "after tap " + line(app))
             check("topActivity=ComponentInfo{com.android.settings/com.android.settings.Settings}" !in line(app)) { "tap did not reach the app: " + line(app) }
-            run("input tap 186 84") // SkyView'daki "Geri" düğmesi
+            run("input tap ${pane[0] + 50} ${pane[1] - 35}") // SkyView'daki "Geri" düğmesi
             check(wait(8) { "topActivity=ComponentInfo{com.android.settings/com.android.settings.Settings}" in line(app) }) { "back " + line(app) }
             inst.runOnMainSync { SkyUi.saveMode(DashboardMode.MULTIMEDIA) }; SystemClock.sleep(3000)
             check("displayId=0" !in line(app) && line(app).isNotEmpty()) { "left its display " + line(app) }

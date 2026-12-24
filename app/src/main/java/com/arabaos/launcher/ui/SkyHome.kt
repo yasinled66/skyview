@@ -118,7 +118,7 @@ fun NavRail(tab: Tab, onTab: (Tab) -> Unit, listening: Boolean, onMic: () -> Uni
         NavItem(Icons.Filled.PlayArrow, "YT Music", false) { onTab(Tab.Music); openMusicPane(context) }
         NavItem(Icons.Filled.Map, "Yandex", false) {
             // Araç izin veriyorsa gerçek Yandex uygulaması harita alanında açılır; yoksa Yandex haritası, o da yoksa ayrı uygulama
-            val real = if (com.arabaos.launcher.embed.Embed.supported(context)) com.arabaos.launcher.apps.SplitLauncher.preferredNav(context, SkyPrefs.navProvider) else null
+            val real = if (com.arabaos.launcher.embed.Embed.usable(context)) com.arabaos.launcher.apps.SplitLauncher.preferredNav(context, SkyPrefs.navProvider) else null
             if (real != null) {
                 cancelPendingSplit(); com.arabaos.launcher.settings.SkyUi.embeddedNav = real
                 onTab(Tab.Map); com.arabaos.launcher.settings.SkyUi.saveMode(com.arabaos.launcher.settings.DashboardMode.NAVIGATION)
@@ -149,7 +149,7 @@ private fun androidx.compose.foundation.layout.ColumnScope.NavItem(icon: ImageVe
         horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center,
     ) {
         Icon(icon, label, tint = if (selected) SkyCyan else MaterialTheme.colorScheme.onSurface, modifier = Modifier.size(28.dp))
-        Text(label, fontSize = 12.sp, maxLines = 1, color = MaterialTheme.colorScheme.onSurface)
+        Text(label, fontSize = 12.sp, lineHeight = 15.sp, maxLines = 1, color = MaterialTheme.colorScheme.onSurface)
     }
 }
 

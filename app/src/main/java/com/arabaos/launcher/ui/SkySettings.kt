@@ -79,7 +79,7 @@ object SkyPrefs {
         Prefs.putString("intro_uri", uri)
     }
     /** Ekran öğelerinin boyutu: 1 = eski boyut. Varsayılan küçültülmüş. */
-    var scale by mutableFloatStateOf(0.75f)
+    var scale by mutableFloatStateOf(com.arabaos.launcher.settings.UiBoost.scale(null, null))
     /** heading = yön yukarı, north = kuzey yukarı, 3d = 3B yön yukarı */
     var mapMode by mutableStateOf("3d")
     /** Hıza göre otomatik yakınlaştırma */
@@ -140,7 +140,7 @@ object SkyPrefs {
         if (loaded) return
         loaded = true
         runCatching {
-            scale = Prefs.getString("ui_scale")?.toFloatOrNull()?.coerceIn(0.5f, 1.1f) ?: 0.75f
+            scale = com.arabaos.launcher.settings.UiBoost.scale(Prefs.getString("ui_scale2")?.toFloatOrNull(), Prefs.getString("ui_scale")?.toFloatOrNull())
             mapMode = Prefs.getString("map_mode") ?: "3d"
             autoZoom = Prefs.getString("auto_zoom") != "0"
             autoNight = com.arabaos.launcher.settings.SkyUi.prefs.automaticNightMode
@@ -165,7 +165,7 @@ object SkyPrefs {
             profile = Prefs.getString("profile") ?: ""
         }
     }
-    fun saveScale(v: Float) { scale = v; Prefs.putString("ui_scale", v.toString()) }
+    fun saveScale(v: Float) { scale = v; Prefs.putString("ui_scale2", v.toString()) }
     fun saveMapMode(v: String) { mapMode = v; Prefs.putString("map_mode", v) }
     fun saveAutoZoom(v: Boolean) { autoZoom = v; Prefs.putString("auto_zoom", if (v) "1" else "0") }
     fun saveClock(v: String) { clock = v; Prefs.putString("clock", v) }

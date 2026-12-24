@@ -29,6 +29,21 @@ object MusicWeb {
         val ready: Boolean = false, val blocked: Boolean = false, val positionMs: Long = 0, val durationMs: Long = 0)
 
     const val HOME = "https://music.youtube.com"
+    /** Eski web oynatıcısında YouTube Music sayfası boş kalırsa açılan sade sayfa */
+    internal const val LITE = "https://m.youtube.com"
+    private var lite = false
+    private var loadFailed = false
+    /** Sayfanın verdiği ilk hata (nedeni ekranda göstermek için) */
+    @Volatile var pageError: String? = null; private set
+    private fun version() = runCatching { WebView.getCurrentWebViewPackage()?.versionName }.getOrNull() ?: "bilinmiyor"
+    private val blankCheck = Runnable {
+        val w = web ?: return@Runnable
+        if (lite || loadFailed || SafeTime.systemWrong() || Uri.parse(w.url ?: "").host?.endsWith("youtube.com") != true) return@Runnable
+        w.evaluateJavascript("document.querySelectorAll('ytmusic-app *').length") { n ->
+            if (web === w && !lite && blank(n)) { lite = true; w.loadUrl(LITE) }
+        }
+    }
+    internal fun blank(count: String?) = (count?.toIntOrNull() ?: 0) < 50
     private val main by lazy { Handler(Looper.getMainLooper()) }
     private var web: WebView? = null
     private var holder: MutableContextWrapper? = null
@@ -83,10 +98,20 @@ object MusicWeb {
             useWideViewPort = true; loadWithOverviewMode = true
             allowFileAccess = false; allowContentAccess = false
         }
-        w.webChromeClient = WebChromeClient()
+        w.webChromeClient = object : WebChromeClient() {
+            override fun onConsoleMessage(m: android.webkit.ConsoleMessage): Boolean {
+                if (m.messageLevel() == android.webkit.ConsoleMessage.MessageLevel.ERROR && pageError == null) pageError = m.message().take(160)
+                return false
+            }
+        }
         w.webViewClient = object : WebViewClient() {
             override fun onPageStarted(view: WebView, url: String?, icon: Bitmap?) {
-                _notice.value = if (SafeTime.systemWrong()) "Aracın tarihi yanlış. Tarih düzelince Yenile'ye dokunun." else null
+                loadFailed = false
+                _notice.value = if (SafeTime.systemWrong()) "Aracın tarihi yanlış. Tarih düzelince Yenile'ye dokunun."
+                    else if (lite) "YouTube Music sayfası bu aracın web oynatıcısında (sürüm ${version()}) açılmadı; yerine YouTube'un sade sayfası açıldı." else null
+            }
+            override fun onPageFinished(view: WebView, url: String?) {
+                if (!lite) { main.removeCallbacks(blankCheck); main.postDelayed(blankCheck, 20_000) }
             }
             override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
                 if (!request.isForMainFrame || inside(request.url.scheme, request.url.host)) return false
@@ -95,11 +120,13 @@ object MusicWeb {
                 return true
             }
             override fun onReceivedError(view: WebView, request: WebResourceRequest, error: WebResourceError) {
+                if (request.isForMainFrame) loadFailed = true
                 if (request.isForMainFrame) _notice.value = if (SafeTime.systemWrong()) "Aracın tarihi yanlış. Tarih düzelince Yenile'ye dokunun."
                     else "Sayfa yüklenemedi. İnterneti kontrol edip Yenile'ye dokunun."
             }
             override fun onReceivedSslError(view: WebView, handler: android.webkit.SslErrorHandler, error: android.net.http.SslError) {
                 handler.cancel() // güvenlik denetimi atlanmaz
+                loadFailed = true
                 _notice.value = if (SafeTime.systemWrong()) "Aracın tarihi yanlış, güvenli bağlantı kurulamadı. Tarih düzelince Yenile'ye dokunun."
                     else "Güvenli bağlantı kurulamadı."
             }
@@ -109,7 +136,7 @@ object MusicWeb {
                 return true
             }
         }
-        web = w; holder = h
+        web = w; holder = h; lite = false; loadFailed = false; pageError = null
         _started.value = true
         w.loadUrl(HOME)
         main.removeCallbacks(poll); main.post(poll)
@@ -123,7 +150,7 @@ object MusicWeb {
     fun back() { web?.let { if (it.canGoBack()) it.goBack() } }
 
     fun stop() {
-        main.removeCallbacks(poll)
+        main.removeCallbacks(poll); main.removeCallbacks(blankCheck)
         web?.let { (it.parent as? ViewGroup)?.removeView(it); it.destroy() }
         web = null; holder = null; _started.value = false; _state.value = State(); _notice.value = null
     }
@@ -139,6 +166,6 @@ object MusicWeb {
     fun previous() = _state.value.ready && run("(function(){var e=document.querySelector('ytmusic-player-bar .previous-button');if(e)e.click()})()")
 
     /** Yalnızca cihaz testi için: denetimler deneme sayfasında sınanır */
-    internal fun loadForTest(html: String) { web?.loadDataWithBaseURL("https://music.youtube.com/deneme", html, "text/html", "utf-8", null) }
+    internal fun loadForTest(html: String) { lite = false; loadFailed = true; main.removeCallbacks(blankCheck); web?.loadDataWithBaseURL("https://music.youtube.com/deneme", html, "text/html", "utf-8", null) }
     internal fun evaluate(js: String, done: (String?) -> Unit) { web?.evaluateJavascript(js) { done(it) } ?: done(null) }
 }

@@ -115,6 +115,7 @@ object VehicleRepo {
     private const val RANGE_REMAINING = 0x11600308    // RANGE_REMAINING, metre
     private const val GEAR_SELECTION = 0x11400400
     private const val CURRENT_GEAR = 0x11400401       // CURRENT_GEAR: aracın gerçekte bulunduğu vites
+    private const val GEAR_LEVEL = GearMap.LEVEL       // DRIVER_GEAR_LEVEL: ET5'te vites değişince değişen veri
     private const val CHARGE_PORT_CONNECTED = 287310603
     private const val CHARGE_RATE = 0x1160030c        // mW
     private const val OUTSIDE_TEMP = 291505923
@@ -148,7 +149,7 @@ object VehicleRepo {
                     // Eksik alan var: ADB ile oku. Ayrı işte çalışır; ADB onay beklerken (20 sn) hız ve batarya donmaz.
                     // Araç kütüphanesi çalışıyorsa kapalı ya da onaysız ADB seyrek denenir (sürüşte onay penceresi tekrarlanmasın).
                     val now = android.os.SystemClock.elapsedRealtime() // saat atlasa da şaşmaz
-                    val wait = if (direct.status != "ok") 6_000L else when (adbStatus) { "onay bekliyor" -> 300_000L; "kapalı" -> 30_000L; else -> 6_000L }
+                    val wait = if (direct.status != "ok") (if (adbStatus == "bağlı") 3_000L else 6_000L) else when (adbStatus) { "onay bekliyor" -> 300_000L; "kapalı" -> 30_000L; "bağlı" -> if (direct.gear == null) 3_000L else 6_000L; else -> 6_000L } // vites gecikmesin
                     if (adbJob?.isActive != true && (lastAdb == 0L || now - lastAdb > wait)) {
                         lastAdb = now
                         adbJob = launch {
@@ -218,7 +219,7 @@ object VehicleRepo {
                         val st = runCatching { v.javaClass.getMethod("getStatus").invoke(v) as Int }.getOrDefault(0)
                         val value = v.javaClass.getMethod("getValue").invoke(v)
                         if (st == 0 && value != null) live[id] = value to android.os.SystemClock.elapsedRealtime() else live.remove(id)
-                        if (st == 0 && (id == CURRENT_GEAR || id == GEAR_SELECTION)) GearMap.record(id, value as? Int, "abonelik")
+                        if (st == 0 && id in GearMap.IDS) GearMap.record(id, value as? Int, "abonelik")
                     }.onFailure { android.util.Log.w(TAG, "onChangeEvent: ${LiveDiag.why(it)}") }
                     null
                 }
@@ -231,7 +232,7 @@ object VehicleRepo {
         }
         val reg = runCatching { property.javaClass.getMethod("registerCallback", cbCls, Int::class.javaPrimitiveType, Float::class.javaPrimitiveType) }
             .getOrElse { android.util.Log.w(TAG, "registerCallback yok: ${LiveDiag.why(it)}"); return }
-        for (id in intArrayOf(ACTUAL_SOC, ODOMETER, SPEED, CURRENT_GEAR, GEAR_SELECTION, CHARGE_RATE)) {
+        for (id in intArrayOf(ACTUAL_SOC, ODOMETER, SPEED, GEAR_LEVEL, CURRENT_GEAR, GEAR_SELECTION, CHARGE_RATE)) {
             try { android.util.Log.i(TAG, "abonelik 0x%08X = %s".format(id, reg.invoke(property, cb, id, 1f))) }
             catch (t: Throwable) { android.util.Log.w(TAG, "abonelik 0x%08X reddedildi: %s".format(id, LiveDiag.why(t))) }
         }
@@ -334,8 +335,8 @@ object VehicleRepo {
         val reading = readRange("Araç", rangeRaw) { id -> (prop(id, F) as? Float) ?: (prop(id, I) as? Int)?.toFloat() }
         val range = reading?.first?.also { got += "menzil" }
         val speed = (prop(SPEED, F) as? Float)?.let { Math.round(Math.abs(it) * 3.6f) }?.takeIf { it in 0..250 }?.also { got += "hız" }
-        // Vites: iki kaynak ayrı ayrı, her turda yeniden okunur (abonelik yalnızca değişince gelir; takılı kalmasın)
-        for (gid in intArrayOf(CURRENT_GEAR, GEAR_SELECTION)) {
+        // Vites: her kaynak ayrı ayrı, her turda yeniden okunur (abonelik yalnızca değişince gelir; takılı kalmasın)
+        for (gid in GearMap.IDS) {
             val fresh = propFresh(gid, I) as? Int
             if (fresh != null) GearMap.record(gid, fresh, "okuma")
             else live[gid]?.let { (v, t) -> GearMap.record(gid, v as? Int, "abonelik", android.os.SystemClock.elapsedRealtime() - t) }
@@ -360,7 +361,7 @@ object VehicleRepo {
     private const val ADB_CMD =
         "dumpsys car_service 2>/dev/null | grep -i -e 0x11600309 -e 0x11600106 -e 0x11600308 -e 0x11400400 " +
         "-e 0x1120030b -e 0x1160030c -e 0x11600204 -e 0x11600207 -e 0x1160031b -e 0x11600333 -e 0x11400401 " +
-        "-e 0x11100101 -e 0x11200402 -e 0x11200407"
+        "-e 0x11400460 -e 0x11100101 -e 0x11200402 -e 0x11200407"
     private val ID = Regex("(?i)0x(11[0-9a-f]{6})")
     private val FLOAT = Regex("floatValues:\\s*\\[\\s*(-?[0-9.]+(?:[eE][+-]?[0-9]+)?)")
     private val STR = Regex("string(?:Value)?\\s*[:=]\\s*\"?([^,\\]}\"]+)")
@@ -391,7 +392,7 @@ object VehicleRepo {
 
                     ?: (if (level != null && cap != null && cap > 0f) (level / cap * 100f).toInt() else null)?.takeIf { it in 1..99 }
                 if (socPct != null) got += "şarj %"
-                for (id in intArrayOf(CURRENT_GEAR, GEAR_SELECTION)) {
+                for (id in GearMap.IDS) {
                     val raw = n[id] ?: f[id]?.takeIf { it % 1f == 0f }?.toInt()
                     if (raw != null) { GearMap.record(id, raw, "adb"); got += "ham vites" }
                 }

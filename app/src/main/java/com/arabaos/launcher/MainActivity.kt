@@ -40,6 +40,11 @@ class MainActivity : ComponentActivity() {
         if (level >= android.content.ComponentCallbacks2.TRIM_MEMORY_RUNNING_LOW) com.arabaos.launcher.media.ArtCache.clear()
     }
 
+    override fun attachBaseContext(base: android.content.Context) {
+        super.attachBaseContext(base)
+        applyOverrideConfiguration(com.arabaos.launcher.settings.UiBoost.config(base))
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         // Android 9 TLS 1.3 bilmiyor; Conscrypt TLS 1.3 verir. Güven kararını Conscrypt değil Android verir (network_security_config ve uygulamadaki güncel kök listesi).
         if (java.security.Security.getProvider("Conscrypt") == null) runCatching { java.security.Security.insertProviderAt(org.conscrypt.Conscrypt.newProviderBuilder().provideTrustManager(false).build(), 1) }

@@ -32,6 +32,8 @@ public final class EmbedServer extends Binder {
     // PUBLIC | PRESENTATION | OWN_CONTENT_ONLY | SUPPORTS_TOUCH | DESTROY_CONTENT_ON_REMOVAL
     private static final int FLAGS = 1 | 2 | 8 | 64 | 256;
 
+    static final String REFUSED = "Araç, uygulamayı içeride açmaya izin vermedi";
+
     private static final class Slot { VirtualDisplay display; Object forwarder; String pkg; }
 
     private final int client;
@@ -55,8 +57,8 @@ public final class EmbedServer extends Binder {
             k.setAccessible(true);
             Object input = Class.forName("android.hardware.input.InputManager").getMethod("getInstance").invoke(null);
             EmbedServer server = new EmbedServer(uid, k.newInstance(shell), input);
-            IBinder app = hello(args[1], args[2], server);
-            if (app == null) { System.exit(2); return; }
+            IBinder app = hello(args[1], args[2], uid / 100000, server);
+            if (app == null) { android.util.Log.e("SKYA_EMBED", "SkyView yanıt vermedi (kullanıcı " + uid / 100000 + ")"); System.exit(2); return; }
             app.linkToDeath(() -> System.exit(0), 0);
             Looper.loop();
         } catch (Throwable e) {
@@ -66,10 +68,11 @@ public final class EmbedServer extends Binder {
     }
 
     /** Kendini SkyView'a tanıtır; tek kullanımlık anahtar tutmazsa SkyView bağlantıyı reddeder */
-    private static IBinder hello(String authority, String token, IBinder me) throws Exception {
+    private static IBinder hello(String authority, String token, int user, IBinder me) throws Exception {
         Object am = Class.forName("android.app.ActivityManager").getMethod("getService").invoke(null);
         Object holder = Class.forName("android.app.IActivityManager").getMethod("getContentProviderExternal", String.class, int.class, IBinder.class)
-            .invoke(am, authority, 0, new Binder());
+            .invoke(am, authority, user, new Binder());
+        if (holder == null) return null;
         Object provider = holder.getClass().getField("provider").get(holder);
         Bundle b = new Bundle();
         b.putBinder("server", me);
@@ -166,12 +169,21 @@ public final class EmbedServer extends Binder {
         int display = x.display.getDisplay().getDisplayId();
         if (stackOf(pkg, display) >= 0) return "";
         // Ana ekranda açık kalan kopya sanal ekrana taşınmaz; önce kapatılır
-        sh("am force-stop " + pkg);
-        String started = sh("am start --display " + display + " -f 0x10000000 -n '" + component + "'");
-        for (int i = 0; i < 20; i++) { Thread.sleep(400); if (stackOf(pkg, display) >= 0) return ""; }
+        int user = client / 100000; // araç, sürücüyü 0 dışında bir kullanıcıyla çalıştırabilir
+        String start = "am start --user " + user + " --display " + display + " -f 0x10000000 -n '" + component + "'", started = "";
+        // Önce kabuk yetkisiyle; olmazsa ve araçta hazır "su" varsa yalnızca bu açma komutu onunla yinelenir
+        for (String as : new String[]{"", "su 0 "}) {
+            if (!as.isEmpty() && sh("command -v su").trim().isEmpty()) { started += " · araçta su yok"; break; }
+            sh("am force-stop --user " + user + " " + pkg);
+            started += (as.isEmpty() ? "kabuk: " : " · su: ") + sh((as.isEmpty() ? "" : "timeout 8 ") + as + start).trim();
+            for (int i = 0; i < 20; i++) { Thread.sleep(400); if (stackOf(pkg, display) >= 0) { android.util.Log.i("SKYA_EMBED", "açıldı: " + (as.isEmpty() ? "kabuk" : "su")); return ""; } }
+        }
         synchronized (slots) { slots.remove(name); }
         x.display.release();
-        return started.contains("Error") || started.contains("Exception") ? "Uygulama başlatılamadı" : "Araç, uygulamayı gömülü ekrana almadı";
+        int at = EmbedText.displayOf(sh("am stack list"), pkg);
+        String why = started.contains("Error") || started.contains("Exception") ? "Uygulama başlatılamadı" : at < 0 ? "Uygulama açıldıktan sonra kapandı" : REFUSED;
+        String answer = started.trim();
+        return why + "\nekran " + display + " istendi, uygulama " + (at < 0 ? "yok" : "ekran " + at + " üzerinde") + " · " + (answer.length() > 500 ? answer.substring(answer.length() - 500) : answer);
     }
 
     /** Uygulamanın verilen ekrandaki yığın numarası; yoksa -1 */

@@ -52,6 +52,7 @@ internal fun EmbedPane(slot: String, pkg: String, modifier: Modifier, onExit: ()
                 is Embed.State.Failed -> Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).padding(24.dp), verticalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterVertically), horizontalAlignment = Alignment.CenterHorizontally) {
                     Text("Uygulama burada açılamadı", fontSize = 20.sp)
                     Text(s.why, fontSize = 16.sp)
+                    if (s.detail.isNotBlank()) Text(s.detail, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     FilledTonalButton(onClick = { again++ }) { Text("Yeniden dene") }
                     FilledTonalButton(onClick = { onExit(); AppRepo.launch(ctx, pkg) }) { Text("Tam ekran aç") }
                 }

@@ -117,7 +117,7 @@ jobs:
       - uses: reactivecircus/android-emulator-runner@v2
         env:
           API: 28
-          APK: SkyView-0.9.43-a9.apk
+          APK: SkyView-0.9.44-a9.apk
         with:
           api-level: 28
           arch: x86_64
@@ -126,7 +126,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: V43-emulator
+          name: V44-emulator
           path: |
             emu/*.png
             emu/*.txt

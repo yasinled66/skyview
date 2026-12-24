@@ -146,34 +146,36 @@ fun TopBar(tab: Tab, onTab: (Tab) -> Unit, showGear: Boolean = true, onMode: (co
             Column(Modifier.padding(start = 8.dp)) {
                 Text(weather.tempC?.let { "$it°C" } ?: "--°C", fontSize = 22.sp, fontWeight = FontWeight.SemiBold)
                 Text(weather.place ?: "Konum bekleniyor", fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.widthIn(max = 220.dp))
+                    color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.widthIn(max = 130.dp))
             }
         }
         Spacer(Modifier.weight(1f))
         ModeSwitch(onMode)
         Spacer(Modifier.weight(1f))
-        // Küçük simge düğmeleri (yazısız): uzun basınca Android Auto / Mirror uygulaması seçilir
-        IconBtn(Icons.Filled.Call, "Telefon") {
-            context.packageManager.getLaunchIntentForPackage("com.skyworth.car.skycommunication")
-                ?.let { runCatching { context.startActivity(it.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } } ?: context.open(Intent.ACTION_DIAL)
+        Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+            // Küçük simge düğmeleri (yazısız): uzun basınca Android Auto / Mirror uygulaması seçilir
+            IconBtn(Icons.Filled.Call, "Telefon") {
+                context.packageManager.getLaunchIntentForPackage("com.skyworth.car.skycommunication")
+                    ?.let { runCatching { context.startActivity(it.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } } ?: context.open(Intent.ACTION_DIAL)
+            }
+            SlotIconBtn(Icons.Filled.Navigation, "Android Auto", "slot_aa") { pickerFor = "slot_aa" }
+            SlotIconBtn(Icons.AutoMirrored.Filled.ScreenShare, "Mirror", "slot_mirror") { pickerFor = "slot_mirror" }
+            IconBtn(Icons.Filled.Layers, "Yüzen çubuk", selected = Prefs.getBool("float_on", false)) {
+                com.arabaos.launcher.overlay.FloatingBarService.toggle(context)
+            }
+            IconBtn(Icons.Filled.Bluetooth, "Bluetooth") { openBluetooth(context) }
+            IconBtn(Icons.Filled.Wifi, "Wi-Fi") { context.open(Settings.ACTION_WIFI_SETTINGS) }
+            IconBtn(Icons.Filled.GpsFixed, "GPS") { context.open(Settings.ACTION_LOCATION_SOURCE_SETTINGS) }
+            IconBtn(if (ThemeState.night) Icons.Filled.DarkMode else Icons.Filled.LightMode, if (ThemeState.night) "Gece" else "Gündüz") {
+                if (SkyPrefs.autoNight) Toast.makeText(context, "Otomatik gece/gündüz kapatıldı; Ayarlar > Görünüm'den açılır", Toast.LENGTH_LONG).show()
+                ThemeState.toggle()
+            }
         }
-        SlotIconBtn(Icons.Filled.Navigation, "Android Auto", "slot_aa") { pickerFor = "slot_aa" }
-        SlotIconBtn(Icons.AutoMirrored.Filled.ScreenShare, "Mirror", "slot_mirror") { pickerFor = "slot_mirror" }
-        IconBtn(Icons.Filled.Layers, "Yüzen çubuk", selected = Prefs.getBool("float_on", false)) {
-            com.arabaos.launcher.overlay.FloatingBarService.toggle(context)
-        }
-        IconBtn(Icons.Filled.Bluetooth, "Bluetooth") { openBluetooth(context) }
-        IconBtn(Icons.Filled.Wifi, "Wi-Fi") { context.open(Settings.ACTION_WIFI_SETTINGS) }
-        IconBtn(Icons.Filled.GpsFixed, "GPS") { context.open(Settings.ACTION_LOCATION_SOURCE_SETTINGS) }
-        IconBtn(if (ThemeState.night) Icons.Filled.DarkMode else Icons.Filled.LightMode, if (ThemeState.night) "Gece" else "Gündüz") {
-            if (SkyPrefs.autoNight) Toast.makeText(context, "Otomatik gece/gündüz kapatıldı; Ayarlar > Görünüm'den açılır", Toast.LENGTH_LONG).show()
-            ThemeState.toggle()
-        }
-        StatusStrip(veh)
-        // Vites normalde sol panelde büyük gösterilir; panel kapalıyken burada
+        // Vites normalde sol panelde büyük gösterilir; panel kapalıyken burada, durum yazılarının yerinde
         if (showGear) GearPill(com.arabaos.launcher.telemetry.DashboardLayout.displayGear(veh.gear,
             vehicleStatus(veh),
             maxOf(com.arabaos.launcher.drive.SpeedRepo.state.collectAsStateWithLifecycle().value.kmh ?: 0, veh.speedKmh ?: 0)))
+        else StatusStrip(veh)
     }
 
     pickerFor?.let { key ->
@@ -220,11 +222,13 @@ private fun StatusStrip(veh: com.arabaos.launcher.car.VehicleRepo.Vehicle) {
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             item("Wi-Fi", if (net?.wifiActive == true) "bağlı" else "yok", if (net?.wifiActive == true) SkyGreen else Color.Gray)
             item("İnternet", if (net?.internetValidated == true) "var" else "yok", if (net?.internetValidated == true) SkyGreen else Color.Gray)
-            item("BT", when (net?.bluetoothEnabled) { true -> "açık"; false -> "kapalı"; null -> "—" }, if (net?.bluetoothEnabled == true) SkyGreen else Color.Gray)
         }
         val source = if (veh.status != "ok") "" else if (veh.source == "adb") " · ADB" else " · android.car"
         item("Araç verisi", com.arabaos.launcher.telemetry.DashboardLayout.statusLabel(st) + source, statusColor(st))
-        item("T-Box", if (net?.tboxVerified == true) "bağlı" else "DOĞRULANMADI", if (net?.tboxVerified == true) SkyGreen else warn)
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            item("T-Box", if (net?.tboxVerified == true) "bağlı" else "DOĞRULANMADI", if (net?.tboxVerified == true) SkyGreen else warn)
+            item("BT", when (net?.bluetoothEnabled) { true -> "açık"; false -> "kapalı"; null -> "—" }, if (net?.bluetoothEnabled == true) SkyGreen else Color.Gray)
+        }
     }
 }
 
