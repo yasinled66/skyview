@@ -15,8 +15,7 @@ public class Probe {
     int id=-1;
     VirtualDisplay v=dm.createVirtualDisplay("skyview",1000,700,160,r.getSurface(),1|2|8|64); id=v.getDisplay().getDisplayId(); System.out.println("display "+id);
     System.out.println(sh("pm list features | grep -E 'secondary|freeform'; am force-stop com.android.settings; logcat -c; am start --display "+id+" -f 0x18000000 -n "+a[0])); Thread.sleep(6000);
-    System.out.println(sh("logcat -d | grep -iE 'ActivityManager|ActivityStack|display' | tail -25")); System.out.println(sh("am stack list"));
-    if(id<0){System.out.println("NO DISPLAY");System.exit(1);}
+    System.out.println(sh("logcat -d | grep -E ' ActivityManager' | tail -8"));     if(id<0){System.out.println("NO DISPLAY");System.exit(1);}
     save("vd1");
     try { Class<?> im=Class.forName("android.hardware.input.InputManager"); Object o=im.getMethod("getInstance").invoke(null); Object fwd=im.getMethod("createInputForwarder",int.class).invoke(o,id); System.out.println("forwarder "+fwd); tap(fwd,300,350); Thread.sleep(4000); save("vd2"); } catch(Throwable e){ e.printStackTrace(System.out); }
     System.out.println(sh("dumpsys activity activities | grep -E 'Display #|ResumedActivity|mFocusedStack'")); System.out.println(sh("am stack list | grep -E 'Stack id|taskId'"));
