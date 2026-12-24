@@ -69,7 +69,7 @@ class EmbedDeviceTest {
             inst.runOnMainSync { find(a.window.decorView)!!.getLocationOnScreen(pane) }
             // Üstteki "Bağlı cihazlar" satırı, Bluetooth'u olmayan emülatörde Ayarlar'ı çökertir: "Ağ" satırına dokunulur. Yeri, üstteki öneri kartına göre 300 ya da 350
             var taps = 0
-            while (taps < 4 && home in line(app)) { taps++; run("input tap ${pane[0] + 60} ${pane[1] + if (taps % 2 == 1) 300 else 350}"); wait(4) { home !in line(app) } }
+            while (taps < 4 && home in line(app)) { taps++; run("input tap ${pane[0] + 60} ${pane[1] + if (taps % 2 == 1) 300 else 350}"); if (!wait(4) { home !in line(app) }) { shot("bad$taps"); Log.i("SKYA_MUSIC", "tap $taps missed, pane ${pane[0]},${pane[1]}") } }
             Log.i("SKYA_MUSIC", "taps=$taps"); SystemClock.sleep(1000); shot("e2")
             Log.i("SKYA_MUSIC", "after tap " + line(app))
             check("topActivity=ComponentInfo{com.android.settings/com.android.settings.Settings}" !in line(app)) { "tap did not reach the app: " + line(app) }

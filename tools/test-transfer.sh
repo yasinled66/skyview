@@ -23,10 +23,10 @@ adb shell am instrument -w com.arabaos.launcher.test/androidx.test.runner.Androi
 for i in 1 2 3 4; do
   adb shell am instrument -w -e class com.arabaos.launcher.embed.EmbedDeviceTest,com.arabaos.launcher.ui.MusicPaneTest com.arabaos.launcher.test/androidx.test.runner.AndroidJUnitRunner | tee "again$i.txt"
 done
-adb logcat -d -s SKYA_MUSIC SKYA_EMBED AndroidRuntime:E | cut -c1-400
+adb logcat -d -s SKYA_MUSIC SKYA_EMBED AndroidRuntime:E InputDispatcher InputManager | cut -c1-400
 adb logcat -b crash -d | cut -c1-220 | sed "s/^/CRASH /" | head -90 || true
 adb logcat -d | grep -E "am_crash|Force stopping com.arabaos|Killing .*arabaos|has died" | cut -c1-250 | sed "s/^/CRASH /" | tail -12
 mkdir -p shots
-for n in m0 m1 m2 m3 m4 e1 e2 e3; do adb pull "/sdcard/Android/data/com.arabaos.launcher/files/$n.png" shots/ || true; done
+for n in m0 m1 m2 m3 m4 e1 e2 e3 bad1 bad2 bad3 bad4; do adb pull "/sdcard/Android/data/com.arabaos.launcher/files/$n.png" shots/ || true; done
 grep -F 'OK (11 tests)' result.txt
 for i in 1 2 3 4; do grep -F 'OK (3 tests)' "again$i.txt"; done
