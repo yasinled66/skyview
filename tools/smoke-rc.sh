@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 set -euo pipefail
-cd out
+cd emu
 sha256sum -c SHA256SUMS.txt
 [[ $(adb shell getprop ro.build.version.sdk | tr -d '\r') == "$API" ]]
 pkg=com.arabaos.launcher
@@ -9,7 +9,7 @@ echo '9022e5aa2aa626fdc12968e2a38352b7e00b8d2be364be677e898525f38c4899  ../v36.a
 adb install -g ../v36.apk
 adb install -r -g "$APK"
 adb shell dumpsys package "$pkg" > package.txt
-grep -F 'versionCode=47 ' package.txt
+grep -F 'versionCode=50 ' package.txt
 adb shell wm size 720x1280
 adb shell settings put system accelerometer_rotation 0
 adb shell settings put system user_rotation 1
@@ -38,3 +38,11 @@ adb shell pidof "$pkg"
 adb shell dumpsys activity activities > activities.txt
 grep -E '(mResumedActivity|topResumedActivity|ResumedActivity).*com.arabaos.launcher/.*MainActivity' activities.txt
 if adb logcat -b crash -d | grep -F "Process: $pkg,"; then exit 1; fi
+# Record how Android 9 itself describes two apps side by side. SplitPolicy reads this text on the car.
+adb shell am start -n com.android.settings/.Settings --windowingMode 3
+sleep 4
+adb shell am start -a android.intent.action.DIAL -f 0x10001000
+sleep 4
+adb shell am stack list | tr -d '\r' > stack-list.txt
+cat stack-list.txt
+adb exec-out screencap -p > split.png

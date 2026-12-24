@@ -4,6 +4,14 @@
 - Genel kaynak paketinde kisisel acilis fotografi yerine SkyView logosu ve standart emulator sertifika ayarlari kullanilir.
 - Fiziksel ET5 testi ve yayin APK dogrulamasi bekliyor.
 
+## 0.9.40 (build 50) – Yandex ve YouTube Music yan yana geçiş düzeltmeleri
+- "Yan yana" ve "Yandex + Müzik" düğmeleri Ayarlar'daki rota sağlayıcısını izler; seçilen Yandex yoksa kurulu olan diğeri açılır.
+- YouTube Music kurulu değilse tarayıcı ya da web oynatıcı açılmaz, kurulum önerilir.
+- Düğmeye art arda basmak tek işlem sayılır; ayrı bir uygulama açılırsa bekleyen adımlar iptal edilir.
+- Başarı, iki uygulama da gerçekten ekrandaysa kabul edilir.
+- Uygulama güncellemesinden sonra eskiyen simge kaydı yenilenir.
+- Telefon bağlantısı, izinler, imza ve araç komutları değişmedi. Gerçek araçta denenmedi.
+
 ## 0.9.39 (build 49) – Yandex + YouTube Music yan yana
 - Yan menüde "Yan yana" düğmesi (Yandex kuruluyken): ekranı ikiye bölüp Yandex ile YouTube Music'i açar.
 - Erişilebilirlik yardımcısı kapalıysa önce aracın ADB bağlantısıyla dener (yalnızca uygulama açar); olmazsa yardımcının ayar ekranını açar.

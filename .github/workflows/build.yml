@@ -41,10 +41,8 @@ jobs:
         with:
           gradle-version: "8.11.1"
 
-      - name: Add x86_64 ABI while retaining production network security
-        run: |
-          sed -i 's/if (project.hasProperty("emulator")) abiFilters/abiFilters/' app/build.gradle.kts
-          grep -F '            abiFilters += "x86_64"' app/build.gradle.kts
+      - name: Birim testleri
+        run: gradle --no-daemon testDebugUnitTest -Ptarget28
 
       - name: İmza anahtarını hazırla
         env:
@@ -59,7 +57,7 @@ jobs:
           echo "$KS_B64" | base64 -d > "$RUNNER_TEMP/skyview.keystore"
           echo "SKYVIEW_KEYSTORE=$RUNNER_TEMP/skyview.keystore" >> "$GITHUB_ENV"
           echo "VERSION_NAME=$(grep -oP 'versionName = "\K[^"]+' app/build.gradle.kts)" >> "$GITHUB_ENV"
-          mkdir -p out
+          mkdir -p out emu
 
       - name: Android 9 APK (targetSdk 28)
         env:
@@ -69,14 +67,34 @@ jobs:
         run: |
           gradle --no-daemon assembleRelease -Ptarget28
           cp app/build/outputs/apk/release/app-release.apk "out/SkyView-$VERSION_NAME-a9.apk"
+          # Yalnızca emülatör testi için: aynı kaynak ve imza, x86_64 eklenmiş. Yayınlanmaz.
+          sed -i 's/if (project.hasProperty("emulator")) abiFilters/abiFilters/' app/build.gradle.kts
+          grep -F '            abiFilters += "x86_64"' app/build.gradle.kts
+          gradle --no-daemon assembleRelease -Ptarget28
+          cp app/build/outputs/apk/release/app-release.apk "emu/SkyView-$VERSION_NAME-a9.apk"
 
       - name: Paket adı ve imzayı doğrula
-        run: bash tools/verify-rc.sh
+        run: |
+          bash tools/verify-rc.sh out
+          bash tools/verify-rc.sh emu
 
       - uses: actions/upload-artifact@v4
         with:
           name: SkyView-${{ env.VERSION_NAME }}-apk
           path: out/
+          retention-days: 14
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: emulator-apk
+          path: emu/
+          retention-days: 3
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: birim-testleri
+          path: app/build/test-results/testDebugUnitTest/
           retention-days: 14
 
       - name: Anahtarı sil
@@ -93,22 +111,25 @@ jobs:
           persist-credentials: false
       - uses: actions/download-artifact@v4
         with:
-          name: SkyView-0.9.37-apk
-          path: out
+          name: emulator-apk
+          path: emu
       - run: sudo chmod 666 /dev/kvm
       - uses: reactivecircus/android-emulator-runner@v2
         env:
           API: 28
-          APK: SkyView-0.9.37-a9.apk
+          APK: SkyView-0.9.40-a9.apk
         with:
           api-level: 28
           arch: x86_64
           target: google_apis
           script: bash tools/smoke-rc.sh
       - uses: actions/upload-artifact@v4
+        if: always()
         with:
-          name: V37-emulator
-          path: out/*.png
+          name: V40-emulator
+          path: |
+            emu/*.png
+            emu/*.txt
           retention-days: 7
 
   transfer:
