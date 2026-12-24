@@ -1,10 +1,11 @@
-name: Stage V40 in the existing draft
+# Elle başlatılır. Testleri geçen V40 APK'sını yeniden denetler ve v0.9.40 sürümünü yayınlar.
+name: SkyView V40 yayınla
 on: workflow_dispatch
 permissions:
   actions: read
   contents: write
 jobs:
-  stage:
+  yayinla:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     env:
@@ -41,10 +42,11 @@ jobs:
           diff lib39.txt lib40.txt && echo LIBS_SAME
           "$bt/aapt" dump badging SkyView-0.9.40-a9.apk | grep -E '^(package|sdkVersion|targetSdk|native)'
           ls -l *.apk
-      - name: Upload to the draft only
+      - name: Publish v0.9.40
         run: |
           set -euo pipefail
-          gh api "repos/$GH_REPO/releases/{"message":"Creating, editing, or deleting releases is not permitted for this session type.","documentation_url":"https://docs.anthropic.com/en/docs/claude-code/github-actions"}" | jq -e --arg source "$SOURCE" '.draft and .tag_name=="v0.9.40" and .target_commitish==$source and (.assets|length)==0'
+          test "$(gh api "repos/$GH_REPO/releases/latest" --jq .tag_name)" = v0.9.39
+          test "$(gh api "repos/$GH_REPO/git/ref/tags/v0.9.40" --jq .object.sha)" = "$SOURCE"
           cat > skyview.json <<'END_FILE'
           {"versionCode": 50, "versionName": "0.9.40", "apk": "https://github.com/yasinled66/skyview/releases/download/v0.9.40/SkyView-0.9.40-a9.apk", "sha256": "@SHA@", "apk_a9": "https://github.com/yasinled66/skyview/releases/download/v0.9.40/SkyView-0.9.40-a9.apk", "sha256_a9": "@SHA@", "notes": "SkyView 0.9.40 • Android 9\n\nYandex ve YouTube Music yan yana geçişi düzeltildi.\n\n• \"Yan yana\" ve \"Yandex + Müzik\" düğmeleri artık Ayarlar → Rota sağlayıcısı'nda seçtiğiniz Yandex'i açar. O kurulu değilse diğer Yandex denenir.\n• YouTube Music kurulu değilse tarayıcı açılmaz, kurulum önerilir.\n• Düğmeye art arda basmak ikinci bir açılış başlatmaz. Ayrı bir uygulama açarsanız bekleyen adımlar iptal edilir.\n• Telefondan Yandex anahtarı aktarılırken, SkyView ekranı açık değilse uygulamanın kapanması düzeltildi.\n\nTelefon bağlantısı aynı: SkyView Mobile 1.5.1 ile çalışır, yeniden eşleştirme gerekmez.\n\nAraç park halindeyken, V39'u kaldırmadan üzerine kurun. Android 9 emülatöründe denendi, gerçek araçta henüz denenmedi. Aracın ekranı bölmeyi desteklemeyebilir."}
           END_FILE
@@ -78,19 +80,6 @@ jobs:
           sha=$(sha256sum SkyView-0.9.40-a9.apk | cut -d' ' -f1)
           sed -i "s/@SHA@/$sha/g" skyview.json TEST_REPORT.md
           jq -e --arg s "$sha" '.versionCode==50 and .sha256==$s and .sha256_a9==$s' skyview.json
-          for f in SkyView-0.9.40-a9.apk skyview.json SHA256SUMS.txt TEST_REPORT.md; do
-            curl -fsS -X POST -H "Authorization: Bearer $GH_TOKEN" -H 'Content-Type: application/octet-stream' --data-binary "@$f" "https://uploads.github.com/repos/$GH_REPO/releases/{"message":"Creating, editing, or deleting releases is not permitted for this session type.","documentation_url":"https://docs.anthropic.com/en/docs/claude-code/github-actions"}/assets?name=$f" | jq -r '[.name,.size,.state]|@tsv'
-          done
-      - name: Emulator screens
-        if: always()
-        run: |
-          gh api "repos/$GH_REPO/actions/artifacts/17740751458/zip" > emu.zip && unzip -q emu.zip -d emu
-          pip install -q pillow
-          python3 - <<'END_FILE'
-          from PIL import Image
-          import base64,io
-          for n in ('playing','gps','split'):
-              i=Image.open(f'emu/{n}.png').convert('RGB'); i.thumbnail((900,900)); b=io.BytesIO(); i.save(b,'JPEG',quality=60)
-              s=base64.b64encode(b.getvalue()).decode()
-              for k in range(0,len(s),4000): print(f'IMG:{n}:{s[k:k+4000]}')
-          END_FILE
+          jq -r .notes skyview.json > notes.md
+          gh release create v0.9.40 SkyView-0.9.40-a9.apk skyview.json SHA256SUMS.txt TEST_REPORT.md --verify-tag --latest --title "SkyView 0.9.40" --notes-file notes.md
+          gh api "repos/$GH_REPO/releases/latest" | jq -e --arg d "sha256:$sha" '.tag_name=="v0.9.40" and (.assets|length)==4 and any(.assets[]; .name=="SkyView-0.9.40-a9.apk" and .digest==$d)'
