@@ -67,8 +67,9 @@ class EmbedDeviceTest {
             // Yerler gömülü alanın ekrandaki yerinden bulunur; ekran boyutu değişince de doğru yere dokunur
             val pane = IntArray(2)
             inst.runOnMainSync { find(a.window.decorView)!!.getLocationOnScreen(pane) }
+            // Üstteki "Bağlı cihazlar" satırı, Bluetooth'u olmayan emülatörde Ayarlar'ı çökertir: aşağıdaki satırlara dokunulur
             var taps = 0
-            while (taps < 4 && home in line(app)) { taps++; run("input tap ${pane[0] + 450} ${pane[1] + 200 + 100 * taps}"); wait(4) { home !in line(app) } }
+            while (taps < 4 && home in line(app)) { taps++; run("input tap ${pane[0] + 200} ${pane[1] + 420 + 80 * taps}"); wait(4) { home !in line(app) } }
             Log.i("SKYA_MUSIC", "taps=$taps"); SystemClock.sleep(1000); shot("e2")
             Log.i("SKYA_MUSIC", "after tap " + line(app))
             check("topActivity=ComponentInfo{com.android.settings/com.android.settings.Settings}" !in line(app)) { "tap did not reach the app: " + line(app) }
