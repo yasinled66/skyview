@@ -9,6 +9,7 @@
 - YouTube Music uygulaması kuruluysa Multimedya alanında aynı yolla açılabilir.
 - Araçta onaylanmış ADB bağlantısı gerekir. Yardımcı yalnızca SkyView'u dinler ve SkyView kapanınca kapanır.
 - Yan yana (bölünmüş ekran) düğmeleri kaldırıldı.
+- Saat düzeltme artık açık gelir ve 10 saniyede bir kendisi denetler; GPS yoksa (ör. garajda) internet saatini (SNTP) kullanır. Ayardan kapatılabilir.
 - Yalnızca Android 9. Gerçek araçta denenmedi.
 
 ## 0.9.42 (build 52) – YouTube Music ve Yandex SkyView'un içinde

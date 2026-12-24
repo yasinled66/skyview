@@ -20,8 +20,8 @@ import com.arabaos.launcher.net.ClockFix
 internal fun ClockFixOffer() {
     val on by ClockFix.on.collectAsStateWithLifecycle()
     val status by ClockFix.status.collectAsStateWithLifecycle()
-    if (!on) FilledTonalButton(onClick = { ClockFix.set(true) }) { Text("Saati hep GPS ile düzelt", maxLines = 1) }
-    else Text(status ?: "GPS saati bekleniyor.", fontSize = 13.sp)
+    if (!on) FilledTonalButton(onClick = { ClockFix.set(true) }) { Text("Saati kendiliğinden düzelt", maxLines = 1) }
+    else Text(status ?: "Saat birazdan kendiliğinden düzeltilecek.", fontSize = 13.sp)
 }
 
 @Composable
@@ -29,8 +29,8 @@ internal fun ClockFixSwitch() {
     val on by ClockFix.on.collectAsStateWithLifecycle()
     val status by ClockFix.status.collectAsStateWithLifecycle()
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-        Text("Saat geri giderse GPS ile kendiliğinden düzelt", modifier = Modifier.weight(1f))
+        Text("Saat geri giderse kendiliğinden düzelt", modifier = Modifier.weight(1f))
         Switch(checked = on, onCheckedChange = { ClockFix.set(it) })
     }
-    Text(status ?: "Aracın ADB bağlantısını kullanır ve yalnızca yanlış tarihi değiştirir.", fontSize = 13.sp)
+    Text(status ?: "İnternet ya da GPS saatini kullanır. Aracın ADB bağlantısı gerekir; yalnızca yanlış tarihi değiştirir.", fontSize = 13.sp)
 }
