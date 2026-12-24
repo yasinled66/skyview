@@ -27,10 +27,10 @@ internal fun EmbedPane(slot: String, pkg: String, modifier: Modifier, onExit: ()
     var again by remember { mutableIntStateOf(0) }
     Column(modifier) {
         Row(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surface).padding(horizontal = 8.dp), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-            TextButton(onClick = { Embed.back(slot) }) { Text("Geri") }
+            TextButton(onClick = { Embed.back(slot) }) { Text("Geri", fontSize = 18.sp) }
             Spacer(Modifier.weight(1f))
-            TextButton(onClick = { Embed.close(slot); onExit(); AppRepo.launch(ctx, pkg) }) { Text("Tam ekran") }
-            TextButton(onClick = { Embed.close(slot); onExit() }) { Text("Kapat") }
+            TextButton(onClick = { Embed.close(slot); onExit(); AppRepo.launch(ctx, pkg) }) { Text("Tam ekran", fontSize = 18.sp) }
+            TextButton(onClick = { Embed.close(slot); onExit() }) { Text("Kapat", fontSize = 18.sp) }
         }
         Box(Modifier.fillMaxWidth().weight(1f)) {
             key(again) {
