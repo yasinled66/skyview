@@ -1,0 +1,16 @@
+<?xml version='1.0' encoding='utf-8'?>
+<testsuite name="com.arabaos.launcher.settings.SettingsTest" tests="10" skipped="0" failures="0" errors="0" timestamp="2026-12-24T05:08:21" time="0.037">
+  <properties />
+  <testcase name="hataKaydindaGizliBilgiKalmaz" classname="com.arabaos.launcher.settings.SettingsTest" time="0.003" />
+  <testcase name="bluetoothAcikOlmasiBagliDemekDegil" classname="com.arabaos.launcher.settings.SettingsTest" time="0.001" />
+  <testcase name="gosterilecekKaynak" classname="com.arabaos.launcher.settings.SettingsTest" time="0.001" />
+  <testcase name="frekansUydurulmaz" classname="com.arabaos.launcher.settings.SettingsTest" time="0.02" />
+  <testcase name="paketAdindanKaynak" classname="com.arabaos.launcher.settings.SettingsTest" time="0.006" />
+  <testcase name="yedekYalnizcaBilinenAlanlariAlir" classname="com.arabaos.launcher.settings.SettingsTest" time="0.002" />
+  <testcase name="otomatikGece" classname="com.arabaos.launcher.settings.SettingsTest" time="0.001" />
+  <testcase name="temaRenkleriIstenenDegerlerde" classname="com.arabaos.launcher.settings.SettingsTest" time="0.001" />
+  <testcase name="herTemadaYaziVeUyariOkunur" classname="com.arabaos.launcher.settings.SettingsTest" time="0.001" />
+  <testcase name="surusKilidi" classname="com.arabaos.launcher.settings.SettingsTest" time="0.001" />
+  <system-out />
+  <system-err />
+</testsuite>

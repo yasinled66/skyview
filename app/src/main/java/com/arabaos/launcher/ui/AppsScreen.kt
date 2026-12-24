@@ -142,10 +142,38 @@ private fun openOrGet(context: android.content.Context, pkg: String, web: String
     WebPlayerActivity.open(context, web)
 }
 
+@Composable
+internal fun rememberSplitNavigation(context: android.content.Context): String? {
+    var resume by remember { androidx.compose.runtime.mutableIntStateOf(0) }
+    androidx.lifecycle.compose.LifecycleResumeEffect(Unit) {
+        resume++
+        onPauseOrDispose { }
+    }
+    val provider = SkyPrefs.navProvider
+    return remember(provider, resume, Shortcut.revision.intValue) {
+        com.arabaos.launcher.apps.SplitLauncher.preferredNav(context, provider)
+    }
+}
+
+// Main-thread UI actions only. A newer single-app action takes priority over a delayed split.
+private var splitJob: kotlinx.coroutines.Job? = null
+
+internal fun cancelPendingSplit() {
+    splitJob?.cancel()
+    splitJob = null
+}
+
 /** Yandex ile YouTube Music'i yan yana açmayı dener; olmazsa nedenini yazar */
 internal fun openWithMusic(context: android.content.Context, scope: kotlinx.coroutines.CoroutineScope, nav: String) {
-    scope.launch {
-        com.arabaos.launcher.apps.SplitLauncher.open(context, nav).message?.let {
+    if (splitJob?.isActive == true) return
+    splitJob = scope.launch {
+        val result = com.arabaos.launcher.apps.SplitLauncher.open(context, nav)
+        if (result == com.arabaos.launcher.apps.SplitLauncher.Result.MUSIC_MISSING &&
+            !isInstalled(context, AppRepo.YT_MUSIC)) {
+            installRequest.value = com.arabaos.launcher.update.CompanionApp.MUSIC
+            return@launch
+        }
+        result.message?.let {
             android.widget.Toast.makeText(context.applicationContext, it, android.widget.Toast.LENGTH_LONG).show()
         }
     }

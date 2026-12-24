@@ -104,6 +104,26 @@ class ClickHelper : AccessibilityService() {
         fun isSplit(): Boolean = runCatching {
             instance?.windows?.any { it.type == android.view.accessibility.AccessibilityWindowInfo.TYPE_SPLIT_SCREEN_DIVIDER } == true
         }.getOrDefault(false)
+        // Check only the two requested packages. No text, window contents or identifiers are retained.
+        fun foregroundIs(pkg: String): Boolean = runCatching {
+            instance?.rootInActiveWindow?.packageName?.toString() == pkg
+        }.getOrDefault(false)
+
+        fun showsPair(first: String, second: String): Boolean = runCatching {
+            val windows = instance?.windows ?: return false
+            if (windows.none { it.type == android.view.accessibility.AccessibilityWindowInfo.TYPE_SPLIT_SCREEN_DIVIDER }) return false
+            var firstShown = false
+            var secondShown = false
+            for (w in windows) {
+                if (w.type != android.view.accessibility.AccessibilityWindowInfo.TYPE_APPLICATION) continue
+                when (w.root?.packageName?.toString()) {
+                    first -> firstShown = true
+                    second -> secondShown = true
+                }
+            }
+            firstShown && secondShown
+        }.getOrDefault(false)
+
         fun toggleSplit(): Boolean = instance?.performGlobalAction(GLOBAL_ACTION_TOGGLE_SPLIT_SCREEN) == true
 
         /** Ekranı açar ve yazısı labels'tan birine uyan düğmeye basar. Hizmet kapalıysa ayarını açar. */

@@ -119,7 +119,7 @@ fun NavRail(tab: Tab, onTab: (Tab) -> Unit, listening: Boolean, onMic: () -> Uni
         NavItem(Icons.Filled.Map, "Yandex", false) { Shortcut.NAV.open(context) }
         // Yandex ile YouTube Music ekranın yarı yarıya iki yanında
         val splitScope = rememberCoroutineScope()
-        val splitNav = remember(tab, settingsOpen) { com.arabaos.launcher.apps.SplitLauncher.installedNav(context).firstOrNull()?.first }
+        val splitNav = rememberSplitNavigation(context)
         if (splitNav != null) NavItem(Icons.Filled.VerticalSplit, "Yan yana", false) { openWithMusic(context, splitScope, splitNav) }
         // Yandex'in yanındaki serbest düğme: kullanıcının seçtiği herhangi bir kurulu uygulama
         var picking by remember { mutableStateOf(false) }

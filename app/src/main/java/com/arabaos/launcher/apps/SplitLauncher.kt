@@ -5,70 +5,80 @@ import android.content.Intent
 import android.provider.Settings
 import com.arabaos.launcher.car.Adb
 import com.arabaos.launcher.car.ClickHelper
-import com.arabaos.launcher.ui.WebPlayerActivity
+import java.util.concurrent.atomic.AtomicBoolean
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 
-/**
- * Yandex Navigasyon/Haritalar ile müziği yan yana açar (Android'in bölünmüş ekranı).
- * Bölünmüş ekrana erişilebilirlik yardımcısıyla, o kapalıysa aracın ADB bağlantısıyla geçilir.
- * İkisi de olmazsa kullanıcıya yardımcının ayar ekranı açılır.
- */
+/** Native apps only. A refused split must not open a browser over the navigation screen. */
 object SplitLauncher {
-    val NAV = listOf("ru.yandex.yandexnavi" to "Yandex Navigasyon", "ru.yandex.yandexmaps" to "Yandex Haritalar")
+    val NAV = listOf(SplitPolicy.NAVI to "Yandex Navigasyon", SplitPolicy.MAPS to "Yandex Haritalar")
+    private val pending = AtomicBoolean(false)
 
-    fun installedNav(c: Context): List<Pair<String, String>> = NAV.filter { AppRepo.isInstalled(c, it.first) }
+    fun installedNav(c: Context) = NAV.filter { AppRepo.resolve(c, it.first) != null }
+
+    fun preferredNav(c: Context, provider: String) =
+        SplitPolicy.preferred(provider, installedNav(c).map { it.first }.toSet())
 
     enum class Result(val message: String?) {
         SPLIT(null),
-        HELPER_NEEDED("Yan yana ekran için açılan listede \"SkyView tıklama yardımcısı\"nı açın, sonra düğmeye tekrar basın."),
-        NAV_ONLY_HELPER_OFF("Bu ekranda erişilebilirlik ayarı açılamadı. Navigasyon önde, müzik arkada."),
-        NAV_ONLY_UNSUPPORTED("Bu ekran yan yana açmayı kabul etmedi. Müzik arkada, navigasyon önde."),
-        FAILED("Navigasyon uygulaması açılamadı"),
+        BUSY("Yan yana açma işlemi sürüyor."),
+        HELPER_NEEDED("Park hâlindeyken listeden SkyView tıklama yardımcısını etkinleştirip yeniden deneyebilirsiniz."),
+        NO_HELPER("Yan yana geçiş kullanılamıyor. Yandex’i ayrı açabilirsiniz."),
+        UNSUPPORTED("İki uygulamanın yan yana açıldığı doğrulanamadı. Tablet bölünmüş ekranı desteklemiyor olabilir."),
+        MUSIC_MISSING("YouTube Music açılamıyor. Uygulamalar bölümünden kurulumunu kontrol edin."),
+        FAILED("Yandex uygulaması açılamadı. Uygulamalar bölümünden kurulumunu kontrol edin."),
     }
 
-    /** Sonuç yalnızca Android bölünmüş ekrana gerçekten geçtiyse SPLIT olur */
-    suspend fun open(context: Context, nav: String): Result {
-        val app = context.applicationContext
-        if (!ClickHelper.enabled) {
-            // Önce yardımcıya gerek kalmadan dene; olmazsa yardımcının ayar ekranını aç
-            if (openWithAdb(app, nav)) return Result.SPLIT
-            val settings = Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-            if (runCatching { context.startActivity(settings) }.isSuccess) return Result.HELPER_NEEDED
-            music(app, false); delay(1200)
-            return if (AppLauncher.open(app, nav)) Result.NAV_ONLY_HELPER_OFF else Result.FAILED
+    private suspend fun waitFor(tries: Int, ready: () -> Boolean): Boolean {
+        repeat(tries) {
+            if (ready()) return true
+            delay(200)
         }
-        if (!AppLauncher.open(app, nav)) return Result.FAILED
-        delay(2500)
-        if (!ClickHelper.isSplit()) { ClickHelper.toggleSplit(); delay(1500) }
-        music(app, true)
-        delay(2000)
-        if (ClickHelper.isSplit()) return Result.SPLIT
-        AppLauncher.open(app, nav)
-        return Result.NAV_ONLY_UNSUPPORTED
+        return ready()
     }
 
-    /**
-     * Araçta kullanıcının zaten onayladığı ADB bağlantısıyla navigasyonu ekranın yarısında başlatır
-     * (yalnızca uygulama açma komutu; araca ya da ayarlara bir şey yazılmaz). ADB yoksa false.
-     */
-    private suspend fun openWithAdb(c: Context, nav: String): Boolean = withContext(Dispatchers.IO) {
-        val component = c.packageManager.getLaunchIntentForPackage(nav)?.component?.flattenToString()
-            ?: return@withContext false
-        if (Adb.shell(c, "am start -n '$component' --windowingMode 3") !is Adb.R.Out) return@withContext false
-        delay(2000)
-        music(c, true)
-        delay(2000)
-        val state = Adb.shell(c, "am stack list")
-        state is Adb.R.Out && "split-screen-primary" in state.text
+    suspend fun open(context: Context, nav: String): Result {
+        if (!pending.compareAndSet(false, true)) return Result.BUSY
+        try {
+            val app = context.applicationContext
+            if (NAV.none { it.first == nav } || AppRepo.resolve(app, nav) == null) return Result.FAILED
+            if (AppRepo.resolve(app, AppRepo.YT_MUSIC) == null) return Result.MUSIC_MISSING
+            if (!ClickHelper.enabled) {
+                openWithAdb(app, nav)?.let { return it }
+                val settings = Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                return if (runCatching { context.startActivity(settings) }.isSuccess) Result.HELPER_NEEDED else Result.NO_HELPER
+            }
+            if (ClickHelper.showsPair(nav, AppRepo.YT_MUSIC)) return Result.SPLIT
+            if (!AppRepo.launch(app, nav)) return Result.FAILED
+            // Never toggle the split on the launcher or on a different foreground app.
+            if (!waitFor(25) { ClickHelper.foregroundIs(nav) }) return Result.UNSUPPORTED
+            if (!ClickHelper.isSplit()) {
+                if (!ClickHelper.foregroundIs(nav) || !ClickHelper.toggleSplit()) return Result.UNSUPPORTED
+                if (!waitFor(12) { ClickHelper.isSplit() }) return Result.UNSUPPORTED
+            }
+            if (!AppRepo.launch(app, AppRepo.YT_MUSIC, adjacent = true)) return Result.MUSIC_MISSING
+            if (waitFor(20) { ClickHelper.showsPair(nav, AppRepo.YT_MUSIC) }) return Result.SPLIT
+            // Do not bring the navigation app over an unrelated user-selected screen.
+            if (!ClickHelper.isSplit() && ClickHelper.foregroundIs(AppRepo.YT_MUSIC)) AppRepo.launch(app, nav)
+            return Result.UNSUPPORTED
+        } finally {
+            pending.set(false)
+        }
     }
 
-    /** YouTube Music kuruluysa uygulaması, değilse SkyView'un web oynatıcısı */
-    private fun music(c: Context, adjacent: Boolean) {
-        val i = c.packageManager.getLaunchIntentForPackage(AppRepo.YT_MUSIC) ?: WebPlayerActivity.intent(c, "https://music.youtube.com")
-        i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-        if (adjacent) i.addFlags(Intent.FLAG_ACTIVITY_LAUNCH_ADJACENT)
-        runCatching { c.startActivity(i) }
+    /** Keep the existing local, user-authorized Android 9 route. Do not change system settings. */
+    private suspend fun openWithAdb(c: Context, nav: String): Result? = withContext(Dispatchers.IO) {
+        val component = AppRepo.resolve(c, nav)?.flattenToString() ?: return@withContext Result.FAILED
+        if (!component.matches(Regex("[a-zA-Z0-9_.$/]+"))) return@withContext Result.FAILED
+        val started = Adb.shell(c, "am start -n '$component' --windowingMode 3") as? Adb.R.Out
+            ?: return@withContext null
+        if ("Error:" in started.text || "Exception" in started.text) return@withContext Result.UNSUPPORTED
+        delay(2000)
+        if (!AppRepo.launch(c, AppRepo.YT_MUSIC, adjacent = true)) return@withContext Result.MUSIC_MISSING
+        delay(2000)
+        val state = Adb.shell(c, "am stack list") as? Adb.R.Out
+        if (state != null && SplitPolicy.confirmedStack(state.text, nav, AppRepo.YT_MUSIC)) Result.SPLIT
+        else Result.UNSUPPORTED
     }
 }

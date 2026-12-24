@@ -44,7 +44,13 @@ object AppRepo {
 
     private val icons = java.util.concurrent.ConcurrentHashMap<String, ComponentName>()
     internal fun resolve(context: Context, pkg: String): ComponentName? {
-        icons[pkg]?.let { return it }
+        icons[pkg]?.let { component ->
+            if (runCatching {
+                val info = context.packageManager.getActivityInfo(component, 0)
+                info.exported && info.enabled && info.applicationInfo.enabled
+            }.getOrDefault(false)) return component
+            icons.remove(pkg, component)
+        }
         val pm = context.packageManager
         val icon = runCatching {
             pm.getLaunchIntentForPackage(pkg)?.component ?: pm.getLeanbackLaunchIntentForPackage(pkg)?.component
@@ -60,10 +66,11 @@ object AppRepo {
 
     /** Start the activity behind the installed icon, including launcher aliases.
      * If an update replaced an alias, resolve the new icon in the same package. */
-    fun launch(context: Context, pkg: String, selected: ComponentName? = null): Boolean {
+    fun launch(context: Context, pkg: String, selected: ComponentName? = null, adjacent: Boolean = false): Boolean {
         fun start(component: ComponentName): Boolean {
             if (component.packageName != pkg) return false
             val target = Intent.makeMainActivity(component).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            if (adjacent) target.addFlags(Intent.FLAG_ACTIVITY_LAUNCH_ADJACENT)
             return runCatching { context.startActivity(target) }.isSuccess
         }
         val icon = selected ?: resolve(context, pkg)

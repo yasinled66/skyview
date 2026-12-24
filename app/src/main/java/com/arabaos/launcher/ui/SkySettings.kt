@@ -223,6 +223,7 @@ internal fun preferredYandex(ctx: Context): String {
 // Never substitute a traffic-free route after an explicit external selection.
 fun openExternalRoute(ctx: Context, name: String, lat: Double, lon: Double, provider: String = SkyPrefs.navProvider): Boolean {
     val (pkg, label) = NAV_APPS.firstOrNull { it.first == provider }?.second ?: return false
+    cancelPendingSplit()
     if (!isInstalled(ctx, pkg)) {
         val item = com.arabaos.launcher.update.CompanionApp.values().firstOrNull { it.pkg == pkg }
         if (item != null) installRequest.value = item

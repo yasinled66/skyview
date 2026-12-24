@@ -44,6 +44,7 @@ internal enum class Shortcut(val label: String, private val key: String) {
     }
 
     fun open(context: Context): String {
+        cancelPendingSplit()
         val picked = chosen(context)
         if (picked != null && AppRepo.launch(context, picked.packageName, picked)) return launchFeedback(context, appLabel(context) ?: label)
         if (picked != null && isInstalled(context, picked.packageName)) {

@@ -16,6 +16,7 @@ internal val installRequest = MutableStateFlow<CompanionApp?>(null)
 internal fun openYouTubeMusic(context: Context) = Shortcut.MUSIC.open(context)
 
 internal fun openCompanion(context: Context, app: CompanionApp): String {
+    cancelPendingSplit()
     if (AppRepo.launch(context, app.pkg)) return launchFeedback(context, app.label)
     if (!isInstalled(context, app.pkg)) {
         installRequest.value = app

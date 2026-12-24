@@ -144,7 +144,7 @@ fun NavVehicleColumn(modifier: Modifier, onDriving: () -> Unit) {
         Text(Layout.statusLabel(st), fontSize = 12.sp, fontWeight = FontWeight.Bold, color = statusColor(st))
         val ctx = LocalContext.current
         val scope = androidx.compose.runtime.rememberCoroutineScope()
-        com.arabaos.launcher.apps.SplitLauncher.installedNav(ctx).firstOrNull()?.let { (pkg, _) ->
+        rememberSplitNavigation(ctx)?.let { pkg ->
             FilledTonalButton(onClick = { openWithMusic(ctx, scope, pkg) }, modifier = Modifier.fillMaxWidth().height(56.dp)) { Text("Yandex + Müzik", fontSize = 16.sp, maxLines = 1) }
         }
         FilledTonalButton(onClick = onDriving, modifier = Modifier.fillMaxWidth().height(56.dp)) { Text("Sürüş modu", fontSize = 16.sp, maxLines = 1) }
