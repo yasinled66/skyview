@@ -40,24 +40,39 @@ class MusicPaneTest {
             check(MusicWeb.started.value && SkyUi.mode == DashboardMode.MULTIMEDIA)
             check(wait(60) { js("!!document.querySelector('ytmusic-app')") == "true" }) { "player page not loaded: " + MusicWeb.notice.value }
             SystemClock.sleep(8000); shot("m1")
-            note("click " + js("(function(){var e=document.querySelector('ytmusic-responsive-list-item-renderer ytmusic-play-button-renderer,ytmusic-two-row-item-renderer ytmusic-play-button-renderer');if(!e)return 'none';e.click();return 'ok'})()"))
-            SystemClock.sleep(6000)
-            val why = "(function(){var o={};try{var p=document.querySelector('#movie_player');o.st=p&&p.getPlayerState&&p.getPlayerState();var r=p&&p.getPlayerResponse&&p.getPlayerResponse();o.ps=r&&r.playabilityStatus&&{s:r.playabilityStatus.status,r:r.playabilityStatus.reason};o.sd=!!(r&&r.streamingData)}catch(e){o.e=''+e};var v=document.querySelector('video');o.v=v&&{src:(v.currentSrc||'').slice(0,40),rs:v.readyState,ns:v.networkState,er:v.error&&v.error.code,pa:v.paused};o.mse=window.MediaSource&&['audio/mp4','video/mp4','audio/webm','video/webm'].map(function(c){return MediaSource.isTypeSupported(c)});o.toast=[].map.call(document.querySelectorAll('ytmusic-player-error-message-renderer,yt-notification-action-renderer,tp-yt-paper-toast'),function(e){return e.textContent.trim().slice(0,160)});o.url=location.href;return o})()"
-            note("why1 " + js(why))
-            note("click2 " + js("(function(){var e=document.querySelector('#play-pause-button,ytmusic-player-controls .play-pause-button');if(e)e.click();var v=document.querySelector('video');if(v){var q=v.play();if(q)q.catch(function(x){window.__pe=''+x})}return !!e})()"))
-            SystemClock.sleep(5000); note("why2 " + js(why) + " err=" + js("window.__pe||''"))
-            val playing = wait(25) { MusicWeb.state.value.let { it.playing && it.positionMs > 1500 } }
-            note("playing=$playing " + MusicWeb.state.value); shot("m2")
-            if (playing) {
-                val first = MusicWeb.state.value.title
-                inst.runOnMainSync { SkyUi.saveMode(DashboardMode.NAVIGATION) }
-                val p = MusicWeb.state.value.positionMs; SystemClock.sleep(5000)
-                note("on map playing=" + MusicWeb.state.value.playing + " moved=" + (MusicWeb.state.value.positionMs - p)); shot("m3")
-                inst.runOnMainSync { MusicWeb.pause() }; note("pause=" + wait(6) { !MusicWeb.state.value.playing })
-                inst.runOnMainSync { MusicWeb.play() }; note("resume=" + wait(6) { MusicWeb.state.value.playing })
-                inst.runOnMainSync { MusicWeb.next() }; note("next=" + wait(15) { MusicWeb.state.value.title.let { it != null && it != first } } + " " + MusicWeb.state.value.title)
-                inst.runOnMainSync { SkyUi.saveMode(DashboardMode.MULTIMEDIA) }; SystemClock.sleep(3000); shot("m4")
-            }
+            js("(function(){var e=document.querySelector('ytmusic-responsive-list-item-renderer ytmusic-play-button-renderer,ytmusic-two-row-item-renderer ytmusic-play-button-renderer');if(e)e.click()})()")
+            wait(25) { MusicWeb.state.value.let { it.blocked || it.positionMs > 1500 } }
+            note("real site " + MusicWeb.state.value + " notice=" + MusicWeb.notice.value); shot("m2")
+
+            // Denetimler: aynı öğe adlarıyla, YouTube'dan bağımsız deneme sayfası
+            inst.runOnMainSync { MusicWeb.loadForTest(PAGE) }
+            check(wait(15) { MusicWeb.state.value.let { it.ready && it.title == "Deneme 1" && it.artist == "Sanatçı" && !it.blocked } }) { "state " + MusicWeb.state.value }
+            check(MusicWeb.notice.value == null)
+            inst.runOnMainSync { check(MusicWeb.play()) }
+            check(wait(10) { MusicWeb.state.value.let { it.playing && it.positionMs > 1000 } }) { "play " + MusicWeb.state.value }
+            shot("m3")
+            inst.runOnMainSync { SkyUi.saveMode(DashboardMode.NAVIGATION) }
+            SystemClock.sleep(1500); val p = MusicWeb.state.value.positionMs; SystemClock.sleep(5000)
+            check(MusicWeb.state.value.let { it.playing && it.positionMs > p + 2000 }) { "stopped on the map " + p + " " + MusicWeb.state.value }
+            shot("m4")
+            inst.runOnMainSync { MusicWeb.pause() }; check(wait(6) { !MusicWeb.state.value.playing }) { "pause" }
+            inst.runOnMainSync { MusicWeb.next() }; check(wait(6) { MusicWeb.state.value.title == "Deneme 2" }) { "next" }
+            inst.runOnMainSync { MusicWeb.previous() }; check(wait(6) { MusicWeb.state.value.title == "Deneme 1" }) { "previous" }
+            inst.runOnMainSync { SkyUi.saveMode(DashboardMode.MULTIMEDIA) }; SystemClock.sleep(2000)
+            check(js("document.title") == "\"deneme\"") { "player lost after returning" }
+            note("controls ok")
         } finally { inst.runOnMainSync { MusicWeb.stop(); SkyUi.saveMode(DashboardMode.DRIVING); a.finish() } }
+    }
+
+    private companion object {
+        /** 60 saniyelik sessiz ses; düğmeler parça adını değiştirir */
+        const val PAGE = "<html><head><title>deneme</title></head><body><video></video><ytmusic-player-bar><span class='title'>Deneme 1</span>" +
+            "<span class='byline'>Sanatçı • Albüm</span><button class='previous-button'>o</button><button class='next-button'>s</button></ytmusic-player-bar><script>" +
+            "var n=1;function g(d){n+=d;document.querySelector('.title').textContent='Deneme '+n}" +
+            "document.querySelector('.next-button').onclick=function(){g(1)};document.querySelector('.previous-button').onclick=function(){g(-1)};" +
+            "var r=8000,c=r*60,b=new ArrayBuffer(44+c),v=new DataView(b);function w(o,t){for(var i=0;i<t.length;i++)v.setUint8(o+i,t.charCodeAt(i))}" +
+            "w(0,'RIFF');v.setUint32(4,36+c,true);w(8,'WAVEfmt ');v.setUint32(16,16,true);v.setUint16(20,1,true);v.setUint16(22,1,true);" +
+            "v.setUint32(24,r,true);v.setUint32(28,r,true);v.setUint16(32,1,true);v.setUint16(34,8,true);w(36,'data');v.setUint32(40,c,true);" +
+            "for(var i=0;i<c;i++)v.setUint8(44+i,128);document.querySelector('video').src=URL.createObjectURL(new Blob([b],{type:'audio/wav'}));</script></body></html>"
     }
 }

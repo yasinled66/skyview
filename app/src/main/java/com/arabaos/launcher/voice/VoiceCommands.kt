@@ -62,7 +62,7 @@ object VoiceCommands {
             has("durdur", "duraklat", "sustur", "sessiz") || word("dur") -> media { MediaRepo.pause(); "Müzik durduruldu" }
 
             // Uygulama açma
-            has(*YOUTUBE) -> com.arabaos.launcher.ui.openYouTubeMusic(context)
+            has(*YOUTUBE) -> { openTab(Tab.Music); com.arabaos.launcher.ui.openMusicPane(context); "YouTube Music açılıyor" }
             has(*SPOTIFY) -> if (AppRepo.launch(context, AppRepo.SPOTIFY)) "Spotify açılıyor" else "Spotify yüklü değil"
 
             has("devam", "oynat", "başlat", "müziği aç", "müzik aç", "müziği başlat") || word("çal") ->

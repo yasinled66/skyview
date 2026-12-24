@@ -26,7 +26,7 @@ import org.json.JSONObject
  */
 object MusicWeb {
     data class State(val title: String? = null, val artist: String? = null, val playing: Boolean = false,
-        val ready: Boolean = false, val positionMs: Long = 0, val durationMs: Long = 0)
+        val ready: Boolean = false, val blocked: Boolean = false, val positionMs: Long = 0, val durationMs: Long = 0)
 
     const val HOME = "https://music.youtube.com"
     private val main by lazy { Handler(Looper.getMainLooper()) }
@@ -43,22 +43,30 @@ object MusicWeb {
     internal fun inside(scheme: String?, host: String?): Boolean =
         scheme == "https" && (host == "youtube.com" || host?.endsWith(".youtube.com") == true || host == "consent.google.com")
 
+    private const val BLOCKED = "YouTube bu bağlantıda oturum açılmasını istiyor; şarkı burada çalmaz. YouTube Music uygulamasını açın ya da telefondan Bluetooth ile dinleyin."
     private const val READ = "(function(){var v=document.querySelector('video');var m=navigator.mediaSession&&navigator.mediaSession.metadata;" +
         "var b=document.querySelector('ytmusic-player-bar');function q(s){var e=b&&b.querySelector(s);return e?e.textContent.trim():''}" +
-        "return {t:(m&&m.title)||q('.title'),a:(m&&m.artist)||q('.byline').split('•')[0].trim(),p:!!(v&&!v.paused&&!v.ended)," +
+        "var l=false;try{var y=document.querySelector('#movie_player'),z=y&&y.getPlayerResponse&&y.getPlayerResponse();" +
+        "l=!!(z&&z.playabilityStatus&&z.playabilityStatus.status=='LOGIN_REQUIRED')}catch(e){}" +
+        "return {l:l,t:(m&&m.title)||q('.title'),a:(m&&m.artist)||q('.byline').split('•')[0].trim(),p:!!(v&&!v.paused&&!v.ended)," +
         "r:!!(v&&(v.currentSrc||v.src)),c:v?v.currentTime:0,d:v&&isFinite(v.duration)?v.duration:0}})()"
 
     internal fun parse(json: String?): State = runCatching {
         val o = JSONObject(json ?: return State())
         val ready = o.optBoolean("r")
-        State(o.optString("t").takeIf { ready && it.isNotBlank() }, o.optString("a").takeIf { ready && it.isNotBlank() }, o.optBoolean("p"), ready,
+        State(o.optString("t").takeIf { ready && it.isNotBlank() }, o.optString("a").takeIf { ready && it.isNotBlank() }, ready && o.optBoolean("p"), ready, o.optBoolean("l"),
             (o.optDouble("c", 0.0) * 1000).toLong(), (o.optDouble("d", 0.0) * 1000).toLong())
     }.getOrDefault(State())
 
     private val poll: Runnable = object : Runnable {
         override fun run() {
             val w = web ?: return
-            w.evaluateJavascript(READ) { _state.value = parse(it) }
+            w.evaluateJavascript(READ) {
+                if (web === w) {
+                    val s = parse(it); _state.value = s
+                    if (s.blocked) _notice.value = BLOCKED else if (_notice.value == BLOCKED) _notice.value = null
+                }
+            }
             main.postDelayed(this, if (_state.value.playing) 1000 else 2000)
         }
     }
@@ -130,6 +138,7 @@ object MusicWeb {
     fun next() = _state.value.ready && run("(function(){var e=document.querySelector('ytmusic-player-bar .next-button');if(e)e.click()})()")
     fun previous() = _state.value.ready && run("(function(){var e=document.querySelector('ytmusic-player-bar .previous-button');if(e)e.click()})()")
 
-    /** Yalnızca cihaz testi için */
+    /** Yalnızca cihaz testi için: denetimler deneme sayfasında sınanır */
+    internal fun loadForTest(html: String) { web?.loadDataWithBaseURL("https://music.youtube.com/deneme", html, "text/html", "utf-8", null) }
     internal fun evaluate(js: String, done: (String?) -> Unit) { web?.evaluateJavascript(js) { done(it) } ?: done(null) }
 }
