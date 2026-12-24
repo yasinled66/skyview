@@ -78,7 +78,7 @@ object Embed {
         val want = token ?: return null
         if (key == null || !java.security.MessageDigest.isEqual(want.toByteArray(), key.toByteArray())) return null
         token = null
-        runCatching { s.linkToDeath({ if (server === s) { server = null; states.forEach { (slot, f) -> if (f.value is State.Shown && slot !in own) f.value = State.Failed("Bağlantı koptu") } } }, 0) }
+        runCatching { s.linkToDeath({ if (server === s) { server = null; states.forEach { (slot, f) -> if (f.value is State.Shown && !own.containsKey(slot)) f.value = State.Failed("Bağlantı koptu") } } }, 0) }
             .onFailure { return null }
         server = s; ready?.countDown()
         return me
@@ -146,7 +146,7 @@ object Embed {
                 Build.VERSION.SDK_INT != 28 -> State.Failed("Uygulamayı içeride gösterme yalnızca Android 9'da çalışır.")
                 component == null -> State.Failed("Uygulama yüklü değil.")
                 !surface.isValid -> return@execute
-                slot in own -> openOwn(c, slot, component, w, h, dpi, surface)
+                own.containsKey(slot) -> openOwn(c, slot, component, w, h, dpi, surface)
                 else -> {
                     val problem = connect(c) { f.value = State.Starting(it) }
                     if (problem == null) {
