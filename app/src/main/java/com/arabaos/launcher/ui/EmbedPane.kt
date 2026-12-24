@@ -1,8 +1,9 @@
 package com.arabaos.launcher.ui
 
 import android.annotation.SuppressLint
-import android.view.SurfaceHolder
-import android.view.SurfaceView
+import android.graphics.SurfaceTexture
+import android.view.Surface
+import android.view.TextureView
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
@@ -34,12 +35,15 @@ internal fun EmbedPane(slot: String, pkg: String, modifier: Modifier, onExit: ()
         Box(Modifier.fillMaxWidth().weight(1f)) {
             key(again) {
                 AndroidView(modifier = Modifier.fillMaxSize(), factory = { c ->
-                    SurfaceView(c).apply {
-                        holder.addCallback(object : SurfaceHolder.Callback {
-                            override fun surfaceCreated(h: SurfaceHolder) {}
-                            override fun surfaceChanged(h: SurfaceHolder, f: Int, w: Int, t: Int) { Embed.show(c, slot, pkg, w, t, c.resources.displayMetrics.densityDpi, h.surface) }
-                            override fun surfaceDestroyed(h: SurfaceHolder) { Embed.hide(slot) }
-                        })
+                    TextureView(c).apply {
+                        val dpi = c.resources.displayMetrics.densityDpi
+                        surfaceTextureListener = object : TextureView.SurfaceTextureListener {
+                            private var surface: Surface? = null
+                            override fun onSurfaceTextureAvailable(t: SurfaceTexture, w: Int, h: Int) { surface = Surface(t).also { Embed.show(c, slot, pkg, w, h, dpi, it) } }
+                            override fun onSurfaceTextureSizeChanged(t: SurfaceTexture, w: Int, h: Int) { surface?.let { Embed.show(c, slot, pkg, w, h, dpi, it) } }
+                            override fun onSurfaceTextureDestroyed(t: SurfaceTexture): Boolean { Embed.hide(slot); surface?.release(); surface = null; return true }
+                            override fun onSurfaceTextureUpdated(t: SurfaceTexture) {}
+                        }
                         setOnTouchListener { _, e -> Embed.touch(slot, e); true }
                     }
                 })

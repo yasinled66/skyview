@@ -38,8 +38,8 @@ class EmbedDeviceTest {
             SystemClock.sleep(4000); shot("e1")
             val at = line(app); check("displayId=0" !in at && "displayId=" in at) { at }
             check("displayId=0" in line("com.arabaos.launcher") && "visible=true" in line("com.arabaos.launcher")) { line("com.arabaos.launcher") }
-            // Parmakla dokunur gibi: ekranın ortasına gerçek dokunuş
-            run("input tap 700 330"); SystemClock.sleep(3000); shot("e2")
+            // Parmakla dokunur gibi: listedeki "Network & internet" satırına gerçek dokunuş
+            run("input tap 400 386"); SystemClock.sleep(3000); shot("e2")
             Log.i("SKYA_MUSIC", "after tap " + line(app))
             check("topActivity=ComponentInfo{com.android.settings/com.android.settings.Settings}" !in line(app)) { "tap did not reach the app: " + line(app) }
             inst.runOnMainSync { Embed.back(Embed.NAV) }
