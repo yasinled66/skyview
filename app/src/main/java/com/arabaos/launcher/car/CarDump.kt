@@ -48,3 +48,12 @@ internal object ParkRule {
         else -> null
     }
 }
+
+/** Test aracı gibi görünen araçta tek bir değerin durumu: üreticinin kendi özelliğinden geliyorsa gerçektir */
+internal object MakerField {
+    fun status(real: Boolean, stale: Boolean) = when {
+        !real -> com.arabaos.launcher.telemetry.DataStatus.SIMULATED
+        stale -> com.arabaos.launcher.telemetry.DataStatus.STALE
+        else -> com.arabaos.launcher.telemetry.DataStatus.LIVE
+    }
+}

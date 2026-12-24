@@ -28,7 +28,7 @@ import java.util.Map;
  * Yalnızca SkyView'un kendi kullanıcı numarasından gelen istekleri kabul eder; SkyView kapanınca kendisi de kapanır.
  */
 public final class EmbedServer extends Binder {
-    static final int OPEN = 1, SURFACE = 2, TOUCH = 3, BACK = 4, CLOSE = 5;
+    static final int OPEN = 1, SURFACE = 2, TOUCH = 3, BACK = 4, CLOSE = 5, REGION = 6;
     // PUBLIC | PRESENTATION | OWN_CONTENT_ONLY | SUPPORTS_TOUCH | DESTROY_CONTENT_ON_REMOVAL
     private static final int FLAGS = 1 | 2 | 8 | 64 | 256;
 
@@ -120,6 +120,15 @@ public final class EmbedServer extends Binder {
                     e.recycle();
                     return true;
                 }
+                case REGION: {
+                    // Android'in ActivityView'da kullandığı yol: bu alana dokunmak SkyView penceresini öne almaz
+                    Object window = Class.forName("android.view.IWindow$Stub").getMethod("asInterface", IBinder.class).invoke(null, in.readStrongBinder());
+                    Object session = Class.forName("android.view.WindowManagerGlobal").getMethod("getWindowSession").invoke(null);
+                    Class.forName("android.view.IWindowSession").getMethod("updateTapExcludeRegion", Class.forName("android.view.IWindow"), int.class, int.class, int.class, int.class, int.class)
+                        .invoke(session, window, name.hashCode(), in.readInt(), in.readInt(), in.readInt(), in.readInt());
+                    android.util.Log.i("SKYA_EMBED", "odak alanı ayarlandı");
+                    return true;
+                }
                 case BACK: {
                     // Geri tuşu odaktaki ekrana gider. SkyView'un düğmesine basınca odak SkyView'dadır; önce uygulamaya verilir.
                     Slot x; synchronized (slots) { x = slots.get(name); }
@@ -153,7 +162,7 @@ public final class EmbedServer extends Binder {
         } catch (Throwable e) {
             android.util.Log.e("SKYA_EMBED", "istek " + code, e);
             if (code == OPEN) { out.setDataPosition(0); out.writeNoException(); out.writeString("Yardımcı hatası: " + e.getClass().getSimpleName()); return true; }
-            return code == TOUCH || code == BACK || code == SURFACE || code == CLOSE;
+            return code == TOUCH || code == BACK || code == SURFACE || code == CLOSE || code == REGION;
         } finally { Binder.restoreCallingIdentity(id); }
     }
 

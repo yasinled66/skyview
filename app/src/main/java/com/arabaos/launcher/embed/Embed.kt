@@ -227,6 +227,11 @@ object Embed {
         if (e.actionMasked != MotionEvent.ACTION_MOVE) android.util.Log.i("SKYA_EMBED", "dokunma ${e.actionMasked} ${e.x.toInt()},${e.y.toInt()}")
         send(EmbedServer.TOUCH, slot, oneWay = true) { e.writeToParcel(it, 0) }
     }
+    /** Gömülü alanı pencere odağı değişiminin dışında bırakır; boş dikdörtgen eski hâline döndürür */
+    fun region(slot: String, window: IBinder?, r: android.graphics.Rect) {
+        if (server == null || window == null) return
+        send(EmbedServer.REGION, slot, oneWay = true) { it.writeStrongBinder(window); it.writeInt(r.left); it.writeInt(r.top); it.writeInt(r.width()); it.writeInt(r.height()) }
+    }
     fun back(context: Context, slot: String) {
         val o = own[slot] ?: run { send(EmbedServer.BACK, slot, oneWay = true); return }
         if (o.touch) fingers.execute { shell(context.applicationContext, "input -d ${o.id} keyevent 4") }

@@ -10,6 +10,8 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInWindow
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -35,8 +37,16 @@ internal fun EmbedPane(slot: String, pkg: String, modifier: Modifier, bar: Boole
             TextButton(onClick = { Embed.close(slot); onExit() }) { Text("Kapat", fontSize = 18.sp) }
         }
         Box(Modifier.fillMaxWidth().weight(1f)) {
+            // Alanın penceredeki yeri: buraya dokununca odak SkyView'a gidip gelmesin (gidip gelirse tıklama kaybolur)
+            val token = androidx.compose.ui.platform.LocalView.current
+            var place by remember { mutableStateOf(android.graphics.Rect()) }
+            val shown = state is Embed.State.Shown
+            LaunchedEffect(shown, place) { Embed.region(slot, token.windowToken, if (shown) place else android.graphics.Rect()) }
+            DisposableEffect(slot) { onDispose { Embed.region(slot, token.windowToken, android.graphics.Rect()) } }
             key(again) {
-                AndroidView(modifier = Modifier.fillMaxSize(), factory = { c ->
+                AndroidView(modifier = Modifier.fillMaxSize().onGloballyPositioned { p ->
+                    val o = p.positionInWindow(); place = android.graphics.Rect(o.x.toInt(), o.y.toInt(), o.x.toInt() + p.size.width, o.y.toInt() + p.size.height)
+                }, factory = { c ->
                     TextureView(c).apply {
                         val dpi = c.resources.displayMetrics.densityDpi
                         surfaceTextureListener = object : TextureView.SurfaceTextureListener {

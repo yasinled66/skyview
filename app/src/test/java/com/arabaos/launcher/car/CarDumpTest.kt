@@ -31,7 +31,7 @@ class ParkRuleTest {
 class RealFieldTest {
     @Test fun onlyMakerFieldsAreLive() {
         val s = com.arabaos.launcher.telemetry.DataStatus.values().associateBy { it.name }
-        assertEquals(s["LIVE"], VehicleRepo.fieldStatus(real = true, stale = false)); assertEquals(s["STALE"], VehicleRepo.fieldStatus(real = true, stale = true))
-        assertEquals(s["SIMULATED"], VehicleRepo.fieldStatus(real = false, stale = false))
+        assertEquals(s["LIVE"], MakerField.status(real = true, stale = false)); assertEquals(s["STALE"], MakerField.status(real = true, stale = true))
+        assertEquals(s["SIMULATED"], MakerField.status(real = false, stale = false))
     }
 }
