@@ -12,6 +12,8 @@ object SkyUi {
         private set
     var mode by mutableStateOf(DashboardMode.DRIVING); private set
     var mapFull by mutableStateOf(false)
+    /** Harita alanında gösterilen gerçek uygulama (paket adı); null: SkyView haritası */
+    var embeddedNav by mutableStateOf<String?>(null)
     var mediaSource by mutableStateOf(MediaSource.NONE); private set
     var panelSize by mutableStateOf(PanelSize.SMALL); private set
     var panelCollapsed by mutableStateOf(false); private set

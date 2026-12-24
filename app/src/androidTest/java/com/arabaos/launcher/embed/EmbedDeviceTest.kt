@@ -1,0 +1,56 @@
+package com.arabaos.launcher.embed
+
+import android.content.Intent
+import android.os.SystemClock
+import android.util.Log
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
+import com.arabaos.launcher.MainActivity
+import com.arabaos.launcher.car.Adb
+import com.arabaos.launcher.settings.DashboardMode
+import com.arabaos.launcher.settings.SkyUi
+import org.junit.Test
+import org.junit.runner.RunWith
+
+/** Gerçek bir uygulama (Ayarlar) SkyView'un harita alanında açılır, dokunulur, gizlenir, geri gelir ve kapatılır. */
+@RunWith(AndroidJUnit4::class)
+class EmbedDeviceTest {
+    private val inst = InstrumentationRegistry.getInstrumentation()
+    private val app = "com.android.settings"
+    private fun run(c: String) = android.os.ParcelFileDescriptor.AutoCloseInputStream(inst.uiAutomation.executeShellCommand(c)).use { String(it.readBytes()) }
+    private fun shot(n: String) { inst.uiAutomation.takeScreenshot()?.let { b -> java.io.File(inst.targetContext.getExternalFilesDir(null), "$n.png").outputStream().use { b.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it) } } }
+    private fun wait(s: Int, ok: () -> Boolean): Boolean { repeat(s * 2) { if (ok()) return true; SystemClock.sleep(500) }; return ok() }
+    private fun line(pkg: String): String { val l = run("am stack list").lines(); val i = l.indexOfFirst { it.trim().startsWith("taskId=") && ": $pkg/" in it }; return if (i < 0) "" else l.take(i).last { it.startsWith("Stack id=") } + l[i] }
+
+    @Test fun realAppRunsInsideSkyView() {
+        check(Embed.supported(inst.targetContext)) { "feature missing" }
+        // Yanlış anahtar reddedilmeli
+        check(Embed.connected("yanlis", android.os.Binder()) == null)
+        val original = Embed.launch
+        Embed.launch = { _, command -> inst.uiAutomation.executeShellCommand(command); Adb.R.Out("") }
+        val a = inst.startActivitySync(Intent(inst.targetContext, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        try {
+            SystemClock.sleep(16000)
+            inst.runOnMainSync { SkyUi.embeddedNav = app; SkyUi.saveMode(DashboardMode.NAVIGATION) }
+            check(wait(40) { Embed.state(Embed.NAV).value.let { it == Embed.State.Shown || it is Embed.State.Failed } })
+            Log.i("SKYA_MUSIC", "embed " + Embed.state(Embed.NAV).value)
+            check(Embed.state(Embed.NAV).value == Embed.State.Shown) { Embed.state(Embed.NAV).value.toString() }
+            SystemClock.sleep(4000); shot("e1")
+            val at = line(app); check("displayId=0" !in at && "displayId=" in at) { at }
+            check("displayId=0" in line("com.arabaos.launcher") && "visible=true" in line("com.arabaos.launcher")) { line("com.arabaos.launcher") }
+            // Parmakla dokunur gibi: ekranın ortasına gerçek dokunuş
+            run("input tap 700 330"); SystemClock.sleep(3000); shot("e2")
+            Log.i("SKYA_MUSIC", "after tap " + line(app))
+            check("topActivity=ComponentInfo{com.android.settings/com.android.settings.Settings}" !in line(app)) { "tap did not reach the app: " + line(app) }
+            inst.runOnMainSync { Embed.back(Embed.NAV) }
+            check(wait(8) { "topActivity=ComponentInfo{com.android.settings/com.android.settings.Settings}" in line(app) }) { "back " + line(app) }
+            inst.runOnMainSync { SkyUi.saveMode(DashboardMode.MULTIMEDIA) }; SystemClock.sleep(3000)
+            check("displayId=0" !in line(app) && line(app).isNotEmpty()) { "left its display " + line(app) }
+            inst.runOnMainSync { SkyUi.saveMode(DashboardMode.NAVIGATION) }; SystemClock.sleep(4000); shot("e3")
+            check(Embed.state(Embed.NAV).value == Embed.State.Shown)
+            inst.runOnMainSync { Embed.close(Embed.NAV); SkyUi.embeddedNav = null }
+            check(wait(8) { line(app).isEmpty() || "displayId=0" !in line(app) }) { "jumped to the main screen " + line(app) }
+            Log.i("SKYA_MUSIC", "embed ok")
+        } finally { inst.runOnMainSync { SkyUi.embeddedNav = null; SkyUi.saveMode(DashboardMode.DRIVING); a.finish() }; Embed.launch = original }
+    }
+}

@@ -4,6 +4,13 @@
 - Genel kaynak paketinde kisisel acilis fotografi yerine SkyView logosu ve standart emulator sertifika ayarlari kullanilir.
 - Fiziksel ET5 testi ve yayin APK dogrulamasi bekliyor.
 
+## 0.9.43 (build 53) – gerçek uygulamalar SkyView'un içinde
+- "Yandex" düğmesi, araç yazılımı izin veriyorsa kurulu gerçek Yandex uygulamasını harita alanının içinde açar; dokunuşlar uygulamaya gider. İzin vermiyorsa 0.9.42'deki gibi Yandex haritası açılır.
+- YouTube Music uygulaması kuruluysa Multimedya alanında aynı yolla açılabilir.
+- Araçta onaylanmış ADB bağlantısı gerekir. Yardımcı yalnızca SkyView'u dinler ve SkyView kapanınca kapanır.
+- Yan yana (bölünmüş ekran) düğmeleri kaldırıldı.
+- Yalnızca Android 9. Gerçek araçta denenmedi.
+
 ## 0.9.42 (build 52) – YouTube Music ve Yandex SkyView'un içinde
 - "YT Music" düğmesi YouTube Music'i Multimedya alanında, SkyView'un içinde açar. Harita ekranına geçince müzik sürer; medya panelinden oynatma, duraklatma ve parça geçişi yapılır.
 - Oturum açmadan dinlenir. Kendi listeleri için ayrı uygulama "Uygulamayı aç" ile açılır.

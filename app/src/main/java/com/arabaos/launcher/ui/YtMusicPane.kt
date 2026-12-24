@@ -39,6 +39,11 @@ internal fun YtMusicPane(modifier: Modifier) {
     val notice by MusicWeb.notice.collectAsStateWithLifecycle()
     val locked = LocalDriveLock.current
     val installed = remember { isInstalled(ctx, AppRepo.YT_MUSIC) }
+    var native by remember { mutableStateOf(false) }
+    if (native && installed) {
+        EmbedPane(com.arabaos.launcher.embed.Embed.MUSIC, AppRepo.YT_MUSIC, modifier) { native = false }
+        return
+    }
     Column(modifier.skyCard(20.dp).padding(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
             Text("YouTube Music", fontSize = 16.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f).padding(start = 8.dp))
@@ -47,7 +52,10 @@ internal fun YtMusicPane(modifier: Modifier) {
                 TextButton(onClick = { MusicWeb.reload() }) { Text("Yenile") }
                 TextButton(onClick = { MusicWeb.stop() }) { Text("Kapat") }
             }
-            if (!locked) FilledTonalButton(onClick = { if (installed) MusicWeb.pause(); openYouTubeMusic(ctx) }) { Text(if (installed) "Uygulamayı aç" else "Uygulamayı kur", maxLines = 1) }
+            if (!locked) FilledTonalButton(onClick = {
+                if (installed) MusicWeb.pause()
+                if (installed && com.arabaos.launcher.embed.Embed.supported(ctx)) native = true else openYouTubeMusic(ctx)
+            }) { Text(if (installed) "Uygulamayı aç" else "Uygulamayı kur", maxLines = 1) }
         }
         notice?.let { Text(it, fontSize = 14.sp, color = SkyDanger, modifier = Modifier.padding(horizontal = 8.dp)) }
         if (notice != null && SafeTime.systemWrong()) ClockFixOffer()
@@ -70,6 +78,7 @@ internal fun YtMusicPane(modifier: Modifier) {
                 InfoLine("Web oynatıcısı", remember { runCatching { android.webkit.WebView.getCurrentWebViewPackage()?.versionName }.getOrNull() } ?: "bulunamadı")
                 InfoLine("YouTube Music uygulaması", remember { version(AppRepo.YT_MUSIC) } ?: "yüklü değil")
                 InfoLine("Google Play Hizmetleri", remember { version("com.google.android.gms") } ?: "yok (uygulama çalışmayabilir)")
+                InfoLine("Uygulamayı içeride gösterme", if (com.arabaos.launcher.embed.Embed.supported(ctx)) "araç destekliyor" else "araç desteklemiyor")
                 InfoLine("Bildirim erişimi", if (MediaRepo.hasPermission(ctx)) "verildi" else "verilmedi (uygulamanın şarkı adı görünmez)")
                 Text("Burada oturum açmadan dinlenir; reklam çıkabilir. Kendi listeleriniz için uygulama gerekir.", fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }

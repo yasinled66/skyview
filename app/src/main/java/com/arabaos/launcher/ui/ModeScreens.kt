@@ -143,10 +143,6 @@ fun NavVehicleColumn(modifier: Modifier, onDriving: () -> Unit) {
         RouteInfo()
         Text(Layout.statusLabel(st), fontSize = 12.sp, fontWeight = FontWeight.Bold, color = statusColor(st))
         val ctx = LocalContext.current
-        val scope = androidx.compose.runtime.rememberCoroutineScope()
-        rememberSplitNavigation(ctx)?.let { pkg ->
-            FilledTonalButton(onClick = { openWithMusic(ctx, scope, pkg) }, modifier = Modifier.fillMaxWidth().height(56.dp)) { Text("Yandex + Müzik", fontSize = 16.sp, maxLines = 1) }
-        }
         if (SkyPrefs.mapEngine == "yandex") FilledTonalButton(onClick = { Shortcut.NAV.open(ctx) }, modifier = Modifier.fillMaxWidth().height(56.dp)) { Text("Yandex uygulaması", fontSize = 16.sp, maxLines = 1) }
         FilledTonalButton(onClick = onDriving, modifier = Modifier.fillMaxWidth().height(56.dp)) { Text("Sürüş modu", fontSize = 16.sp, maxLines = 1) }
     }

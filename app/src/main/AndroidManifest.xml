@@ -90,6 +90,8 @@
             android:resizeableActivity="true"
             android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboardHidden|density|uiMode"
             android:theme="@android:style/Theme.Material.NoActionBar" />
+        <!-- Yalnızca ADB kabuğundaki gömme yardımcısı bağlanır (kullanıcı numarası ve tek kullanımlık anahtar denetlenir) -->
+        <provider android:name=".embed.EmbedProvider" android:authorities="${applicationId}.embed" android:exported="true" tools:ignore="ExportedContentProvider" />
         <service android:name=".overlay.FloatingBarService" android:exported="false" />
         <!-- SKYAyça telefon paylaşımı (Wi-Fi, Bluetooth, Firebase); yalnızca okuma -->
         <service android:name=".car.PhoneLinkService" android:exported="false" android:foregroundServiceType="location" />
