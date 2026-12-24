@@ -1,0 +1,9 @@
+{
+  "versionCode": 50,
+  "versionName": "0.9.40",
+  "apk": "https://github.com/yasinled66/skyview/releases/download/v0.9.40/SkyView-0.9.40-a9.apk",
+  "sha256": "f8b6da2d9bc8c5c5906b511c22097451496c3d7618f65698b4b5cf12bead740e",
+  "apk_a9": "https://github.com/yasinled66/skyview/releases/download/v0.9.40/SkyView-0.9.40-a9.apk",
+  "sha256_a9": "f8b6da2d9bc8c5c5906b511c22097451496c3d7618f65698b4b5cf12bead740e",
+  "notes": "SkyView 0.9.40 • Android 9\n\nYandex ve YouTube Music yan yana açılışı ve telefondan harita anahtarı aktarımı iyileştirildi. Uygulamalar tablette ayrıca kurulu olmalıdır. Güncellemeyi araç park hâlindeyken yükleyin."
+}
