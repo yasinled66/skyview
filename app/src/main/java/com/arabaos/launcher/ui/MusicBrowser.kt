@@ -1,0 +1,35 @@
+package com.arabaos.launcher.ui
+
+import android.content.Context
+import android.content.Intent
+import android.net.Uri
+import com.arabaos.launcher.data.Prefs
+
+/** YouTube Music'te oturum açmak için kurulu gerçek tarayıcı. SkyView hesap ya da şifre görmez; oturum tarayıcıda kalır. */
+internal object MusicBrowser {
+    private const val HOME = "https://music.youtube.com"
+    private fun intent() = Intent(Intent.ACTION_VIEW, Uri.parse(HOME)).addCategory(Intent.CATEGORY_BROWSABLE)
+
+    /** Google girişi bu tarayıcılarda bilinen biçimde çalışır; önce bunlar, yoksa kurulu ilk tarayıcı */
+    private val known = listOf("org.mozilla.firefox", "com.android.chrome", "org.mozilla.fennec_fdroid", "com.microsoft.emmx", "com.brave.browser", "com.opera.browser")
+
+    fun find(c: Context): String? {
+        // Her adresi açabilenler tarayıcıdır (yalnızca YouTube bağlantısı açan uygulamalar sayılmaz)
+        val any = Intent(Intent.ACTION_VIEW, Uri.parse("https://example.com")).addCategory(Intent.CATEGORY_BROWSABLE)
+        val all = runCatching { c.packageManager.queryIntentActivities(any, android.content.pm.PackageManager.MATCH_ALL) }.getOrDefault(emptyList())
+            .filter { it.activityInfo.exported }.map { it.activityInfo.packageName }.filter { it != c.packageName }
+        return pick(all)
+    }
+    /** WebView kabuğu olan basit tarayıcılarda Google girişi çalışmaz; tanınmayan varsa yine Firefox önerilir */
+    internal fun pick(installed: List<String>): String? = known.firstOrNull { it in installed }
+
+    fun open(c: Context): Boolean {
+        val pkg = find(c) ?: return false
+        return runCatching { c.startActivity(intent().setPackage(pkg).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }.isSuccess
+    }
+
+    /** Kullanıcı oturum sayfasını en az bir kez açtı mı */
+    var used: Boolean
+        get() = Prefs.getBool("music_browser_used", false)
+        set(v) { Prefs.putBool("music_browser_used", v) }
+}

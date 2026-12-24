@@ -19,7 +19,11 @@ enum class CompanionApp(
         "d854674b065684064887ef465652f1ea7e55223df88e7bbccd8a1b2e021b8d54", YANDEX_CERT, "yandexnavi"),
     MUSIC("YouTube Music", "com.google.android.apps.youtube.music", "9.51.51", 75378027L,
         "https://pool.apk.aptoide.com/market2019arabic/com-google-android-apps-youtube-music-95151240-78041499-032715f061adaae5cc1ab34b2c02c364.apk",
-        "1515835915b7c1bc6d29fa8afcf2d50de3ffb7e08035e64c76cff9fcbc16aa00", "a2a1ad7ba7f41dfca4514e2afeb90691719af6d0fdbed4b09bbf0ed897701ceb");
+        "1515835915b7c1bc6d29fa8afcf2d50de3ffb7e08035e64c76cff9fcbc16aa00", "a2a1ad7ba7f41dfca4514e2afeb90691719af6d0fdbed4b09bbf0ed897701ceb"),
+    // Mozilla'nın kendi sunucusu; YouTube Music'te oturum açmak için. Özet ve imza yayın akışında (tools/verify-firefox.sh) doğrulanır.
+    FIREFOX("Firefox", "org.mozilla.firefox", "162.0.2", 139301019L,
+        "https://ftp.mozilla.org/pub/fenix/releases/162.0.2/android/fenix-162.0.2-android-arm64-v8a/fenix-162.0.2.multi.android-arm64-v8a.apk",
+        "1443acb8c0fdb4eb47252d44baf71a9b3fb17506f58bbb731a1d748f60aad13d", "a78b62a5165b4494b2fead9e76a280d22d937fee6251aece599446b2ea319b04");
 
     fun supports(abis: List<String> = Build.SUPPORTED_ABIS.toList()): Boolean =
         "arm64-v8a" in abis || (this == MAPS && "armeabi-v7a" in abis)

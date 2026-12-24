@@ -6,7 +6,6 @@ import android.util.Log
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.arabaos.launcher.MainActivity
-import com.arabaos.launcher.car.Adb
 import com.arabaos.launcher.settings.DashboardMode
 import com.arabaos.launcher.settings.SkyUi
 import org.junit.Test
@@ -25,19 +24,18 @@ class EmbedDeviceTest {
     /** Özelliği bildirmeyen araç: yine denenir, olmazsa nedeni yazılır ve bir daha denenmez. Özellik açıkken atlanır. */
     @Test fun saysWhyWhenTheCarRefuses() {
         if (Embed.declared(inst.targetContext)) return
-        val original = Embed.launch
-        Embed.launch = { _, command -> inst.uiAutomation.executeShellCommand(command); Adb.R.Out("") }
+        val adb = FakeAdb(inst)
         val a = inst.startActivitySync(Intent(inst.targetContext, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
         try {
             check(Embed.usable(inst.targetContext)) { "not tried" }
             SystemClock.sleep(16000)
             inst.runOnMainSync { SkyUi.embeddedNav = app; SkyUi.saveMode(DashboardMode.NAVIGATION) }
-            check(wait(40) { Embed.state(Embed.NAV).value.let { it == Embed.State.Shown || it is Embed.State.Failed } })
+            check(wait(70) { Embed.state(Embed.NAV).value.let { it is Embed.State.Shown || it is Embed.State.Failed } })
             val s = Embed.state(Embed.NAV).value
             Log.i("SKYA_MUSIC", "refused " + s)
             check(s is Embed.State.Failed && s.why == EmbedServer.REFUSED && "ekran 0" in s.detail) { s.toString() }
             check(!Embed.usable(inst.targetContext)) { "would try again" }
-        } finally { inst.runOnMainSync { SkyUi.embeddedNav = null; SkyUi.saveMode(DashboardMode.DRIVING); a.finish() }; Embed.launch = original }
+        } finally { inst.runOnMainSync { SkyUi.embeddedNav = null; SkyUi.saveMode(DashboardMode.DRIVING); a.finish() }; adb.close() }
     }
 
     private fun find(v: android.view.View): android.view.View? = when {
@@ -50,15 +48,14 @@ class EmbedDeviceTest {
         check(Embed.declared(inst.targetContext)) { "feature missing" }
         // Yanlış anahtar reddedilmeli
         check(Embed.connected("yanlis", android.os.Binder()) == null)
-        val original = Embed.launch
-        Embed.launch = { _, command -> inst.uiAutomation.executeShellCommand(command); Adb.R.Out("") }
+        val adb = FakeAdb(inst)
         val a = inst.startActivitySync(Intent(inst.targetContext, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
         try {
             SystemClock.sleep(16000)
             inst.runOnMainSync { SkyUi.embeddedNav = app; SkyUi.saveMode(DashboardMode.NAVIGATION) }
-            check(wait(40) { Embed.state(Embed.NAV).value.let { it == Embed.State.Shown || it is Embed.State.Failed } })
+            check(wait(70) { Embed.state(Embed.NAV).value.let { it is Embed.State.Shown || it is Embed.State.Failed } })
             Log.i("SKYA_MUSIC", "embed " + Embed.state(Embed.NAV).value)
-            check(Embed.state(Embed.NAV).value == Embed.State.Shown) { Embed.state(Embed.NAV).value.toString() }
+            check(Embed.state(Embed.NAV).value is Embed.State.Shown) { Embed.state(Embed.NAV).value.toString() }
             SystemClock.sleep(4000); shot("e1")
             val at = line(app); check("displayId=0" !in at && "displayId=" in at) { at }
             check("displayId=0" in line("com.arabaos.launcher") && "visible=true" in line("com.arabaos.launcher")) { line("com.arabaos.launcher") }
@@ -78,10 +75,28 @@ class EmbedDeviceTest {
             inst.runOnMainSync { SkyUi.saveMode(DashboardMode.MULTIMEDIA) }; SystemClock.sleep(3000)
             check("displayId=0" !in line(app) && line(app).isNotEmpty()) { "left its display " + line(app) }
             inst.runOnMainSync { SkyUi.saveMode(DashboardMode.NAVIGATION) }; SystemClock.sleep(4000); shot("e3")
-            check(Embed.state(Embed.NAV).value == Embed.State.Shown)
+            check(Embed.state(Embed.NAV).value is Embed.State.Shown)
             inst.runOnMainSync { Embed.close(Embed.NAV); SkyUi.embeddedNav = null }
             check(wait(8) { line(app).isEmpty() || "displayId=0" !in line(app) }) { "jumped to the main screen " + line(app) }
             Log.i("SKYA_MUSIC", "embed ok")
-        } finally { inst.runOnMainSync { SkyUi.embeddedNav = null; SkyUi.saveMode(DashboardMode.DRIVING); a.finish() }; Embed.launch = original }
+        } finally { inst.runOnMainSync { SkyUi.embeddedNav = null; SkyUi.saveMode(DashboardMode.DRIVING); a.finish() }; adb.close() }
+    }
+
+    /** Yardımcı başlamazsa kullanılan yol: ekranı SkyView açar, uygulama ADB ile o ekranda başlar */
+    @Test fun ownDisplayWorksWithoutHelper() {
+        check(Embed.declared(inst.targetContext)) { "feature missing" }
+        val adb = FakeAdb(inst); Embed.onlyOwn = true
+        val a = inst.startActivitySync(Intent(inst.targetContext, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        try {
+            SystemClock.sleep(8000)
+            inst.runOnMainSync { SkyUi.embeddedNav = app; SkyUi.saveMode(DashboardMode.NAVIGATION) }
+            check(wait(70) { Embed.state(Embed.NAV).value.let { it is Embed.State.Shown || it is Embed.State.Failed } })
+            val s = Embed.state(Embed.NAV).value; Log.i("SKYA_MUSIC", "own " + s)
+            check(s is Embed.State.Shown) { s.toString() }
+            SystemClock.sleep(4000); shot("e4")
+            check("displayId=0" !in line(app) && "displayId=" in line(app)) { line(app) }
+            inst.runOnMainSync { Embed.close(Embed.NAV); SkyUi.embeddedNav = null }
+            check(wait(8) { line(app).isEmpty() || "displayId=0" !in line(app) }) { "jumped to the main screen " + line(app) }
+        } finally { Embed.onlyOwn = false; inst.runOnMainSync { SkyUi.embeddedNav = null; SkyUi.saveMode(DashboardMode.DRIVING); a.finish() }; adb.close() }
     }
 }

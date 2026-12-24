@@ -44,6 +44,13 @@ internal fun YtMusicPane(modifier: Modifier) {
     val installed = remember(musicApp) { isInstalled(ctx, musicApp) }
     var picking by remember { mutableStateOf(false) }
     if (picking) AppPickerDialog(onPick = { Shortcut.MUSIC.bind(ctx, it); picking = false }, onDismiss = { picking = false })
+    val browser = remember(revision, started) { MusicBrowser.find(ctx) }
+    var signed by remember { mutableStateOf(MusicBrowser.used) }
+    var web by remember { mutableStateOf(false) }
+    if (web && browser != null) {
+        EmbedPane(com.arabaos.launcher.embed.Embed.MUSIC, com.arabaos.launcher.embed.Embed.WEB + browser, modifier) { web = false }
+        return
+    }
     var native by remember { mutableStateOf(false) }
     if (native && installed) {
         EmbedPane(com.arabaos.launcher.embed.Embed.MUSIC, musicApp, modifier) { native = false }
@@ -57,6 +64,15 @@ internal fun YtMusicPane(modifier: Modifier) {
                 TextButton(onClick = { MusicWeb.reload() }) { Text("Yenile") }
                 TextButton(onClick = { MusicWeb.stop() }) { Text("Kapat") }
             }
+            // Google, uygulama içi sayfada oturum açtırmaz; gerçek tarayıcıda açtırır ve oturum orada kalır
+            if (!locked) FilledTonalButton(onClick = {
+                MusicWeb.pause()
+                when {
+                    browser == null -> installRequest.value = com.arabaos.launcher.update.CompanionApp.FIREFOX
+                    signed && com.arabaos.launcher.embed.Embed.usable(ctx) -> web = true
+                    else -> { MusicBrowser.open(ctx); MusicBrowser.used = true; signed = true }
+                }
+            }) { Text(if (signed && browser != null) "Hesabımla aç" else "Oturum aç", maxLines = 1) }
             if (!locked) FilledTonalButton(onClick = {
                 if (installed) MusicWeb.pause()
                 if (installed && com.arabaos.launcher.embed.Embed.usable(ctx)) native = true else openYouTubeMusic(ctx)
@@ -88,7 +104,9 @@ internal fun YtMusicPane(modifier: Modifier) {
                 InfoLine("Seçili müzik uygulaması", remember(revision) { Shortcut.MUSIC.appLabel(ctx) } ?: "YouTube Music")
                 if (!locked) TextButton(onClick = { picking = true }) { Text("Başka müzik uygulaması seç") }
                 InfoLine("Bildirim erişimi", if (MediaRepo.hasPermission(ctx)) "verildi" else "verilmedi (uygulamanın şarkı adı görünmez)")
-                Text("Burada oturum açmadan dinlenir; reklam çıkabilir. Kendi listeleriniz için uygulama gerekir.", fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                InfoLine("Oturum için tarayıcı", remember(browser) { browser?.let { version(it) } } ?: "yok (Oturum aç'a dokununca Firefox kurulur)")
+                if (signed && browser != null && !locked) TextButton(onClick = { MusicBrowser.open(ctx) }) { Text("Oturum sayfasını tam ekran aç") }
+                Text("Kendi listeleriniz için: Oturum aç'a dokunun, açılan tarayıcıda Google hesabınızla girin, SkyView'a dönüp Hesabımla aç'a dokunun. Oturum açmadan da buradan dinlenir; reklam çıkabilir.", fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
     }

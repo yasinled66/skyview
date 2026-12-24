@@ -101,6 +101,15 @@ jobs:
         if: always()
         run: rm -f "$RUNNER_TEMP/skyview.keystore"
 
+  firefox:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: bash tools/verify-firefox.sh
+
   test:
     needs: build
     runs-on: ubuntu-latest
@@ -117,7 +126,7 @@ jobs:
       - uses: reactivecircus/android-emulator-runner@v2
         env:
           API: 28
-          APK: SkyView-0.9.44-a9.apk
+          APK: SkyView-0.9.45-a9.apk
         with:
           api-level: 28
           arch: x86_64
@@ -126,7 +135,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: V44-emulator
+          name: V45-emulator
           path: |
             emu/*.png
             emu/*.txt

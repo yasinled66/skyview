@@ -115,7 +115,7 @@ object MusicWeb {
             }
             override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
                 if (!request.isForMainFrame || inside(request.url.scheme, request.url.host)) return false
-                _notice.value = if (request.url.host == "accounts.google.com") "Google burada oturum açmaya izin vermiyor. Kendi listeleriniz için YouTube Music uygulamasını açın."
+                _notice.value = if (request.url.host == "accounts.google.com") "Google bu alanda oturum açmaya izin vermiyor. Yukarıdaki Oturum aç düğmesine dokunun: tarayıcıda açılır."
                     else "Bu bağlantı oynatıcının içinde açılmaz."
                 return true
             }

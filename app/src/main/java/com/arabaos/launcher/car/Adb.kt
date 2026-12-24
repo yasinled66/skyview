@@ -88,7 +88,18 @@ object Adb {
 
     private val SHA1_PREFIX = byteArrayOf(0x30, 0x21, 0x30, 0x09, 0x06, 0x05, 0x2b, 0x0e, 0x03, 0x02, 0x1a, 0x05, 0x00, 0x04, 0x14)
 
-    fun shell(context: Context, command: String, port: Int = 5555): R {
+    /** Aracın ADB kapısı; testte sahte sunucununki yazılır */
+    @Volatile internal var defaultPort = 5555
+
+    fun shell(context: Context, command: String, port: Int = defaultPort): R = run(context, command, port, 8000, null)
+
+    /**
+     * Uzun süren komut: bağlantı komut bitene kadar açık kalır, çıktı geldikçe [onText]'e verilir. Çağıran iş parçacığını bekletir.
+     * (Komutu arka plana atıp bağlantıyı kapatınca, araç kabuğu onu daha başlamadan sonlandırabiliyor.)
+     */
+    fun hold(context: Context, command: String, onText: (String) -> Unit): R = run(context, command, defaultPort, 0, onText)
+
+    private fun run(context: Context, command: String, port: Int, idleMs: Int, onText: ((String) -> Unit)?): R {
         val sock = Socket()
         try {
             sock.connect(InetSocketAddress("127.0.0.1", port), 1500)
@@ -116,14 +127,14 @@ object Adb {
                 }
             }
             if (!connected) return R.Approval
-            sock.soTimeout = 8000
+            sock.soTimeout = idleMs
             send(out, OPEN, 1, 0, "shell:$command\u0000".toByteArray())
             val sb = StringBuilder(); var rid = 0
             while (true) {
                 val m = try { read(inp) } catch (e: java.io.EOFException) { break }
                 when (m.cmd) {
                     OKAY -> rid = m.a0
-                    WRTE -> { rid = m.a0; sb.append(String(m.data, Charsets.UTF_8)); send(out, OKAY, 1, rid) }
+                    WRTE -> { rid = m.a0; String(m.data, Charsets.UTF_8).let { t -> if (onText != null) onText(t) else sb.append(t) }; send(out, OKAY, 1, rid) }
                     CLSE -> break
                 }
             }

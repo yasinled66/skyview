@@ -10,5 +10,10 @@ class EmbedTextTest {
     @Test fun otherDisplayDoesNotCount() = assertEquals(-1, EmbedText.stackOf(text, "ru.yandex.yandexnavi", 0))
     @Test fun similarNameDoesNotCount() = assertEquals(-1, EmbedText.stackOf(text, "ru.yandex.yandex", 1))
     @Test fun tellsWhichDisplayTheAppIsOn() { assertEquals(1, EmbedText.displayOf(text, "ru.yandex.yandexnavi")); assertEquals(0, EmbedText.displayOf(text, "com.arabaos.launcher")); assertEquals(-1, EmbedText.displayOf(text, "yok")) }
+    @Test fun carAppIsNotStopped() { assertEquals("am start --user 10 --display 3 -f 0x10008000 -n 'com.skycar.airseatassistor/.ui.MainActivity'", EmbedText.start(10, 3, "com.skycar.airseatassistor/.ui.MainActivity", false)) }
+    @Test fun stockInputHasNoDisplay() {
+        assertEquals(false, EmbedText.inputTakesDisplay("Usage: input [<source>] <command> [<arg>...]\n text <string> (Default: touchscreen)"))
+        assertEquals(true, EmbedText.inputTakesDisplay("Usage: input [<source>] [-d DISPLAY_ID] <command> [<arg>...]"))
+    }
     @Test fun brokenTextIsSafe() = assertEquals(-1, EmbedText.stackOf("Stack id=\nx", "a", 0))
 }

@@ -21,15 +21,17 @@ import com.arabaos.launcher.embed.Embed
 /** Gerçek bir uygulamayı bu alanın içinde gösterir; dokunuşlar uygulamaya gider */
 @SuppressLint("ClickableViewAccessibility")
 @Composable
-internal fun EmbedPane(slot: String, pkg: String, modifier: Modifier, onExit: () -> Unit) {
+internal fun EmbedPane(slot: String, pkg: String, modifier: Modifier, bar: Boolean = true, onExit: () -> Unit) {
     val ctx = LocalContext.current
     val state by Embed.state(slot).collectAsStateWithLifecycle()
     var again by remember { mutableIntStateOf(0) }
+    // Tarayıcı ("web:") tam ekranda da aynı adresle açılır
+    fun full() { if (pkg.startsWith(Embed.WEB)) MusicBrowser.open(ctx) else AppRepo.launch(ctx, pkg) }
     Column(modifier) {
-        Row(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surface).padding(horizontal = 8.dp), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-            TextButton(onClick = { Embed.back(slot) }) { Text("Geri", fontSize = 18.sp) }
+        if (bar) Row(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surface).padding(horizontal = 8.dp), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+            TextButton(onClick = { Embed.back(ctx, slot) }) { Text("Geri", fontSize = 18.sp) }
             Spacer(Modifier.weight(1f))
-            TextButton(onClick = { Embed.close(slot); onExit(); AppRepo.launch(ctx, pkg) }) { Text("Tam ekran", fontSize = 18.sp) }
+            TextButton(onClick = { Embed.close(slot); onExit(); full() }) { Text("Tam ekran", fontSize = 18.sp) }
             TextButton(onClick = { Embed.close(slot); onExit() }) { Text("Kapat", fontSize = 18.sp) }
         }
         Box(Modifier.fillMaxWidth().weight(1f)) {
@@ -44,7 +46,7 @@ internal fun EmbedPane(slot: String, pkg: String, modifier: Modifier, onExit: ()
                             override fun onSurfaceTextureDestroyed(t: SurfaceTexture): Boolean { Embed.hide(slot); surface?.release(); surface = null; return true }
                             override fun onSurfaceTextureUpdated(t: SurfaceTexture) {}
                         }
-                        setOnTouchListener { _, e -> Embed.touch(slot, e); true }
+                        setOnTouchListener { _, e -> Embed.touch(c, slot, e); true }
                     }
                 })
             }
@@ -54,9 +56,13 @@ internal fun EmbedPane(slot: String, pkg: String, modifier: Modifier, onExit: ()
                     Text(s.why, fontSize = 16.sp)
                     if (s.detail.isNotBlank()) Text(s.detail, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     FilledTonalButton(onClick = { again++ }) { Text("Yeniden dene") }
-                    FilledTonalButton(onClick = { onExit(); AppRepo.launch(ctx, pkg) }) { Text("Tam ekran aç") }
+                    FilledTonalButton(onClick = { onExit(); full() }) { Text("Tam ekran aç") }
                 }
-                Embed.State.Starting -> Text("Uygulama açılıyor…", Modifier.align(Alignment.Center), fontSize = 18.sp)
+                is Embed.State.Starting -> Column(Modifier.align(Alignment.Center), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                    CircularProgressIndicator()
+                    Text(s.step, fontSize = 18.sp)
+                }
+                is Embed.State.Shown -> if (s.hint.isNotEmpty()) Text(s.hint, Modifier.align(Alignment.BottomCenter).fillMaxWidth().background(MaterialTheme.colorScheme.surface.copy(alpha = 0.92f)).padding(12.dp), fontSize = 15.sp)
                 else -> Unit
             }
         }

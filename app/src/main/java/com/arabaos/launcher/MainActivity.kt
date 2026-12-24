@@ -33,6 +33,11 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        if (requestCode == 41) com.arabaos.launcher.car.VehicleRepo.permissionsChanged()
+    }
+
     override fun onDestroy() { runCatching { unregisterReceiver(screenReceiver) }; super.onDestroy() }
 
     override fun onTrimMemory(level: Int) {
@@ -67,7 +72,11 @@ class MainActivity : ComponentActivity() {
         // Araçta: hız ve batarya okumak için Android izin ister (yalnızca henüz verilmediyse)
         // Bu araç kendini "automotive" olarak bildirmeyebilir; izni yine de iste (tanımlı değilse sistem sessizce reddeder)
         run {
-            val need = listOf("android.car.permission.CAR_SPEED", "android.car.permission.CAR_ENERGY")
+            // Son ikisi yalnızca araç "sorularak verilen izin" diye tanımlıyorsa istenir (yoksa her açılışta boş pencere açılıp kapanır)
+            val asked = listOf("android.car.permission.CAR_CHARGE", "android.car.permission.CAR_DRIVING_ASSISTANCE").filter { p ->
+                runCatching { packageManager.getPermissionInfo(p, 0).protectionLevel and 0xf == android.content.pm.PermissionInfo.PROTECTION_DANGEROUS }.getOrDefault(false)
+            }
+            val need = (listOf("android.car.permission.CAR_SPEED", "android.car.permission.CAR_ENERGY") + asked)
                 .filter { checkSelfPermission(it) != android.content.pm.PackageManager.PERMISSION_GRANTED }
             if (need.isNotEmpty()) requestPermissions(need.toTypedArray(), 41)
         }

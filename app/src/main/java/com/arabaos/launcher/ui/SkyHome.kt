@@ -105,6 +105,18 @@ fun Modifier.skyCard(radius: Dp = 18.dp, selected: Boolean = false): Modifier {
         .border(1.dp, if (selected) SkyCyan else MaterialTheme.colorScheme.outline, shape)
 }
 
+/** Renkli yuvarlak rozet içinde simge: düğmeler uzaktan rengiyle ayırt edilir. Seçiliyken dolu renk olur. */
+@Composable
+internal fun Badge(icon: ImageVector, tint: Color, on: Boolean, box: Dp, label: String? = null) {
+    val dark = androidx.compose.ui.graphics.lerp(tint, Color.Black, 0.28f)
+    Box(
+        Modifier.size(box).clip(RoundedCornerShape(box * 0.34f))
+            .background(if (on) Brush.linearGradient(listOf(tint, dark)) else Brush.linearGradient(listOf(tint.copy(alpha = .30f), tint.copy(alpha = .10f))))
+            .border(1.dp, tint.copy(alpha = if (on) .9f else .35f), RoundedCornerShape(box * 0.34f)),
+        contentAlignment = Alignment.Center,
+    ) { Icon(icon, label, tint = if (on) Color.White else if (ThemeState.night) tint else dark, modifier = Modifier.size(box * 0.66f)) }
+}
+
 // ---------------- Sol menü ----------------
 
 @Composable
@@ -113,10 +125,10 @@ fun NavRail(tab: Tab, onTab: (Tab) -> Unit, listening: Boolean, onMic: () -> Uni
     val media = com.arabaos.launcher.settings.SkyUi.mode == com.arabaos.launcher.settings.DashboardMode.MULTIMEDIA
     Column(modifier.width(78.dp).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(3.dp)) {
         NavItem(Icons.Filled.Home, "Harita", tab == Tab.Map && !media && !radioOpen && !settingsOpen) { com.arabaos.launcher.settings.SkyUi.embeddedNav = null; onTab(Tab.Map) }
-        NavItem(Icons.Filled.Radio, "Radyo", radioOpen && !settingsOpen) { onTab(Tab.Radio) }
-        NavItem(Icons.Filled.MusicNote, "Medya", tab == Tab.Map && media && !settingsOpen) { onTab(Tab.Music) }
-        NavItem(Icons.Filled.PlayArrow, "YT Music", false) { onTab(Tab.Music); openMusicPane(context) }
-        NavItem(Icons.Filled.Map, "Yandex", false) {
+        NavItem(Icons.Filled.Radio, "Radyo", radioOpen && !settingsOpen, Color(0xFFFFA726)) { onTab(Tab.Radio) }
+        NavItem(Icons.Filled.MusicNote, "Medya", tab == Tab.Map && media && !settingsOpen, Color(0xFFAB7BFF)) { onTab(Tab.Music) }
+        NavItem(Icons.Filled.PlayArrow, "YT Music", false, Color(0xFFFF4D4D)) { onTab(Tab.Music); openMusicPane(context) }
+        NavItem(Icons.Filled.Map, "Yandex", com.arabaos.launcher.settings.SkyUi.embeddedNav != null && tab == Tab.Map && !settingsOpen, Color(0xFFFFC928)) {
             // Araç izin veriyorsa gerçek Yandex uygulaması harita alanında açılır; yoksa Yandex haritası, o da yoksa ayrı uygulama
             val real = if (com.arabaos.launcher.embed.Embed.usable(context)) com.arabaos.launcher.apps.SplitLauncher.preferredNav(context, SkyPrefs.navProvider) else null
             if (real != null) {
@@ -131,47 +143,51 @@ fun NavRail(tab: Tab, onTab: (Tab) -> Unit, listening: Boolean, onMic: () -> Uni
         // Yandex'in yanındaki serbest düğme: kullanıcının seçtiği herhangi bir kurulu uygulama
         var picking by remember { mutableStateOf(false) }
         val extra = remember(Shortcut.revision.intValue, tab, settingsOpen) { Shortcut.EXTRA.appLabel(context) }
-        NavItem(if (extra == null) Icons.Filled.Add else Icons.Filled.Star, extra ?: "Ekle", false) { if (extra == null) picking = true else Shortcut.EXTRA.open(context) }
+        NavItem(if (extra == null) Icons.Filled.Add else Icons.Filled.Star, extra ?: "Ekle", false, Color(0xFF4DB6AC)) { if (extra == null) picking = true else Shortcut.EXTRA.open(context) }
         if (picking) AppPickerDialog(onPick = { Shortcut.EXTRA.bind(context, it); picking = false }, onDismiss = { picking = false })
-        NavItem(Icons.Filled.DirectionsCar, "Araç", tab == Tab.Car) { onTab(Tab.Car) }
-        NavItem(Icons.Filled.Apps, "Uygulama", tab == Tab.Apps) { onTab(Tab.Apps) }
-        NavItem(Icons.Filled.Settings, "Ayarlar", settingsOpen, onSettings)
+        NavItem(Icons.Filled.DirectionsCar, "Araç", tab == Tab.Car, Color(0xFF42A5F5)) { onTab(Tab.Car) }
+        NavItem(Icons.Filled.Apps, "Uygulama", tab == Tab.Apps, Color(0xFF66BB6A)) { onTab(Tab.Apps) }
+        NavItem(Icons.Filled.Settings, "Ayarlar", settingsOpen, Color(0xFF90A4AE), onSettings)
         // "Hey SkyView" bekleniyorsa düğmede "Dinliyor" yazar (mikrofon açık olduğu görünsün)
         val wakeOn by com.arabaos.launcher.voice.VoiceController.wakeListening.collectAsStateWithLifecycle()
-        NavItem(if (listening) Icons.Filled.MicOff else Icons.Filled.Mic, if (listening) "Dinliyor" else if (wakeOn) "Hey SkyView" else "Sesli", listening || wakeOn, onMic)
+        NavItem(if (listening) Icons.Filled.MicOff else Icons.Filled.Mic, if (listening) "Dinliyor" else if (wakeOn) "Hey SkyView" else "Sesli", listening || wakeOn, Color(0xFFEC6FA9), onMic)
     }
 }
 
 @Composable
-private fun androidx.compose.foundation.layout.ColumnScope.NavItem(icon: ImageVector, label: String, selected: Boolean, onClick: () -> Unit) {
+private fun androidx.compose.foundation.layout.ColumnScope.NavItem(icon: ImageVector, label: String, selected: Boolean, tint: Color = SkyCyan, onClick: () -> Unit) {
     Column(
         Modifier.fillMaxWidth().weight(1f).then(if (selected) Modifier.skyCard(16.dp, true) else Modifier.clip(RoundedCornerShape(16.dp))).clickable(onClick = onClick).padding(4.dp),
         horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center,
     ) {
-        Icon(icon, label, tint = if (selected) SkyCyan else MaterialTheme.colorScheme.onSurface, modifier = Modifier.size(28.dp))
+        Badge(icon, tint, selected, 34.dp, label)
         Text(label, fontSize = 12.sp, lineHeight = 15.sp, maxLines = 1, color = MaterialTheme.colorScheme.onSurface)
     }
 }
 
 // ---------------- P R N D ----------------
 
-/** PRND göstergesi. Vites okunamıyorsa hiçbir harf yanmaz, "—" yazar (P varsayılmaz). */
+/** Vites renkleri: P mavi, R kırmızı, N sarı, D yeşil */
+internal fun gearColor(g: String) = when (g) { "P" -> Color(0xFF3D8BFF); "R" -> Color(0xFFF44336); "N" -> Color(0xFFFFA000); else -> Color(0xFF2EB872) }
+
+/** PRND göstergesi: seçili vites kendi renginde, büyük ve ışıklı. Vites okunamıyorsa hiçbir harf yanmaz, "—" yazar (P varsayılmaz). */
 @Composable
 fun GearPill(gear: String?, big: Boolean = false) {
     val size = if (big) com.arabaos.launcher.telemetry.DashboardLayout.GEAR_TEXT_SIZE_SP.sp else 16.sp
-    val cell = if (big) 50.dp else 30.dp
+    val cell = if (big) 52.dp else 30.dp
+    val lit by androidx.compose.animation.animateColorAsState(gear?.let(::gearColor) ?: Color.Transparent, label = "vites")
     Row(
-        Modifier.skyCard(24.dp).padding(horizontal = 6.dp, vertical = 4.dp),
+        Modifier.skyCard(24.dp).background(Brush.horizontalGradient(listOf(Color.Transparent, lit.copy(alpha = lit.alpha * .22f), Color.Transparent))).padding(horizontal = 6.dp, vertical = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         listOf("P", "R", "N", "D").forEach { g ->
             val on = g == gear
             Text(
                 g, fontSize = size, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center,
-                color = if (on) OnAccent else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = if (gear == null) 0.35f else 0.6f),
+                color = if (on) Color.White else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = if (gear == null) 0.35f else 0.6f),
                 modifier = Modifier.width(cell).clip(RoundedCornerShape(14.dp))
-                    .background(if (on) Brush.linearGradient(listOf(SkyCyan, SkyCyan)) else Brush.linearGradient(listOf(Color.Transparent, Color.Transparent)))
-                    .padding(vertical = 2.dp),
+                    .background(if (on) Brush.verticalGradient(listOf(lit, androidx.compose.ui.graphics.lerp(lit, Color.Black, .30f))) else Brush.verticalGradient(listOf(Color.Transparent, Color.Transparent)))
+                    .padding(vertical = if (big) 4.dp else 2.dp),
             )
         }
         if (gear == null) Text("—", fontSize = size, fontWeight = FontWeight.Bold, color = SkyWarn,
@@ -209,6 +225,12 @@ fun SocRing(soc: Int?, charging: Boolean, modifier: Modifier = Modifier, plugged
             val tl = Offset((size.width - d) / 2, (size.height - d) / 2)
             val sz = Size(d, d)
             drawArc(Color(0x557696A8), 135f, 270f, false, tl, sz, style = Stroke(w, cap = StrokeCap.Round))
+            // İç ölçek: her %10'da bir çizgi; dolu kısım renkli
+            val r = d / 2 - w * 1.5f; val mid = Offset(this.size.width / 2, this.size.height / 2)
+            for (i in 0..10) {
+                val a = Math.toRadians(135.0 + 27.0 * i); val dx = kotlin.math.cos(a).toFloat(); val dy = kotlin.math.sin(a).toFloat()
+                drawLine(if (soc != null && i <= pct * 10f) color.copy(alpha = .85f) else Color(0x557696A8), mid + Offset(dx * r, dy * r), mid + Offset(dx * (r - w * .7f), dy * (r - w * .7f)), w * .22f, StrokeCap.Round)
+            }
             if (soc != null) {
                 drawArc(color.copy(alpha = 0.13f), 135f, 270f * pct, false, tl, sz, style = Stroke(w * 2f, cap = StrokeCap.Round))
                 drawArc(color, 135f, 270f * pct, false, tl, sz, style = Stroke(w, cap = StrokeCap.Round))
@@ -247,7 +269,7 @@ fun QuickRow(modifier: Modifier = Modifier, rows: Int = 1, narrow: Boolean = fal
     val tiles = mutableListOf<@Composable (Modifier) -> Unit>()
     run {
         val hid = SkyPrefs.hiddenQuick
-        if ("trunk" !in hid) tiles += { w -> MenuTile(Icons.Filled.Luggage, "Bagaj", w, listOf("Bagajı aç" to { send(CarCommand.TrunkOpen) }, "Bagajı kapat" to { send(CarCommand.TrunkClose) })) }
+        if ("trunk" !in hid) tiles += { w -> MenuTile(Icons.Filled.Luggage, "Bagaj", w, listOf("Bagajı aç" to { send(CarCommand.TrunkOpen) }, "Bagajı kapat" to { send(CarCommand.TrunkClose) }), tint = Color(0xFFFFA726)) }
         if ("ac" !in hid) tiles += { w -> QTile(Icons.Filled.Air, "Klima", w, on = cl?.power == true) { send(CarCommand.AcPower(cl?.power != true)) } }
         if ("seatheat" !in hid) tiles += { w -> MenuTile(Icons.Filled.Whatshot, "Koltuk Isıtma", w, listOf(
             "Sürücü ısıtma aç" to { send(CarCommand.Seat(true, true, 1)) }, "Sürücü ısıtma kapat" to { send(CarCommand.Seat(true, true, 0)) },
@@ -257,19 +279,13 @@ fun QuickRow(modifier: Modifier = Modifier, rows: Int = 1, narrow: Boolean = fal
             "Sürücü soğutma aç" to { send(CarCommand.Seat(true, false, 1)) }, "Sürücü soğutma kapat" to { send(CarCommand.Seat(true, false, 0)) },
             "Yolcu soğutma aç" to { send(CarCommand.Seat(false, false, 1)) }, "Yolcu soğutma kapat" to { send(CarCommand.Seat(false, false, 0)) },
         ), tint = SkyCyan) }
-        if ("seat" !in hid) tiles += { w -> MenuTile(Icons.Filled.EventSeat, "Koltuk Ayarı", w, listOf(true to "Sürücü", false to "Yolcu").flatMap { (d, who) ->
-            listOf(
-                "$who ileri" to { send(CarCommand.SeatMove(d, 0, true)) }, "$who geri" to { send(CarCommand.SeatMove(d, 0, false)) },
-                "$who yukarı" to { send(CarCommand.SeatMove(d, 1, true)) }, "$who aşağı" to { send(CarCommand.SeatMove(d, 1, false)) },
-                "$who sırt öne" to { send(CarCommand.SeatMove(d, 2, true)) }, "$who sırt geri" to { send(CarCommand.SeatMove(d, 2, false)) },
-            )
-        }) }
-        if ("recirc" !in hid) tiles += { w -> QTile(Icons.Filled.Autorenew, "Sirkülasyon", w) { send(CarCommand.FreshAir) } }
+        if ("seat" !in hid) tiles += { w -> QTile(Icons.Filled.EventSeat, "Koltuk Ayarı", w, tint = Color(0xFFAB7BFF)) { CarBridge.openSeat(ctx) } }
+        if ("recirc" !in hid) tiles += { w -> QTile(Icons.Filled.Autorenew, "Sirkülasyon", w, tint = Color(0xFF4DB6AC)) { send(CarCommand.FreshAir) } }
         if ("regen" !in hid) tiles += { w -> MenuTile(Icons.Filled.Eco, "Rejen", w, listOf(0, 25, 50, 75, 100).map { l -> "Rejen $l" to { send(CarCommand.Regen(l)) } }, tint = SkyGreen) }
         if ("outlet" !in hid) tiles += { w ->
             // Yeşil yalnızca aracın kendi düğmesinden "açık" okunduysa
             val outlet by CarBridge.outlet.collectAsStateWithLifecycle()
-            QTile(Icons.Filled.Power, if (outlet == true) "220 V açık" else "220 V", w, on = outlet == true, tint = if (outlet == true) SkyGreen else SkyCyan) { send(CarCommand.Outlet220V) }
+            QTile(Icons.Filled.Power, if (outlet == true) "220 V açık" else "220 V", w, on = outlet == true, tint = if (outlet == true) SkyGreen else Color(0xFFFFC928)) { send(CarCommand.Outlet220V) }
         }
     }
     val perRow = ((tiles.size + rows - 1) / rows).coerceAtLeast(1)
@@ -293,7 +309,7 @@ private fun QTile(icon: ImageVector, label: String, modifier: Modifier, on: Bool
     if (LocalCompactTile.current) {
         Row(modifier.fillMaxHeight().skyCard(12.dp, on).clickable(onClick = onClick).padding(horizontal = 6.dp),
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center) {
-            Icon(icon, null, tint = tint, modifier = Modifier.size(22.dp))
+            Badge(icon, tint, on, 28.dp)
             Text(" " + label, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
         return
@@ -303,7 +319,7 @@ private fun QTile(icon: ImageVector, label: String, modifier: Modifier, on: Bool
         horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center,
     ) {
         val narrow = LocalNarrowTile.current
-        Icon(icon, null, tint = tint, modifier = Modifier.size(if (narrow) 26.dp else 28.dp))
+        Badge(icon, tint, on, if (narrow) 34.dp else 36.dp)
         Text(label, fontSize = if (narrow) 11.sp else 14.sp, lineHeight = if (narrow) 13.sp else 18.sp, maxLines = if (narrow) 2 else 1,
             textAlign = TextAlign.Center, overflow = TextOverflow.Ellipsis)
     }

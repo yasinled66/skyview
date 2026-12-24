@@ -4,6 +4,17 @@
 - Genel kaynak paketinde kisisel acilis fotografi yerine SkyView logosu ve standart emulator sertifika ayarlari kullanilir.
 - Fiziksel ET5 testi ve yayin APK dogrulamasi bekliyor.
 
+## 0.9.45 (build 55) – vites, bagaj, koltuk ve içeride açılan uygulamalar
+- Vites, batarya, menzil ve kilometre: araç kendini "Toy Vehicle" diye tanıtsa da üreticinin kendi verisi (0x11400460, 0x1160031B, 0x11600333, km sayacı) gerçek sayılır ve gösterilir. Standart sabit değerler TEST olarak kalır. Vites ADB üzerinden yaklaşık 1,5 saniyede bir okunur.
+- Batarya (CAR_CHARGE) ve sürüş verisi (CAR_DRIVING_ASSISTANCE) izinleri eklendi; yalnızca okunur.
+- Bagaj: "Toy Vehicle" adı yüzünden hep engelleniyordu. Artık üreticinin vites verisi P ve hız 0 ise çalışır; çalışmazsa nedeni yazar.
+- Koltuk ayarı: aracın kendi koltuk ekranı SkyView'un içinde açılır, düğmeleri parmakla basılı tutulur. P'den çıkınca kapanır. SkyView koltuğa komut göndermez.
+- "Yardımcı başlamadı": yardımcı arka plana atılmıyor, ADB bağlantısı açık tutuluyor; 45 saniye beklenir ve aşaması yazılır. Yine olmazsa ikinci yöntem denenir.
+- Yandex haritası: araç ekranına uygun çizim yöntemi (TextureView). Harita gelmez ya da siyah kalırsa SkyView haritasına geçilir, nedeni ve "Yeniden dene" görünür.
+- YouTube Music oturumu: "Oturum aç", gerçek tarayıcıda (yoksa Mozilla'nın sunucusundan kurulan Firefox) açılır. Şifre SkyView'a girilmez.
+- Görünüm: renkli vites şeridi, renkli simge rozetleri, ölçekli batarya halkası.
+- Gerçek araçta denenmedi.
+
 ## 0.9.44 (build 54) – vites göstergesi ve gömme denemesi
 - P-R-N-D göstergesi üreticinin vites verisini (0x11400460) okur. Standart vites verisi bu araçta hep P kalıyordu. Yalnızca okuma yapılır.
 - Yandex ve müzik uygulaması, araç "ikinci ekran" özelliğini bildirmese de bir kez içeride açılmayı dener. Olmazsa nedeni ve aracın yanıtı ekranda yazar.

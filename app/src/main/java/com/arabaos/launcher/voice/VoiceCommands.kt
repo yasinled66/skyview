@@ -123,7 +123,7 @@ object VoiceCommands {
 
     private fun chargeReply(): String {
         val v = com.arabaos.launcher.car.VehicleRepo.state.value
-        notReal(v)?.let { return it }
+        notReal(v, "soc")?.let { return it }
         val soc = v.socPct ?: return "Batarya yüzdesi araçtan okunamıyor"
         val chg = when { (v.chargeKw ?: 0f) > 0.1f -> ", şarj oluyor"; v.chargePortConnected == true -> ", kablo takılı"; else -> "" }
         val r = v.rangeKm?.let { if (v.rangeEstimated) ", tahmini menzil yaklaşık $it kilometre" else ", menzil $it kilometre" } ?: ""
@@ -131,7 +131,7 @@ object VoiceCommands {
     }
 
     /** Test ya da eski veri gerçek değer gibi söylenmez */
-    private fun notReal(v: com.arabaos.launcher.car.VehicleRepo.Vehicle): String? = when (com.arabaos.launcher.car.VehicleRepo.dataStatus(v)) {
+    private fun notReal(v: com.arabaos.launcher.car.VehicleRepo.Vehicle, field: String): String? = when (com.arabaos.launcher.car.VehicleRepo.statusOf(v, field)) {
         com.arabaos.launcher.telemetry.DataStatus.SIMULATED -> "Gelen veri test verisi, gerçek araç verisi değil"
         com.arabaos.launcher.telemetry.DataStatus.STALE -> "Araç verisi güncel değil"
         else -> null
@@ -139,7 +139,7 @@ object VoiceCommands {
 
     private fun rangeReply(): String {
         val v = com.arabaos.launcher.car.VehicleRepo.state.value
-        notReal(v)?.let { return it }
+        notReal(v, "range")?.let { return it }
         val r = v.rangeKm ?: return "Menzil araçtan okunamıyor"
         return if (v.rangeEstimated) "Tahmini menzil yaklaşık $r kilometre, araç menzili okunamadı" else "Menzil $r kilometre"
     }

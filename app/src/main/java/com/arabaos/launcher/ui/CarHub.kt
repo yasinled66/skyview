@@ -141,7 +141,7 @@ fun TelemetryScreen() {
     val age = remember(tick, v) { VehicleRepo.ageSec(v) }
     val stale = remember(tick, v) { VehicleRepo.stale(v) }
     val st = remember(tick, v) { VehicleRepo.dataStatus(v) }
-    fun d(x: String?) = x?.takeIf { Layout.showsValue(st) }?.let { Layout.displayValue(it, st) }
+    fun d(x: String?, field: String = "") = VehicleRepo.statusOf(v, field, st).let { s -> x?.takeIf { Layout.showsValue(s) }?.let { Layout.displayValue(it, s) } }
     val src = when {
         v.status != "ok" -> "veri yok"
         v.source == "adb" -> "ADB (salt okunur)"
@@ -159,17 +159,17 @@ fun TelemetryScreen() {
         )
         SourceCheckCard(v, st)
         Section("Batarya ve sürüş") {
-            ValueRow("Batarya yüzdesi", d(v.socPct?.let { "%$it" }), src)
-            ValueRow("Menzil (araçtan)", d(v.rangeKm?.takeIf { !v.rangeEstimated }?.let { "$it km" }),
+            ValueRow("Batarya yüzdesi", d(v.socPct?.let { "%$it" }, "soc"), src)
+            ValueRow("Menzil (araçtan)", d(v.rangeKm?.takeIf { !v.rangeEstimated }?.let { "$it km" }, "range"),
                 if (v.rangeEstimated) "araç menzili okunamadı; tahmini ≈${v.rangeKm} km yalnızca ana ekranda" else src)
             ValueRow("Anlık batarya gücü", d(v.chargeKw?.let { String.format(TR, "%.1f kW", it) }), "EV_BATTERY_INSTANTANEOUS_CHARGE_RATE")
             ValueRow("Şarj durumu", d(when { (v.chargeKw ?: 0f) > 0.1f -> "şarj oluyor"; v.chargePortConnected == true -> "kablo takılı"; v.chargePortConnected == false -> "kablo takılı değil"; else -> null }), src)
-            ValueRow("Vites", Layout.displayGear(v.gear, st, v.speedKmh), "ham: ${VehicleRepo.lastGearRaw}")
+            ValueRow("Vites", Layout.displayGear(v.gear, VehicleRepo.statusOf(v, "gear", st), v.speedKmh), "ham: ${VehicleRepo.lastGearRaw}")
             ValueRow("Hız (araç)", d(v.speedKmh?.let { "$it km/sa" }), src)
-            ValueRow("Toplam km", d(v.odometerKm?.let { "$it km" }), src)
+            ValueRow("Toplam km", d(v.odometerKm?.let { "$it km" }, "km"), src)
             ValueRow("Dış sıcaklık", d(v.outsideC?.let { String.format(TR, "%.1f °C", it) }), src)
         }
-        if (st == com.arabaos.launcher.telemetry.DataStatus.LIVE) GearCalibration(v.gear)
+        if (st == com.arabaos.launcher.telemetry.DataStatus.LIVE || "gear" in v.real) GearCalibration(v.gear)
         else Text("Vites kalibrasyonu için doğrulanmış canlı araç verisi gerekli.")
         SensorTable()
         Section("Ayrıntılı değerler") {
@@ -400,16 +400,16 @@ fun VehicleViewScreen() {
     val tick = rememberTick()
     val st = remember(tick, v) { VehicleRepo.dataStatus(v) }
     val shows = Layout.showsValue(st)
-    fun d(x: String?) = x?.takeIf { shows }?.let { Layout.displayValue(it, st) } ?: "okunamıyor"
+    fun d(x: String?, field: String = "") = x?.takeIf { shows }?.let { Layout.displayValue(it, VehicleRepo.statusOf(v, field, st)) } ?: "okunamıyor"
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp), horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Text("Skywell ET5", fontSize = 22.sp)
         Image(painterResource(R.drawable.car_side), "Skywell ET5", Modifier.fillMaxWidth(0.7f).height(300.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(24.dp), verticalAlignment = Alignment.CenterVertically) {
-            SocRing(v.socPct.takeIf { shows }, shows && (v.chargeKw ?: 0f) > 0.1f, Modifier.size(170.dp), shows && v.chargePortConnected == true, st)
+            SocRing(v.socPct.takeIf { shows }, shows && (v.chargeKw ?: 0f) > 0.1f, Modifier.size(170.dp), shows && v.chargePortConnected == true, VehicleRepo.statusOf(v, "soc", st))
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text("Menzil: " + d(v.rangeKm?.let { if (v.rangeEstimated) "≈$it km (tahmini)" else "$it km" }), fontSize = 20.sp)
-                Text("Toplam: " + d(v.odometerKm?.let { "$it km" }), fontSize = 20.sp)
+                Text("Menzil: " + d(v.rangeKm?.let { if (v.rangeEstimated) "≈$it km (tahmini)" else "$it km" }, "range"), fontSize = 20.sp)
+                Text("Toplam: " + d(v.odometerKm?.let { "$it km" }, "km"), fontSize = 20.sp)
                 Text("Dış sıcaklık: " + d(v.outsideC?.let { String.format(TR, "%.1f °C", it) }), fontSize = 20.sp)
                 Text("Kapı / cam / bagaj durumu: okunamıyor (araç standart arayüzden vermiyor)", fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }

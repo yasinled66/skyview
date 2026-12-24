@@ -62,6 +62,7 @@ object LiveDiag {
         "android.car.permission.CAR_SPEED", "android.car.permission.CAR_ENERGY",
         "android.car.permission.CAR_POWERTRAIN", "android.car.permission.CAR_INFO",
         "android.car.permission.CAR_ENERGY_PORTS", "android.car.permission.CAR_EXTERIOR_ENVIRONMENT",
+        "android.car.permission.CAR_CHARGE", "android.car.permission.CAR_DRIVING_ASSISTANCE",
     )
 
     @Volatile private var car: Any? = null

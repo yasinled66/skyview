@@ -39,9 +39,10 @@ internal fun NativeInstallDialog() {
         moving -> "Kurulum için aracı park edin."
         alternative -> "Bu Navigasyon paketi 64 bit ARM gerektiriyor. Bu araçta Yandex Haritalar ile rota açabilirsiniz."
         !supported -> "Bu APK aracın işlemcisine uygun değil. Desteklenen işlemciler: " + android.os.Build.SUPPORTED_ABIS.joinToString()
-        else -> "Aptoide üzerinden " + item.version + " sürümü indirilecek (" + (item.size + 999999) / 1000000 + " MB). " +
+        else -> (if (item == CompanionApp.FIREFOX) "Mozilla'nın kendi sunucusundan " else "Aptoide üzerinden ") + item.version + " sürümü indirilecek (" + (item.size + 999999) / 1000000 + " MB). " +
             "Dosya özeti, paket adı ve yayıncı imzası doğrulanacak. Kurulumu Android ekranında onaylayın.\n\n" +
-            if (item == CompanionApp.MUSIC) "Oturum açma ve oynatma için Google Play Hizmetleri gerekebilir."
+            if (item == CompanionApp.FIREFOX) "Kurulduktan sonra yeniden Oturum aç'a dokunun; YouTube Music tarayıcıda açılır ve Google hesabınızla girebilirsiniz."
+            else if (item == CompanionApp.MUSIC) "Oturum açma ve oynatma için Google Play Hizmetleri gerekebilir."
             else "Kurulumdan sonra rotalar bu uygulamada açılacak. Gömülü harita ayarınız değişmez."
     }
     AlertDialog(

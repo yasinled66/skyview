@@ -117,6 +117,9 @@ object GearMap {
         }
     }
 
+    /** Üreticinin kendi vites verisinden son 10 sn'de okunan harf; standart (bu araçta takılı) veriler sayılmaz */
+    fun maker(): String? = lvl.takeIf { r -> r.ageSec()?.let { it in 0..10 } == true }?.let { letter(LEVEL, it.value) }
+
     fun rawText(): String {
         fun f(r: Raw) = r.value?.let { "$it (${r.via}, ${r.ageSec()} sn önce)" } ?: "yok"
         return "üretici=${f(lvl)} gerçek=${f(cur)} seçilen=${f(sel)} hız=${speedKmh ?: "yok"}"

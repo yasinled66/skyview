@@ -173,7 +173,7 @@ fun TopBar(tab: Tab, onTab: (Tab) -> Unit, showGear: Boolean = true, onMode: (co
         }
         // Vites normalde sol panelde büyük gösterilir; panel kapalıyken burada, durum yazılarının yerinde
         if (showGear) GearPill(com.arabaos.launcher.telemetry.DashboardLayout.displayGear(veh.gear,
-            vehicleStatus(veh),
+            com.arabaos.launcher.car.VehicleRepo.statusOf(veh, "gear", vehicleStatus(veh)),
             maxOf(com.arabaos.launcher.drive.SpeedRepo.state.collectAsStateWithLifecycle().value.kmh ?: 0, veh.speedKmh ?: 0)))
         else StatusStrip(veh)
     }

@@ -46,6 +46,7 @@ public final class EmbedServer extends Binder {
     public static void main(String[] args) {
         try {
             int uid = Integer.parseInt(args[0]);
+            System.out.println("asama: yardimci calisti");
             Looper.prepareMainLooper();
             Class<?> at = Class.forName("android.app.ActivityThread");
             Context system = (Context) at.getMethod("getSystemContext").invoke(at.getMethod("systemMain").invoke(null));
@@ -56,13 +57,17 @@ public final class EmbedServer extends Binder {
             Constructor<DisplayManager> k = DisplayManager.class.getDeclaredConstructor(Context.class);
             k.setAccessible(true);
             Object input = Class.forName("android.hardware.input.InputManager").getMethod("getInstance").invoke(null);
+            System.out.println("asama: sistem hazir");
             EmbedServer server = new EmbedServer(uid, k.newInstance(shell), input);
             IBinder app = hello(args[1], args[2], uid / 100000, server);
-            if (app == null) { android.util.Log.e("SKYA_EMBED", "SkyView yanıt vermedi (kullanıcı " + uid / 100000 + ")"); System.exit(2); return; }
+            if (app == null) { android.util.Log.e("SKYA_EMBED", "SkyView yanıt vermedi (kullanıcı " + uid / 100000 + ")"); System.out.println("asama: SkyView yanit vermedi"); System.exit(2); return; }
             app.linkToDeath(() -> System.exit(0), 0);
+            System.out.println("asama: baglandi");
             Looper.loop();
         } catch (Throwable e) {
             android.util.Log.e("SKYA_EMBED", "yardımcı başlamadı", e);
+            Throwable c = e; while (c.getCause() != null) c = c.getCause();
+            System.out.println("hata: " + c);
             System.exit(1);
         }
     }
@@ -138,7 +143,7 @@ public final class EmbedServer extends Binder {
                     return true;
                 }
                 case CLOSE: {
-                    synchronized (slots) { Slot x = slots.remove(name); if (x != null) x.display.release(); }
+                    synchronized (slots) { Slot x = slots.remove(name); if (x != null) { cancel(x); x.display.release(); } }
                     out.writeNoException();
                     return true;
                 }
@@ -151,7 +156,18 @@ public final class EmbedServer extends Binder {
         } finally { Binder.restoreCallingIdentity(id); }
     }
 
-    private String open(String name, String component, int w, int h, int dpi, Surface s) throws Exception {
+    /** Basılı kalmış parmak varsa uygulamaya "vazgeçildi" der (ör. koltuk düğmesi basılıyken alan kapanırsa) */
+    private static void cancel(Slot x) {
+        try {
+            long t = android.os.SystemClock.uptimeMillis();
+            MotionEvent e = MotionEvent.obtain(t, t, MotionEvent.ACTION_CANCEL, 0f, 0f, 0); e.setSource(InputDevice.SOURCE_TOUCHSCREEN);
+            x.forwarder.getClass().getMethod("forwardEvent", InputEvent.class).invoke(x.forwarder, e); e.recycle(); Thread.sleep(60);
+        } catch (Exception e) { android.util.Log.w("SKYA_EMBED", "iptal iletilemedi", e); }
+    }
+
+    private String open(String name, String target, int w, int h, int dpi, Surface s) throws Exception {
+        boolean web = target.endsWith(EmbedText.WEB); // tarayıcı, yalnızca YouTube Music adresiyle açılır
+        String component = web ? target.substring(0, target.length() - EmbedText.WEB.length()) : target;
         if (!component.matches("[A-Za-z0-9_.$]+/[A-Za-z0-9_.$]+")) return "Uygulama adı geçersiz";
         String pkg = component.substring(0, component.indexOf('/'));
         Slot x;
@@ -170,11 +186,12 @@ public final class EmbedServer extends Binder {
         if (stackOf(pkg, display) >= 0) return "";
         // Ana ekranda açık kalan kopya sanal ekrana taşınmaz; önce kapatılır
         int user = client / 100000; // araç, sürücüyü 0 dışında bir kullanıcıyla çalıştırabilir
-        String start = "am start --user " + user + " --display " + display + " -f 0x10000000 -n '" + component + "'", started = "";
+        boolean vendor = EmbedText.vendor(pkg);
+        String start = EmbedText.start(user, display, component, web), started = "";
         // Önce kabuk yetkisiyle; olmazsa ve araçta hazır "su" varsa yalnızca bu açma komutu onunla yinelenir
         for (String as : new String[]{"", "su 0 "}) {
             if (!as.isEmpty() && sh("command -v su").trim().isEmpty()) { started += " · araçta su yok"; break; }
-            sh("am force-stop --user " + user + " " + pkg);
+            if (!vendor && !web) sh("am force-stop --user " + user + " " + pkg);
             started += (as.isEmpty() ? "kabuk: " : " · su: ") + sh((as.isEmpty() ? "" : "timeout 8 ") + as + start).trim();
             for (int i = 0; i < 20; i++) { Thread.sleep(400); if (stackOf(pkg, display) >= 0) { android.util.Log.i("SKYA_EMBED", "açıldı: " + (as.isEmpty() ? "kabuk" : "su")); return ""; } }
         }

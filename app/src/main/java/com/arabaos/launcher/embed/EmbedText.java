@@ -3,6 +3,18 @@ package com.arabaos.launcher.embed;
 /** Android 9 "am stack list" çıktısından uygulamanın hangi ekranda olduğunu okur (saf fonksiyon, test edilir) */
 final class EmbedText {
     private EmbedText() {}
+    /** Bileşen adının sonundaki işaret: tarayıcı YouTube Music adresiyle açılsın */
+    static final String WEB = "|muzik";
+    /** Aracın kendi uygulaması zorla durdurulmaz (arka plandaki işi bozulmasın) */
+    static boolean vendor(String pkg) { return pkg.equals("com.skycar.airseatassistor"); }
+    /** Uygulamayı verilen ekranda açan komut. Zorla durdurulmayanlar temiz görevle (CLEAR_TASK) açılır. */
+    static String start(int user, int display, String component, boolean web) {
+        String pkg = component.substring(0, component.indexOf('/'));
+        return "am start --user " + user + " --display " + display + " -f " + (vendor(pkg) || web ? "0x10008000" : "0x10000000")
+            + (web ? " -a android.intent.action.VIEW -d https://music.youtube.com" : "") + " -n '" + component + "'";
+    }
+    /** "input" komutu ekran numarası kabul ediyor mu (Android 9'un kendisinde yok, bazı araç yazılımlarında var) */
+    static boolean inputTakesDisplay(String usage) { return java.util.regex.Pattern.compile("(^|[\\s\\[])-d\\s*[<\\[]?\\s*(DISPLAY|display)").matcher(usage).find(); }
     /** Uygulamanın bulunduğu ekran; açık değilse -1 */
     static int displayOf(String text, String pkg) {
         for (String l : text.split("\n")) {

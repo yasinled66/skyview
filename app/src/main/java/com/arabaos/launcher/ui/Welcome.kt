@@ -68,7 +68,7 @@ internal fun SkyViewSplash(finish: () -> Unit) {
     val gps by SpeedRepo.position.collectAsState()
     val vehicle by VehicleRepo.state.collectAsState()
     val status = VehicleRepo.dataStatus(vehicle)
-    val gear = DashboardLayout.displayGear(vehicle.gear, status, vehicle.speedKmh)
+    val gear = DashboardLayout.displayGear(vehicle.gear, VehicleRepo.statusOf(vehicle, "gear", status), vehicle.speedKmh)
     val speed = gps?.takeIf { it.hasSpeed() && android.os.SystemClock.elapsedRealtimeNanos() - it.elapsedRealtimeNanos in 0L..3000000000L }?.speed
     val moving = (speed ?: 0f) > 0.3f || gear in listOf("D", "R") ||
         (status == com.arabaos.launcher.telemetry.DataStatus.LIVE && (vehicle.speedKmh ?: 0) > 0)

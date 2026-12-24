@@ -193,7 +193,8 @@ fun AppRoot() {
                             // Karşılama videosu oynarken harita başlatılmaz
                             val embedded = SkyUi.embeddedNav
                             if (!welcome) { if (embedded != null) EmbedPane(com.arabaos.launcher.embed.Embed.NAV, embedded, Modifier.fillMaxSize()) { SkyUi.embeddedNav = null }
-                            else if (SkyPrefs.mapEngine == "yandex" && SkyPrefs.yandexKey.isNotBlank()) YandexMapScreen() else MapScreen(showSpeed = !showDashboard || full) }
+                            else if (SkyPrefs.mapEngine == "yandex" && SkyPrefs.yandexKey.isNotBlank()) YandexMapFailure.current().let { why -> if (why == null) YandexMapScreen() else { MapScreen(showSpeed = !showDashboard || full); YandexFailureCard(why, Modifier.align(Alignment.TopStart).padding(start = 84.dp, top = 12.dp)) } }
+                            else MapScreen(showSpeed = !showDashboard || full) }
                             if (mode == DashboardMode.NAVIGATION) {
                                 Row(Modifier.align(Alignment.TopEnd).padding(top = if (full) 100.dp else if (embedded != null) 64.dp else 12.dp, end = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                     SquareButton(if (full) Icons.Filled.FullscreenExit else Icons.Filled.Fullscreen, if (full) "Tam ekrandan çık" else "Haritayı tam ekran yap") { SkyUi.mapFull = !SkyUi.mapFull; if (SkyUi.mapFull) { settingsOpen = false; radioOpen = false } }
@@ -207,6 +208,7 @@ fun AppRoot() {
                         Tab.Apps -> Panel { AppsScreen() }
                         Tab.Car -> Panel { CarHub() }
                     }
+                    if (SkyUi.seatPane) SeatPane(Modifier.fillMaxSize()) { SkyUi.seatPane = false }
                     VoiceOverlay(Modifier.align(Alignment.TopCenter).padding(16.dp))
                     CarNotice(Modifier.align(Alignment.BottomCenter).padding(16.dp))
                     com.arabaos.launcher.phone.CallOverlay(Modifier.align(Alignment.Center))

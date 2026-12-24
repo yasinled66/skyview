@@ -143,6 +143,8 @@ fun DashboardPanel(modifier: Modifier = Modifier) {
         val hide = SkyPrefs.hiddenPanel
         val plugged = veh.chargePortConnected == true
         val st = vehicleStatus(veh)
+        val socSt = VehicleRepo.statusOf(veh, "soc", st); val rangeSt = VehicleRepo.statusOf(veh, "range", st)
+        val gearSt = VehicleRepo.statusOf(veh, "gear", st)
         val shows = Layout.showsValue(st)
         // Hız ve hız sınırı (GPS)
         if ("speed" !in hide) Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
@@ -155,10 +157,10 @@ fun DashboardPanel(modifier: Modifier = Modifier) {
             Spacer(Modifier.weight(1f))
             LimitSign(speed.limit, 48)
         }
-        val gear = Layout.displayGear(veh.gear, st, maxOf(speed.kmh ?: 0, veh.speedKmh ?: 0))
+        val gear = Layout.displayGear(veh.gear, gearSt, maxOf(speed.kmh ?: 0, veh.speedKmh ?: 0))
         GearPill(gear, big = true)
-        if (gear == null) Text("Vites okunamadı" + if (st == Status.LIVE) "" else " · " + Layout.statusLabel(st),
-            fontSize = 11.sp, color = statusColor(st))
+        if (gear == null) Text("Vites okunamadı" + if (VehicleRepo.adbStatus == "bağlı") "" else " · araç ADB bağlantısı: " + VehicleRepo.adbStatus,
+            fontSize = 11.sp, color = SkyWarn)
         Column(Modifier.fillMaxWidth().weight(1f).verticalScroll(rememberScrollState()),
             horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)) {
         val car: @Composable (Modifier) -> Unit = { m -> Box(
@@ -172,7 +174,7 @@ fun DashboardPanel(modifier: Modifier = Modifier) {
             }
             Image(image, "Araç", Modifier.fillMaxSize(), contentScale = ContentScale.Fit)
         } }
-        val ring: @Composable () -> Unit = { SocRing(veh.socPct.takeIf { shows }, charging && shows, Modifier.size(138.dp), plugged && shows, st) }
+        val ring: @Composable () -> Unit = { SocRing(veh.socPct.takeIf { shows }, charging && shows, Modifier.size(138.dp), plugged && shows, socSt) }
         // Geniş panelde (harita ekranı) araç ve batarya yan yana, dar panelde alt alta
         androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxWidth()) {
             if (maxWidth >= 318.dp) Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center) {
@@ -189,7 +191,7 @@ fun DashboardPanel(modifier: Modifier = Modifier) {
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Icon(Icons.Filled.Route, null, tint = SkyCyan, modifier = Modifier.size(22.dp))
             Text(if (veh.rangeEstimated) "Tahmini menzil" else "Kalan menzil", Modifier.weight(1f), fontSize = 14.sp, maxLines = 1)
-            Text(Layout.displayValue(veh.rangeKm?.let { if (veh.rangeEstimated) "≈$it km" else "$it km" }, st), fontSize = 24.sp, fontWeight = FontWeight.Bold, color = SkyCyan, maxLines = 1)
+            Text(Layout.displayValue(veh.rangeKm?.let { if (veh.rangeEstimated) "≈$it km" else "$it km" }, rangeSt), fontSize = 24.sp, fontWeight = FontWeight.Bold, color = SkyCyan, maxLines = 1)
         }
         if (plugged && !charging && shows) Text("Şarj kablosu takılı", fontSize = 13.sp)
         // Şarj bilgileri: yalnızca okunan değerler
@@ -204,7 +206,7 @@ fun DashboardPanel(modifier: Modifier = Modifier) {
         if ("trip" !in hide) Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             Tile("TRIP A", km(trip.tripAKm), Modifier.weight(1f), onReset = TripRepo::resetA)
             Tile("TRIP B", km(trip.tripBKm), Modifier.weight(1f), onReset = TripRepo::resetB)
-            Tile("TOPLAM", Layout.displayValue(veh.odometerKm?.let { "%,d km".format(it).replace(',', '.') }, st), Modifier.weight(1f))
+            Tile("TOPLAM", Layout.displayValue(veh.odometerKm?.let { "%,d km".format(it).replace(',', '.') }, VehicleRepo.statusOf(veh, "km", st)), Modifier.weight(1f))
         }
         // Araç saati yanlışsa uyarı
         if (java.util.Calendar.getInstance().get(java.util.Calendar.YEAR) < 2025) {
@@ -215,7 +217,8 @@ fun DashboardPanel(modifier: Modifier = Modifier) {
             ClockFixOffer()
         }
         Text("Araç verisi: " + Layout.statusLabel(st), fontSize = 12.sp, fontWeight = FontWeight.Bold, color = statusColor(st))
-        if (st == Status.SIMULATED) Text("Kaynak test aracı (Toy Vehicle): değerler gerçek araç verisi değildir", fontSize = 12.sp, color = statusColor(st), textAlign = TextAlign.Center)
+        if (st == Status.SIMULATED) Text(if (veh.real.isEmpty()) "Kaynak test aracı (Toy Vehicle): değerler gerçek araç verisi değildir"
+            else "Vites, batarya gibi işaretsiz değerler üreticinin kendi verisidir; (TEST) yazanlar gerçek değildir", fontSize = 12.sp, color = statusColor(st), textAlign = TextAlign.Center)
         if (veh.status != "ok") Text(
             when (veh.status) {
                 "bekliyor" -> "Araç verisi: ilk okuma bekleniyor"

@@ -137,9 +137,9 @@ fun NavVehicleColumn(modifier: Modifier, onDriving: () -> Unit) {
             }
             if (gps.limit != null) { Spacer(Modifier.width(12.dp)); LimitSign(gps.limit, 48) }
         }
-        GearPill(Layout.displayGear(v.gear, st, maxOf(gps.kmh ?: 0, v.speedKmh ?: 0)))
-        Metric("Batarya", Layout.displayValue(v.socPct?.let { "%$it" }, st))
-        Metric(if (v.rangeEstimated) "Tahmini menzil" else "Menzil", Layout.displayValue(v.rangeKm?.let { "$it km" }, st))
+        GearPill(Layout.displayGear(v.gear, VehicleRepo.statusOf(v, "gear", st), maxOf(gps.kmh ?: 0, v.speedKmh ?: 0)))
+        Metric("Batarya", Layout.displayValue(v.socPct?.let { "%$it" }, VehicleRepo.statusOf(v, "soc", st)))
+        Metric(if (v.rangeEstimated) "Tahmini menzil" else "Menzil", Layout.displayValue(v.rangeKm?.let { "$it km" }, VehicleRepo.statusOf(v, "range", st)))
         RouteInfo()
         Text(Layout.statusLabel(st), fontSize = 12.sp, fontWeight = FontWeight.Bold, color = statusColor(st))
         val ctx = LocalContext.current
@@ -200,8 +200,8 @@ fun MultimediaScreen(onMap: () -> Unit) {
             val gps by SpeedRepo.state.collectAsState()
             val (v, st) = rememberVehicle()
             Metric("Hız", (gps.kmh?.toString() ?: "—") + " km/sa")
-            Metric("Batarya", Layout.displayValue(v.socPct?.let { "%$it" }, st))
-            Metric(if (v.rangeEstimated) "Tahmini menzil" else "Menzil", Layout.displayValue(v.rangeKm?.let { "$it km" }, st))
+            Metric("Batarya", Layout.displayValue(v.socPct?.let { "%$it" }, VehicleRepo.statusOf(v, "soc", st)))
+            Metric(if (v.rangeEstimated) "Tahmini menzil" else "Menzil", Layout.displayValue(v.rangeKm?.let { "$it km" }, VehicleRepo.statusOf(v, "range", st)))
             Text(Layout.statusLabel(st), fontSize = 12.sp, fontWeight = FontWeight.Bold, color = statusColor(st))
             val nav by Navigator.nav.collectAsState()
             nav?.next?.let { s -> Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(MaterialTheme.colorScheme.primaryContainer).padding(10.dp), verticalAlignment = Alignment.CenterVertically) {

@@ -141,7 +141,8 @@ fun YandexMapScreen() {
         return
     }
     val st = remember { YandexState() }
-    val mapView = remember { MapView(context) }
+    // yandex_map: TextureView kullanır; ayrı yüzey (SurfaceView) bazı araç ekranlarında siyah kalıyor
+    val mapView = remember { android.view.LayoutInflater.from(context).inflate(R.layout.yandex_map, null) as MapView }
     val night = ThemeState.night
     val routes by YandexNav.routes.collectAsStateWithLifecycle()
     val sel by YandexNav.selected.collectAsStateWithLifecycle()
@@ -233,8 +234,19 @@ fun YandexMapScreen() {
     var dismiss by remember(SkyPrefs.yandexKey) { mutableStateOf(false) }
     LaunchedEffect(st.loaded) {
         if (!st.loaded) {
-            kotlinx.coroutines.delay(15000)
+            kotlinx.coroutines.delay(12000)
             slow = true
+        }
+    }
+    // Harita gelmezse ya da ekranda tek renk kalırsa siyah alan bırakılmaz: SkyView haritasına geçilir, nedeni yazılır
+    LaunchedEffect(mapView, lifecycle) {
+        lifecycle.repeatOnLifecycle(androidx.lifecycle.Lifecycle.State.STARTED) {
+            repeat(3) { i ->
+                kotlinx.coroutines.delay(if (i == 0) 20_000 else 8_000)
+                val blank = runCatching { YandexMapFailure.blank(mapView) }.getOrNull()
+                if (st.loaded && blank != true) return@repeatOnLifecycle
+                if (i == 2 || !st.loaded) { YandexMapFailure.set(context, drawn = st.loaded); return@repeatOnLifecycle }
+            }
         }
     }
     fun area(): Geometry = VisibleRegionUtils.toPolygon(mapView.mapWindow.map.visibleRegion)
