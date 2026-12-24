@@ -173,8 +173,8 @@ internal fun gearColor(g: String) = when (g) { "P" -> Color(0xFF3D8BFF); "R" -> 
 /** PRND göstergesi: seçili vites kendi renginde, büyük ve ışıklı. Vites okunamıyorsa hiçbir harf yanmaz, "—" yazar (P varsayılmaz). */
 @Composable
 fun GearPill(gear: String?, big: Boolean = false) {
-    val size = if (big) com.arabaos.launcher.telemetry.DashboardLayout.GEAR_TEXT_SIZE_SP.sp else 16.sp
-    val cell = if (big) 52.dp else 30.dp
+    val size = if (big) com.arabaos.launcher.telemetry.DashboardLayout.GEAR_TEXT_SIZE_SP.sp else 19.sp
+    val cell = if (big) 52.dp else 34.dp
     val lit by androidx.compose.animation.animateColorAsState(gear?.let(::gearColor) ?: Color.Transparent, label = "vites")
     Row(
         Modifier.skyCard(24.dp).background(Brush.horizontalGradient(listOf(Color.Transparent, lit.copy(alpha = lit.alpha * .22f), Color.Transparent))).padding(horizontal = 6.dp, vertical = 4.dp),

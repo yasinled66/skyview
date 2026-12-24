@@ -114,6 +114,7 @@ public final class EmbedServer extends Binder {
                     MotionEvent e = MotionEvent.CREATOR.createFromParcel(in);
                     e.setSource(InputDevice.SOURCE_TOUCHSCREEN);
                     Slot x; synchronized (slots) { x = slots.get(name); }
+                    if (e.getActionMasked() != MotionEvent.ACTION_MOVE) android.util.Log.i("SKYA_EMBED", "iletiliyor " + e.getActionMasked() + " cihaz " + e.getDeviceId() + " ekran " + (x == null ? -1 : x.display.getDisplay().getDisplayId()) + " gecikme " + (android.os.SystemClock.uptimeMillis() - e.getEventTime()));
                     if (x != null && !Boolean.TRUE.equals(x.forwarder.getClass().getMethod("forwardEvent", InputEvent.class).invoke(x.forwarder, e)))
                         android.util.Log.w("SKYA_EMBED", "dokunuş iletilemedi " + e.getActionMasked());
                     e.recycle();

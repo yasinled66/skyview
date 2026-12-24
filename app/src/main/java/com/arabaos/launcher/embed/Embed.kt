@@ -224,6 +224,7 @@ object Embed {
     fun hide(slot: String) { own[slot]?.let { it.display.surface = null; return }; if (server != null) send(EmbedServer.SURFACE, slot) { put(it, 0, 0, 0, null) } }
     fun touch(context: Context, slot: String, e: MotionEvent) {
         own[slot]?.let { touchOwn(context.applicationContext, it, e); return }
+        if (e.actionMasked != MotionEvent.ACTION_MOVE) android.util.Log.i("SKYA_EMBED", "dokunma ${e.actionMasked} ${e.x.toInt()},${e.y.toInt()}")
         send(EmbedServer.TOUCH, slot, oneWay = true) { e.writeToParcel(it, 0) }
     }
     fun back(context: Context, slot: String) {
