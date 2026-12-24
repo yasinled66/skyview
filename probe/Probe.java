@@ -3,7 +3,7 @@ import java.io.*; import java.lang.reflect.*;
 /** Runs as the adb shell user: can Android 9 host a real app on a display whose picture goes to our own surface? */
 public class Probe {
   static ImageReader r;
-  static String sh(String c) throws Exception { Process p=new ProcessBuilder("sh","-c",c).redirectErrorStream(true).start(); ByteArrayOutputStream o=new ByteArrayOutputStream(); byte[] b=new byte[4096]; int n; while((n=p.getInputStream().read(b))>0)o.write(b,0,n); return o.toString(); }
+  static String sh(String c) throws Exception { java.lang.Process p=new ProcessBuilder("sh","-c",c).redirectErrorStream(true).start(); ByteArrayOutputStream o=new ByteArrayOutputStream(); byte[] b=new byte[4096]; int n; while((n=p.getInputStream().read(b))>0)o.write(b,0,n); return o.toString(); }
   static void save(String f) throws Exception { Image i=r.acquireLatestImage(); if(i==null){System.out.println(f+" no image");return;} Image.Plane p=i.getPlanes()[0]; Bitmap b=Bitmap.createBitmap(p.getRowStride()/p.getPixelStride(),i.getHeight(),Bitmap.Config.ARGB_8888); b.copyPixelsFromBuffer(p.getBuffer()); i.close(); FileOutputStream o=new FileOutputStream("/data/local/tmp/"+f+".png"); b.compress(Bitmap.CompressFormat.PNG,100,o); o.close(); System.out.println(f+" saved"); }
   static void tap(Object fwd, float x, float y) throws Exception { Method m=fwd.getClass().getMethod("forwardEvent",InputEvent.class); long t=SystemClock.uptimeMillis(); for(int a=0;a<2;a++){ MotionEvent e=MotionEvent.obtain(t,t+a*60,a,x,y,0); e.setSource(InputDevice.SOURCE_TOUCHSCREEN); System.out.println("forward "+m.invoke(fwd,e)); Thread.sleep(60);} }
   public static void main(String[] a) throws Exception {
