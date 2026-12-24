@@ -8,14 +8,14 @@ echo "Build tools $bt"
 cd "${1:-out}"
 for f in *.apk; do
   case "$f" in
-    SkyView-0.9.40-a9.apk) sdk=28 ;;
+    SkyView-0.9.41-a9.apk) sdk=28 ;;
     *) exit 1 ;;
   esac
   version=${f#SkyView-}
   echo "aapt: $f"
   "$bt/aapt" dump badging "$f" > ../badging.txt
   grep -E '^(package:|targetSdkVersion:)' ../badging.txt
-  grep '^package:' ../badging.txt | grep -F "package: name='$EXPECTED_PACKAGE' versionCode='50' versionName='${version%.apk}'"
+  grep '^package:' ../badging.txt | grep -F "package: name='$EXPECTED_PACKAGE' versionCode='51' versionName='${version%.apk}'"
   grep -Fx "targetSdkVersion:'$sdk'" ../badging.txt
   echo "apksigner: $f"
   "$bt/apksigner" verify --verbose --print-certs "$f" | tee ../cert.txt

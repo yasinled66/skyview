@@ -50,6 +50,7 @@ class MainActivity : ComponentActivity() {
         Prefs.init(this)
         com.arabaos.launcher.data.CrashLog.install(this)
         com.arabaos.launcher.settings.SkyUi.load(this)
+        com.arabaos.launcher.net.ClockFix.init(this)
         com.arabaos.launcher.data.Favorites.load()
         ThemeState.load()
         com.arabaos.launcher.ui.SkyPrefs.load()

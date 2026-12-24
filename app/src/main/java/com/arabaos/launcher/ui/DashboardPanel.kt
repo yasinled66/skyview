@@ -212,6 +212,7 @@ fun DashboardPanel(modifier: Modifier = Modifier) {
             Text("Aracın tarihi yanlış (${java.util.Calendar.getInstance().get(java.util.Calendar.YEAR)}). Tarih ayarlarını aç",
                 fontSize = 12.sp, color = androidx.compose.ui.graphics.Color(0xFFFF5252),
                 modifier = Modifier.clickable { runCatching { dctx.startActivity(android.content.Intent(android.provider.Settings.ACTION_DATE_SETTINGS).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)) } })
+            ClockFixOffer()
         }
         Text("Araç verisi: " + Layout.statusLabel(st), fontSize = 12.sp, fontWeight = FontWeight.Bold, color = statusColor(st))
         if (st == Status.SIMULATED) Text("Kaynak test aracı (Toy Vehicle): değerler gerçek araç verisi değildir", fontSize = 12.sp, color = statusColor(st), textAlign = TextAlign.Center)

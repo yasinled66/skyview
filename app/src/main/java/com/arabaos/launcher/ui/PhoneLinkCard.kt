@@ -144,6 +144,7 @@ fun PhoneLinkCard() {
         OutlinedButton(onClick = {
             runCatching { context.startActivity(Intent(android.provider.Settings.ACTION_DATE_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
         }) { Text("Tarih ayarlarını aç") }
+        ClockFixSwitch()
     }
 
     removing?.let { d ->

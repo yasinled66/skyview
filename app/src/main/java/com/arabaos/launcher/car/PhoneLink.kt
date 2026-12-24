@@ -60,6 +60,7 @@ object PhoneLink : Host.Source {
         app = context.applicationContext
         Prefs.init(app)
         com.arabaos.launcher.settings.SkyUi.ensure(app)
+        com.arabaos.launcher.net.ClockFix.init(app)
         kv = Store(app, "telefon")
         devices = Devices(kv)
         trips = Trips(app)

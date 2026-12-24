@@ -4,6 +4,11 @@
 - Genel kaynak paketinde kisisel acilis fotografi yerine SkyView logosu ve standart emulator sertifika ayarlari kullanilir.
 - Fiziksel ET5 testi ve yayin APK dogrulamasi bekliyor.
 
+## 0.9.41 (build 51) – araç saatini GPS ile düzeltme
+- Araç tarihi 2022'ye döndüğünde uyarıda "Saati hep GPS ile düzelt" düğmesi çıkar. Bir kez açılır; sonra tarih her geri gittiğinde GPS saatiyle düzeltilir. Telefon kartından kapatılabilir.
+- Varsayılan kapalıdır. Araçta onaylanmış ADB bağlantısı ve GPS gerekir; doğru saate dokunulmaz.
+- Yeni uygulama izni yok. Gerçek araçta denenmedi.
+
 ## 0.9.40 (build 50) – Yandex ve YouTube Music yan yana geçiş düzeltmeleri
 - "Yan yana" ve "Yandex + Müzik" düğmeleri Ayarlar'daki rota sağlayıcısını izler; seçilen Yandex yoksa kurulu olan diğeri açılır.
 - YouTube Music kurulu değilse tarayıcı ya da web oynatıcı açılmaz, kurulum önerilir.

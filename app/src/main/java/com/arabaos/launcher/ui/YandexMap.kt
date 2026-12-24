@@ -378,6 +378,7 @@ fun YandexMapScreen() {
                     clock -> "Android tarihi yanlış. Harita bağlantısı için sistem tarihini düzeltip SkyView’u yeniden başlatın."
                     else -> "İnternet bağlantısını ve Yandex panelinde MapKit Mobile SDK erişimini kontrol edin."
                 }, fontSize = 14.sp)
+                if (clock || com.arabaos.launcher.net.ClockFix.status.collectAsStateWithLifecycle().value != null) ClockFixOffer()
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     if (clock) TextButton(onClick = {
                         runCatching { context.startActivity(android.content.Intent(android.provider.Settings.ACTION_DATE_SETTINGS)) }

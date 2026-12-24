@@ -20,7 +20,7 @@ import java.security.spec.X509EncodedKeySpec
 
 /**
  * Aracın kendi ADB servisine (127.0.0.1:5555) bağlanıp tek bir kabuk komutu çalıştırır.
- * Yalnızca okuma için kullanılır. ADB protokolü herkese açık belgelidir (AOSP: adb/protocol.txt).
+ * Okuma, yan yana uygulama açma ve kullanıcı açtıysa saat düzeltme (net/ClockFix) için kullanılır. ADB protokolü herkese açık belgelidir (AOSP: adb/protocol.txt).
  * Anahtar ilk kullanımda üretilir; araç ekranında "Bu bilgisayara her zaman izin ver" onayı çıkar.
  */
 object Adb {
