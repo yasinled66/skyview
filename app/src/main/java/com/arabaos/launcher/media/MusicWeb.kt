@@ -29,7 +29,7 @@ object MusicWeb {
         val ready: Boolean = false, val positionMs: Long = 0, val durationMs: Long = 0)
 
     const val HOME = "https://music.youtube.com"
-    private val main = Handler(Looper.getMainLooper())
+    private val main by lazy { Handler(Looper.getMainLooper()) }
     private var web: WebView? = null
     private var holder: MutableContextWrapper? = null
     private val _started = MutableStateFlow(false)
@@ -55,7 +55,7 @@ object MusicWeb {
             (o.optDouble("c", 0.0) * 1000).toLong(), (o.optDouble("d", 0.0) * 1000).toLong())
     }.getOrDefault(State())
 
-    private val poll = object : Runnable {
+    private val poll: Runnable = object : Runnable {
         override fun run() {
             val w = web ?: return
             w.evaluateJavascript(READ) { _state.value = parse(it) }
