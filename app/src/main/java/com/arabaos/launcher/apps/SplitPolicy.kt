@@ -21,7 +21,8 @@ internal object SplitPolicy {
         val headers = Regex("(?m)^[ \t]*(?:Stack|RootTask) id=")
         for (block in text.split(headers).drop(1)) {
             val record = block.lineSequence().map { it.trim() }
-                .filterNot { it.startsWith("taskId=") }.joinToString(" ")
+                // Android 9 prints visible= and topActivity= on the task line. A bare task line is only history.
+                .filterNot { it.startsWith("taskId=") && "topActivity=" !in it }.joinToString(" ")
             if ("visible=false" in record) continue
             val side = when {
                 "split-screen-primary" in record -> "primary"

@@ -45,4 +45,5 @@ adb shell am start -a android.intent.action.DIAL -f 0x10001000
 sleep 4
 adb shell am stack list | tr -d '\r' > stack-list.txt
 cat stack-list.txt
+grep -A2 "^Stack id" stack-list.txt | grep -q "topActivity="
 adb exec-out screencap -p > split.png

@@ -10,7 +10,9 @@
 - Düğmeye art arda basmak tek işlem sayılır; ayrı bir uygulama açılırsa bekleyen adımlar iptal edilir.
 - Başarı, iki uygulama da gerçekten ekrandaysa kabul edilir.
 - Uygulama güncellemesinden sonra eskiyen simge kaydı yenilenir.
-- Telefon bağlantısı, izinler, imza ve araç komutları değişmedi. Gerçek araçta denenmedi.
+- Android 9'un gerçek pencere kaydı doğru okunur; ADB yoluyla açılan yan yana ekran artık yanlışlıkla "doğrulanamadı" demez.
+- Ana ekran açılmadan çalışan telefon hizmetine Yandex anahtarı geldiğinde uygulamanın kapanması düzeltildi (0.9.38'den beri).
+- Bağlantı protokolü, izinler, imza ve araç komutları değişmedi. Gerçek araçta denenmedi.
 
 ## 0.9.39 (build 49) – Yandex + YouTube Music yan yana
 - Yan menüde "Yan yana" düğmesi (Yandex kuruluyken): ekranı ikiye bölüp Yandex ile YouTube Music'i açar.

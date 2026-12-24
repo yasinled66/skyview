@@ -18,6 +18,9 @@ object SkyUi {
     var panelX by mutableFloatStateOf(0.5f); private set
     var panelY by mutableFloatStateOf(0.78f); private set
 
+    /** Telefon hizmeti ana ekran açılmadan da çalışabilir; ayar deposu o durumda da hazır olmalı */
+    fun ensure(context: Context) { if (!::prefs.isInitialized) prefs = SkyPreferences(context) }
+
     fun load(context: Context) {
         prefs = SkyPreferences(context)
         prefs.startScreen.takeIf { it != SkyPreferences.START_LAST }?.let { prefs.dashboardMode = DashboardMode.valueOf(it) }

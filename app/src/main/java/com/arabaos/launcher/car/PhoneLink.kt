@@ -59,6 +59,7 @@ object PhoneLink : Host.Source {
         if (::app.isInitialized) return
         app = context.applicationContext
         Prefs.init(app)
+        com.arabaos.launcher.settings.SkyUi.ensure(app)
         kv = Store(app, "telefon")
         devices = Devices(kv)
         trips = Trips(app)
