@@ -106,15 +106,22 @@ public final class EmbedServer extends Binder {
                     MotionEvent e = MotionEvent.CREATOR.createFromParcel(in);
                     e.setSource(InputDevice.SOURCE_TOUCHSCREEN);
                     Slot x; synchronized (slots) { x = slots.get(name); }
-                    if (x != null) x.forwarder.getClass().getMethod("forwardEvent", InputEvent.class).invoke(x.forwarder, e);
+                    if (x != null && !Boolean.TRUE.equals(x.forwarder.getClass().getMethod("forwardEvent", InputEvent.class).invoke(x.forwarder, e)))
+                        android.util.Log.w("SKYA_EMBED", "dokunuş iletilemedi " + e.getActionMasked());
                     e.recycle();
                     return true;
                 }
                 case BACK: {
-                    // Geri tuşu odaktaki ekrana gider; yalnızca gömülü uygulama odaktayken gönderilir
+                    // Geri tuşu odaktaki ekrana gider. SkyView'un düğmesine basınca odak SkyView'dadır; önce uygulamaya verilir.
                     Slot x; synchronized (slots) { x = slots.get(name); }
-                    if (x != null && sh("dumpsys activity activities | grep mFocusedStack").contains("stackId=" + stackOf(x.pkg, x.display.getDisplay().getDisplayId()) + " "))
-                        sh("input keyevent " + KeyEvent.KEYCODE_BACK);
+                    int stack = x == null ? -1 : stackOf(x.pkg, x.display.getDisplay().getDisplayId());
+                    if (stack < 0) return true;
+                    Object am = Class.forName("android.app.ActivityManager").getMethod("getService").invoke(null);
+                    Class.forName("android.app.IActivityManager").getMethod("setFocusedStack", int.class).invoke(am, stack);
+                    for (int i = 0; i < 15; i++) {
+                        Thread.sleep(80);
+                        if (sh("dumpsys window windows | grep mCurrentFocus").contains(x.pkg + "/")) { sh("input keyevent " + KeyEvent.KEYCODE_BACK); break; }
+                    }
                     return true;
                 }
                 case CLOSE: {

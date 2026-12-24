@@ -39,10 +39,13 @@ class EmbedDeviceTest {
             val at = line(app); check("displayId=0" !in at && "displayId=" in at) { at }
             check("displayId=0" in line("com.arabaos.launcher") && "visible=true" in line("com.arabaos.launcher")) { line("com.arabaos.launcher") }
             // Parmakla dokunur gibi: listedeki "Network & internet" satırına gerçek dokunuş
-            run("input tap 400 386"); SystemClock.sleep(3000); shot("e2")
+            val home = "topActivity=ComponentInfo{com.android.settings/com.android.settings.Settings}"
+            var taps = 0
+            while (taps < 4 && home in line(app)) { taps++; run("input tap 400 386"); wait(4) { home !in line(app) } }
+            Log.i("SKYA_MUSIC", "taps=$taps"); SystemClock.sleep(1000); shot("e2")
             Log.i("SKYA_MUSIC", "after tap " + line(app))
             check("topActivity=ComponentInfo{com.android.settings/com.android.settings.Settings}" !in line(app)) { "tap did not reach the app: " + line(app) }
-            inst.runOnMainSync { Embed.back(Embed.NAV) }
+            run("input tap 186 60") // SkyView'daki "Geri" düğmesi
             check(wait(8) { "topActivity=ComponentInfo{com.android.settings/com.android.settings.Settings}" in line(app) }) { "back " + line(app) }
             inst.runOnMainSync { SkyUi.saveMode(DashboardMode.MULTIMEDIA) }; SystemClock.sleep(3000)
             check("displayId=0" !in line(app) && line(app).isNotEmpty()) { "left its display " + line(app) }
