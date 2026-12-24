@@ -46,7 +46,6 @@ jobs:
         run: |
           set -euo pipefail
           test "$(gh api "repos/$GH_REPO/releases/latest" --jq .tag_name)" = v0.9.39
-          test "$(gh api "repos/$GH_REPO/git/ref/tags/v0.9.40" --jq .object.sha)" = "$SOURCE"
           cat > skyview.json <<'END_FILE'
           {"versionCode": 50, "versionName": "0.9.40", "apk": "https://github.com/yasinled66/skyview/releases/download/v0.9.40/SkyView-0.9.40-a9.apk", "sha256": "@SHA@", "apk_a9": "https://github.com/yasinled66/skyview/releases/download/v0.9.40/SkyView-0.9.40-a9.apk", "sha256_a9": "@SHA@", "notes": "SkyView 0.9.40 • Android 9\n\nYandex ve YouTube Music yan yana geçişi düzeltildi.\n\n• \"Yan yana\" ve \"Yandex + Müzik\" düğmeleri artık Ayarlar → Rota sağlayıcısı'nda seçtiğiniz Yandex'i açar. O kurulu değilse diğer Yandex denenir.\n• YouTube Music kurulu değilse tarayıcı açılmaz, kurulum önerilir.\n• Düğmeye art arda basmak ikinci bir açılış başlatmaz. Ayrı bir uygulama açarsanız bekleyen adımlar iptal edilir.\n• Telefondan Yandex anahtarı aktarılırken, SkyView ekranı açık değilse uygulamanın kapanması düzeltildi.\n\nTelefon bağlantısı aynı: SkyView Mobile 1.5.1 ile çalışır, yeniden eşleştirme gerekmez.\n\nAraç park halindeyken, V39'u kaldırmadan üzerine kurun. Android 9 emülatöründe denendi, gerçek araçta henüz denenmedi. Aracın ekranı bölmeyi desteklemeyebilir."}
           END_FILE
@@ -81,5 +80,14 @@ jobs:
           sed -i "s/@SHA@/$sha/g" skyview.json TEST_REPORT.md
           jq -e --arg s "$sha" '.versionCode==50 and .sha256==$s and .sha256_a9==$s' skyview.json
           jq -r .notes skyview.json > notes.md
-          gh release create v0.9.40 SkyView-0.9.40-a9.apk skyview.json SHA256SUMS.txt TEST_REPORT.md --verify-tag --latest --title "SkyView 0.9.40" --notes-file notes.md
+          # Önce taslak: dosyalar tam değilken araçlar yeni sürümü görmez.
+          if [ "$(gh release view v0.9.40 --json isDraft --jq .isDraft 2>/dev/null)" != true ]; then
+            gh release create v0.9.40 --draft --target "$SOURCE" --title "SkyView 0.9.40" --notes-file notes.md
+          fi
+          gh release upload v0.9.40 SkyView-0.9.40-a9.apk skyview.json SHA256SUMS.txt TEST_REPORT.md --clobber
+          gh release view v0.9.40 --json assets,targetCommitish | jq -e --arg s "$SOURCE" '.targetCommitish==$s and (.assets|length)==4 and all(.assets[]; .state=="uploaded")'
+          if ! gh release edit v0.9.40 --draft=false --latest; then
+            echo "::error::Taslak hazır. GitHub > Releases > SkyView 0.9.40 (Draft) > Edit > Publish release ile yayınlayın."
+            exit 1
+          fi
           gh api "repos/$GH_REPO/releases/latest" | jq -e --arg d "sha256:$sha" '.tag_name=="v0.9.40" and (.assets|length)==4 and any(.assets[]; .name=="SkyView-0.9.40-a9.apk" and .digest==$d)'
