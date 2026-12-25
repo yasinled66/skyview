@@ -28,7 +28,7 @@ import java.util.Map;
  * Yalnızca SkyView'un kendi kullanıcı numarasından gelen istekleri kabul eder; SkyView kapanınca kendisi de kapanır.
  */
 public final class EmbedServer extends Binder {
-    static final int OPEN = 1, SURFACE = 2, TOUCH = 3, BACK = 4, CLOSE = 5, REGION = 6;
+    static final int OPEN = 1, SURFACE = 2, TOUCH = 3, BACK = 4, CLOSE = 5, REGION = 6, ROUTE = 7;
     // PUBLIC | PRESENTATION | OWN_CONTENT_ONLY | SUPPORTS_TOUCH | DESTROY_CONTENT_ON_REMOVAL
     private static final int FLAGS = 1 | 2 | 8 | 64 | 256;
 
@@ -129,6 +129,18 @@ public final class EmbedServer extends Binder {
                     android.util.Log.i("SKYA_EMBED", "odak alanı ayarlandı");
                     return true;
                 }
+                case ROUTE: {
+                    String uri = in.readString(), answer = "Uygulama içeride açık değil";
+                    Slot x; synchronized (slots) { x = slots.get(name); }
+                    if (x != null && EmbedText.routeOk(x.pkg, uri)) {
+                        int display = x.display.getDisplay().getDisplayId();
+                        if (stackOf(x.pkg, display) >= 0) answer = sh(EmbedText.route(client / 100000, display, x.pkg, uri)).trim();
+                    }
+                    boolean bad = !answer.startsWith("Starting") || answer.contains("Error") || answer.contains("Exception");
+                    android.util.Log.i("SKYA_EMBED", "rota " + (bad ? "gönderilemedi" : "gönderildi"));
+                    out.writeNoException(); out.writeString(bad ? "Rota gönderilemedi" : "");
+                    return true;
+                }
                 case BACK: {
                     // Geri tuşu odaktaki ekrana gider. SkyView'un düğmesine basınca odak SkyView'dadır; önce uygulamaya verilir.
                     Slot x; synchronized (slots) { x = slots.get(name); }
@@ -161,7 +173,7 @@ public final class EmbedServer extends Binder {
             }
         } catch (Throwable e) {
             android.util.Log.e("SKYA_EMBED", "istek " + code, e);
-            if (code == OPEN) { out.setDataPosition(0); out.writeNoException(); out.writeString("Yardımcı hatası: " + e.getClass().getSimpleName()); return true; }
+            if (code == OPEN || code == ROUTE) { out.setDataPosition(0); out.writeNoException(); out.writeString("Yardımcı hatası: " + e.getClass().getSimpleName()); return true; }
             return code == TOUCH || code == BACK || code == SURFACE || code == CLOSE || code == REGION;
         } finally { Binder.restoreCallingIdentity(id); }
     }

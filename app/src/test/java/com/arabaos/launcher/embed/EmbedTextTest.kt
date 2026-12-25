@@ -15,5 +15,11 @@ class EmbedTextTest {
         assertEquals(false, EmbedText.inputTakesDisplay("Usage: input [<source>] <command> [<arg>...]\n text <string> (Default: touchscreen)"))
         assertEquals(true, EmbedText.inputTakesDisplay("Usage: input [<source>] [-d DISPLAY_ID] <command> [<arg>...]"))
     }
+    @Test fun onlyOurRouteLinksReachTheShell() {
+        assertEquals(true, EmbedText.routeOk("ru.yandex.yandexnavi", "yandexnavi://build_route_on_map?lat_to=41.000000&lon_to=29.000000"))
+        assertEquals(true, EmbedText.routeOk("ru.yandex.yandexmaps", "yandexmaps://maps.yandex.ru/?rtext=~41.000000,29.000000&rtt=auto"))
+        assertEquals(false, EmbedText.routeOk("ru.yandex.yandexnavi", "yandexnavi://build_route_on_map?lat_to=41.0&lon_to=29.0'; reboot #"))
+        assertEquals(false, EmbedText.routeOk("com.android.settings", "yandexnavi://build_route_on_map?lat_to=41.0&lon_to=29.0"))
+    }
     @Test fun brokenTextIsSafe() = assertEquals(-1, EmbedText.stackOf("Stack id=\nx", "a", 0))
 }

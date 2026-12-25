@@ -91,6 +91,7 @@ object ClockFix {
         _status.value = when {
             fixed -> "Araç saati düzeltildi. Yandex haritası boş kalırsa SkyView’u yeniden başlatın."
             ready == Adb.R.Approval -> "Araç ekranındaki ADB onayına izin verin. Beş dakika sonra yeniden denenecek."
+            ready == Adb.R.Slow -> Adb.SLOW
             ready == Adb.R.Unreachable -> "Aracın ADB bağlantısı kapalı. Saat düzeltilemedi."
             else -> "Araç saat değişikliğini kabul etmedi."
         }

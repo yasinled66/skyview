@@ -11,7 +11,7 @@ internal object MusicBrowser {
     private fun intent() = Intent(Intent.ACTION_VIEW, Uri.parse(HOME)).addCategory(Intent.CATEGORY_BROWSABLE)
 
     /** Google girişi bu tarayıcılarda bilinen biçimde çalışır; önce bunlar, yoksa kurulu ilk tarayıcı */
-    private val known = listOf("org.mozilla.firefox", "com.android.chrome", "org.mozilla.fennec_fdroid", "com.microsoft.emmx", "com.brave.browser", "com.opera.browser")
+    private val known = listOf("com.opera.browser", "org.mozilla.firefox", "com.android.chrome", "org.mozilla.fennec_fdroid", "com.microsoft.emmx", "com.brave.browser")
 
     fun find(c: Context): String? {
         // Her adresi açabilenler tarayıcıdır (yalnızca YouTube bağlantısı açan uygulamalar sayılmaz)
@@ -28,8 +28,10 @@ internal object MusicBrowser {
         return runCatching { c.startActivity(intent().setPackage(pkg).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }.isSuccess
     }
 
-    /** Kullanıcı oturum sayfasını en az bir kez açtı mı */
-    var used: Boolean
-        get() = Prefs.getBool("music_browser_used", false)
-        set(v) { Prefs.putBool("music_browser_used", v) }
+    /** Kullanıcı oturum sayfasını bu tarayıcıda en az bir kez açtı mı */
+    fun usedBy(pkg: String) = Prefs.getString("music_browser_pkg") == pkg
+    fun markUsed(pkg: String) { Prefs.putString("music_browser_pkg", pkg) }
+
+    /** YT Music'e dokununca kendiliğinden açılacak oturumlu tarayıcı; yoksa null */
+    fun signedIn(c: Context): String? { Prefs.init(c); return find(c)?.takeIf { usedBy(it) && com.arabaos.launcher.embed.Embed.usable(c) } }
 }

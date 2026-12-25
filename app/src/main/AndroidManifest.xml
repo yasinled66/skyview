@@ -40,6 +40,9 @@
     <uses-permission android:name="android.car.permission.CAR_CHARGE" />
     <uses-permission android:name="android.car.permission.CAR_DRIVING_ASSISTANCE" />
 
+    <!-- Arka planda boşta bekleyen uygulamaları kapatıp belleği açmak için -->
+    <uses-permission android:name="android.permission.KILL_BACKGROUND_PROCESSES" />
+
     <!-- Launcher yüklü tüm uygulamaları listeleyebilsin diye (Play Store'a konmayacak, kişisel kullanım) -->
     <uses-permission
         android:name="android.permission.QUERY_ALL_PACKAGES"

@@ -23,8 +23,12 @@ enum class CompanionApp(
     // Mozilla'nın kendi sunucusu; YouTube Music'te oturum açmak için. Özet ve imza yayın akışında (tools/verify-firefox.sh) doğrulanır.
     FIREFOX("Firefox", "org.mozilla.firefox", "162.0.2", 139301019L,
         "https://ftp.mozilla.org/pub/fenix/releases/162.0.2/android/fenix-162.0.2-android-arm64-v8a/fenix-162.0.2.multi.android-arm64-v8a.apk",
-        "1443acb8c0fdb4eb47252d44baf71a9b3fb17506f58bbb731a1d748f60aad13d", "a78b62a5165b4494b2fead9e76a280d22d937fee6251aece599446b2ea319b04");
+        "1443acb8c0fdb4eb47252d44baf71a9b3fb17506f58bbb731a1d748f60aad13d", "a78b62a5165b4494b2fead9e76a280d22d937fee6251aece599446b2ea319b04"),
+    // Opera'nın kendi arşivi. Android 9'da kurulabilen son sürüm (32 bit). tools/verify-firefox.sh doğrular.
+    OPERA("Opera", "com.opera.browser", "90.7", 162314148L,
+        "https://get.geo.opera.com/pub/opera/android/9000/Opera_90_7_4752_84935_Generic_Opera_arm7_LZMA.apk",
+        "2e0e61b9ac3f672b3589362926aee3644ea13159023aa032a517c844c296cb81", "5d6afbf87f652af04647ada0df634cf22370900b164b09d50bd23aa2cb5285b8");
 
     fun supports(abis: List<String> = Build.SUPPORTED_ABIS.toList()): Boolean =
-        "arm64-v8a" in abis || (this == MAPS && "armeabi-v7a" in abis)
+        if (this == OPERA) "armeabi-v7a" in abis else "arm64-v8a" in abis || (this == MAPS && "armeabi-v7a" in abis)
 }

@@ -149,25 +149,44 @@ object VehicleRepo {
         Telemetry.load()
         val power = app.getSystemService(android.os.PowerManager::class.java)
         job = CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
-            var lastAdb = 0L
+            var nextAdb = 0L; var fails = 0; var worked = false
             val adbRef = java.util.concurrent.atomic.AtomicReference<Vehicle?>(null)
             var adbJob: Job? = null
             while (isActive) {
                 val direct = runCatching { read(app) }.getOrDefault(Vehicle())
                 if (direct.status == "ok" && direct.socPct != null && direct.rangeKm != null && direct.gear != null) {
-                    adbRef.set(null); lastAdb = 0L
+                    adbRef.set(null); nextAdb = 0L
                     _state.value = estimate(direct)
                 } else {
                     // Eksik alan var: ADB ile oku. Ayrı işte çalışır; ADB onay beklerken (20 sn) hız ve batarya donmaz.
+                    // Tek bağlantı açık kalır, değerler oradan akar: her okumada yeniden bağlanmak aracı yavaşlatıyor, geciken tek yanıt da vitesi dakikalarca kesiyordu.
                     // Araç kütüphanesi çalışıyorsa kapalı ya da onaysız ADB seyrek denenir (sürüşte onay penceresi tekrarlanmasın).
                     val now = android.os.SystemClock.elapsedRealtime() // saat atlasa da şaşmaz
-                    val wait = if (direct.status != "ok") (if (adbStatus == "bağlı") 1_500L else 6_000L) else when (adbStatus) { "onay bekliyor" -> 300_000L; "kapalı" -> 30_000L; "bağlı" -> if (direct.gear == null) 1_500L else 6_000L; else -> 6_000L } // vites gecikmesin
-                    if (adbJob?.isActive != true && (lastAdb == 0L || now - lastAdb > wait)) {
-                        lastAdb = now
+                    if (adbJob?.isActive != true && now >= nextAdb) {
+                        val awake = power.isInteractive || PhoneLink.enabled || com.arabaos.launcher.drive.Navigator.nav.value != null
+                        val extra = extraIds()
                         adbJob = launch {
-                        val adbState = runCatching { readAdb(app, direct) }.getOrNull()
-                        adbRef.set(adbState)
-                        adbStatus = when (adbState?.status) { "ok", "veri-yok" -> "bağlı"; "adb-yok" -> "kapalı"; "adb-onay" -> "onay bekliyor"; null -> "hata"; else -> adbState?.status ?: "hata" }
+                            var blocks = 0
+                            val split = AdbFeed.Splitter { text ->
+                                runCatching { parseAdb(text) }.getOrNull()?.let {
+                                    // Yoğunlukta boş dönen tek okuma, taze değeri silmez
+                                    if (it.status == "ok" || adbRef.get()?.takeIf { a -> a.status == "ok" && ageSec(a) <= 10 } == null) adbRef.set(it)
+                                    adbStatus = "bağlı"; blocks++
+                                }
+                            }
+                            val end = runCatching {
+                                Adb.stream(app, AdbFeed.command(ADB_CMD + extra, if (direct.gear == null) "1.5" else "5", if (awake) 120 else 1), 15_000) { split.add(it); isActive && extra == extraIds() && (!awake || power.isInteractive || PhoneLink.enabled) }
+                            }.getOrNull()
+                            if (blocks > 0) { fails = 0; worked = true } else fails++
+                            adbStatus = AdbFeed.status(end, blocks)
+                            // Son iyi değer kendi süresi (10 sn) dolana kadar korunur; tek bir gecikme onu silmez
+                            if (adbRef.get()?.takeIf { it.status == "ok" && ageSec(it) <= 10 } == null) when (end) {
+                                Adb.R.Unreachable -> adbRef.set(direct.copy(status = "adb-yok"))
+                                Adb.R.Approval -> adbRef.set(direct.copy(status = "adb-onay"))
+                                else -> Unit
+                            }
+                            android.util.Log.i(TAG, "adb akışı bitti: $end, $blocks okuma, deneme $fails")
+                            nextAdb = android.os.SystemClock.elapsedRealtime() + AdbFeed.retryMs(end, blocks, fails, worked, direct.status == "ok")
                         }
                     }
                     // Doğrudan okunabilen alanlar korunur, eksikler ADB den tamamlanır
@@ -391,47 +410,42 @@ object VehicleRepo {
     private val FLOAT = CarDump.FLOAT
     private val INT = CarDump.INT
     private val MVAL = CarDump.MVAL
-    /** ADB üzerinden `dumpsys car_service` çıktısını ayrıştırır. Yalnızca okur. */
-    private fun readAdb(context: Context, direct: Vehicle): Vehicle {
-        val extra = (rangeProp?.let { " -e 0x%08x".format(it.id) } ?: "") + Telemetry.ids().joinToString("") { " -e 0x%08x".format(it) }
-        return when (val r = Adb.shell(context, ADB_CMD + extra)) {
-            Adb.R.Unreachable -> direct.copy(status = "adb-yok")
-            Adb.R.Approval -> direct.copy(status = "adb-onay")
-            is Adb.R.Out -> {
-                val at = android.os.SystemClock.elapsedRealtime()
-                val dump = CarDump.parse(r.text)
-                val f = dump.floats; val n = dump.ints; val make = dump.make
-                make?.let { adbRaw[VehiclePropertyIds.MAKE] = it to at }
-                // Özellik numarasının tür alanı: 0x60.... ondalık, 0x20/0x40.... tam sayı
-                for (id in f.keys + n.keys) ((if (id and 0x00ff0000 == 0x00600000) f[id] else n[id] ?: f[id]) as Any?)?.let { adbRaw[id] = it to at }
-                val got = mutableSetOf<String>()
-                val level = f[BATTERY_LEVEL]?.also { got += "şarj" }
-                val cap = f[BATTERY_CAPACITY]
-                val socPct = f[ACTUAL_SOC]?.let { Math.round(it) }?.takeIf { it in 1..100 }
+    private fun extraIds() = (rangeProp?.let { " -e 0x%08x".format(it.id) } ?: "") + Telemetry.ids().joinToString("") { " -e 0x%08x".format(it) }
 
-                    ?: (if (level != null && cap != null && cap > 0f) (level / cap * 100f).toInt() else null)?.takeIf { it in 1..99 }
-                if (socPct != null) got += "şarj %"
-                for (id in GearMap.IDS) {
-                    val raw = n[id] ?: f[id]?.takeIf { it % 1f == 0f }?.toInt()
-                    if (raw != null) { GearMap.record(id, raw, "adb"); got += "ham vites" }
-                }
-                val gear = GearMap.decide(f[SPEED]?.let { Math.round(Math.abs(it) * 3.6f) })
-                if (gear != null) got += "vites"
-                val reading = readRange("ADB", null) { id -> f[id] ?: n[id]?.toFloat() }
-                val range = reading?.first?.also { got += "menzil" }
-                val port = n[CHARGE_PORT_CONNECTED]?.let { it == 1 }?.also { got += "kablo" }
-                Vehicle(
-                    socPct = socPct, rangeKm = range, rangeDetail = reading?.second ?: "Kaynak yok", gear = gear, chargePortConnected = port, make = make,
-                    extra = Telemetry.ids().mapNotNull { id -> (f[id] ?: n[id]?.toFloat())?.let { id to it } }.toMap(),
-                    chargeKw = f[CHARGE_RATE]?.let { it / 1_000_000f },
-                    odometerKm = f[ODOMETER]?.toInt()?.takeIf { it > 0 },
-                    real = realOf(f[ACTUAL_SOC]?.let { Math.round(it) in 1..100 } == true, reading?.second, (f[ODOMETER] ?: 0f) > 0f),
-                    speedKmh = f[SPEED]?.let { Math.round(Math.abs(it) * 3.6f) }?.takeIf { it in 0..250 },
-                    available = got, apiPresent = true,
-                    status = if (got.isNotEmpty()) "ok" else "veri-yok", source = "adb",
-                )
-            }
+    /** ADB üzerinden gelen `dumpsys car_service` satırlarını ayrıştırır. Yalnızca okur. */
+    private fun parseAdb(text: String): Vehicle {
+        val at = android.os.SystemClock.elapsedRealtime()
+        val dump = CarDump.parse(text)
+        val f = dump.floats; val n = dump.ints; val make = dump.make
+        make?.let { adbRaw[VehiclePropertyIds.MAKE] = it to at }
+        // Özellik numarasının tür alanı: 0x60.... ondalık, 0x20/0x40.... tam sayı
+        for (id in f.keys + n.keys) ((if (id and 0x00ff0000 == 0x00600000) f[id] else n[id] ?: f[id]) as Any?)?.let { adbRaw[id] = it to at }
+        val got = mutableSetOf<String>()
+        val level = f[BATTERY_LEVEL]?.also { got += "şarj" }
+        val cap = f[BATTERY_CAPACITY]
+        val socPct = f[ACTUAL_SOC]?.let { Math.round(it) }?.takeIf { it in 1..100 }
+
+            ?: (if (level != null && cap != null && cap > 0f) (level / cap * 100f).toInt() else null)?.takeIf { it in 1..99 }
+        if (socPct != null) got += "şarj %"
+        for (id in GearMap.IDS) {
+            val raw = n[id] ?: f[id]?.takeIf { it % 1f == 0f }?.toInt()
+            if (raw != null) { GearMap.record(id, raw, "adb"); got += "ham vites" }
         }
+        val gear = GearMap.decide(f[SPEED]?.let { Math.round(Math.abs(it) * 3.6f) })
+        if (gear != null) got += "vites"
+        val reading = readRange("ADB", null) { id -> f[id] ?: n[id]?.toFloat() }
+        val range = reading?.first?.also { got += "menzil" }
+        val port = n[CHARGE_PORT_CONNECTED]?.let { it == 1 }?.also { got += "kablo" }
+        return Vehicle(
+            socPct = socPct, rangeKm = range, rangeDetail = reading?.second ?: "Kaynak yok", gear = gear, chargePortConnected = port, make = make,
+            extra = Telemetry.ids().mapNotNull { id -> (f[id] ?: n[id]?.toFloat())?.let { id to it } }.toMap(),
+            chargeKw = f[CHARGE_RATE]?.let { it / 1_000_000f },
+            odometerKm = f[ODOMETER]?.toInt()?.takeIf { it > 0 },
+            real = realOf(f[ACTUAL_SOC]?.let { Math.round(it) in 1..100 } == true, reading?.second, (f[ODOMETER] ?: 0f) > 0f),
+            speedKmh = f[SPEED]?.let { Math.round(Math.abs(it) * 3.6f) }?.takeIf { it in 0..250 },
+            available = got, apiPresent = true,
+            status = if (got.isNotEmpty()) "ok" else "veri-yok", source = "adb",
+        )
     }
     /** Son okunan ham vites değerleri (teşhis için) */
     val lastGearRaw: String get() = GearMap.rawText() + " · " + GearMap.lastReason
@@ -459,7 +473,7 @@ object VehicleRepo {
     data class RangeProp(val id: Int, val meters: Boolean) {
         fun toKm(v: Float): Int? = (if (meters) Math.round(v / 1000f) else Math.round(v)).takeIf { it in 1..1000 }
     }
-/** ADB yedek bağlantısının son durumu: "denenmedi", "bağlı", "kapalı", "onay bekliyor", "hata" */
+/** ADB yedek bağlantısının son durumu: "denenmedi", "bağlı", "kapalı", "onay bekliyor", "yavaş", "yeniden bağlanıyor" */
     @Volatile var adbStatus: String = "denenmedi"
         private set
 
@@ -492,6 +506,7 @@ object VehicleRepo {
         val sb = StringBuilder("getEvRangeMeter ham değeri: ${lastRangeRaw ?: "okunamadı"}\n")
         val text = when (val r = Adb.shell(context, "dumpsys car_service 2>/dev/null")) {
             is Adb.R.Out -> r.text
+            Adb.R.Slow -> return sb.append(Adb.SLOW).toString() to emptyList()
             Adb.R.Approval -> return sb.append("ADB onayı bekleniyor: araç ekranındaki onayı kabul edin.").toString() to emptyList()
             Adb.R.Unreachable -> return sb.append("ADB kapalı: karşılaştırma yapılamadı.").toString() to emptyList()
         }

@@ -199,7 +199,21 @@ fun YandexMapScreen() {
         Toast.makeText(context, "Yeni Yandex anahtarı SkyView yeniden başlatılınca kullanılır", Toast.LENGTH_LONG).show()
     }
     // Rotalar: seçili rota kalın camgöbeği, alternatifler gri
-    LaunchedEffect(routes, sel, navNow?.route) {
+    val preview by com.arabaos.launcher.drive.Navigator.preview.collectAsStateWithLifecycle()
+    // Rota çizilince harita bütün güzergâhı gösterir
+    LaunchedEffect(routes, sel, preview) {
+        if (navNow != null) return@LaunchedEffect
+        val line = routes.getOrNull(sel)?.route?.geometry
+            ?: preview?.points?.map { (lon, lat) -> Point(lat, lon) }?.takeIf { it.size >= 2 }?.let { com.yandex.mapkit.geometry.Polyline(it) }
+            ?: return@LaunchedEffect
+        st.follow = false
+        val map = mapView.mapWindow.map
+        runCatching {
+            val c = map.cameraPosition(Geometry.fromPolyline(line))
+            map.move(CameraPosition(c.target, c.zoom - 0.6f, 0f, 0f), Animation(Animation.Type.SMOOTH, 0.8f), null)
+        }
+    }
+    LaunchedEffect(routes, sel, navNow?.route, preview) {
         val layer = st.routeLayer ?: return@LaunchedEffect
         layer.clear()
         val active = navNow?.route
@@ -209,6 +223,9 @@ fun YandexMapScreen() {
                 setStrokeColor(0xFF22C3E6.toInt()); strokeWidth = 7f; zIndex = 2f
             }
             return@LaunchedEffect
+        }
+        if (routes.isEmpty()) preview?.points?.map { (lon, lat) -> Point(lat, lon) }?.takeIf { it.size >= 2 }?.let {
+            layer.addPolyline(com.yandex.mapkit.geometry.Polyline(it)).apply { setStrokeColor(0xFF22C3E6.toInt()); strokeWidth = 7f }
         }
         routes.forEachIndexed { i, r ->
             if (i != sel) layer.addPolyline(r.route.geometry).apply { setStrokeColor(0xAA8A96A3.toInt()); strokeWidth = 5f; zIndex = 1f }

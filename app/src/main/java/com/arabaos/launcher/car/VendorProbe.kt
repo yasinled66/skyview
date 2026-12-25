@@ -168,6 +168,7 @@ object AdbProbe {
             appendLine("\n# $title")
             when (val r = Adb.shell(context, cmd)) {
                 is Adb.R.Out -> appendLine(r.text.trim().ifEmpty { "(boş)" }.take(6000))
+                Adb.R.Slow -> appendLine(Adb.SLOW)
                 Adb.R.Approval -> { appendLine("Araç ekranında ADB onayı bekleniyor: \"Her zaman izin ver\"i seçip taramayı tekrar başlatın."); return@buildString }
                 Adb.R.Unreachable -> { appendLine("ADB'ye bağlanılamadı (127.0.0.1:5555). Aracın geliştirici ayarlarında ağ üzerinden ADB açık olmalı."); return@buildString }
             }
@@ -185,6 +186,7 @@ object AdbRecorder {
     /** Kaydı başlatır: eski kayıtları temizler. Hata olursa açıklamasını döner. */
     fun start(context: android.content.Context): String? = when (val r = Adb.shell(context, "logcat -c; echo ok")) {
         is Adb.R.Out -> { active.value = true; null }
+        Adb.R.Slow -> Adb.SLOW
         Adb.R.Approval -> "Araç ekranında ADB onayı bekleniyor: \"Her zaman izin ver\"i seçip tekrar basın."
         Adb.R.Unreachable -> "ADB'ye bağlanılamadı (127.0.0.1:5555). Aracın geliştirici ayarlarında ADB açık olmalı."
     }
@@ -198,6 +200,7 @@ object AdbRecorder {
             appendLine("\n# $title")
             when (val r = Adb.shell(context, cmd)) {
                 is Adb.R.Out -> appendLine(r.text.trim().ifEmpty { "(boş)" }.takeLast(60_000))
+                Adb.R.Slow -> appendLine(Adb.SLOW)
                 Adb.R.Approval -> appendLine("ADB onayı bekleniyor")
                 Adb.R.Unreachable -> appendLine("ADB'ye bağlanılamadı")
             }

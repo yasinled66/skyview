@@ -14,6 +14,8 @@ object SkyUi {
     var mapFull by mutableStateOf(false)
     /** Harita alanında gösterilen gerçek uygulama (paket adı); null: SkyView haritası */
     var embeddedNav by mutableStateOf<String?>(null)
+    /** Kullanıcı içerideki haritayı kapattı: Harita ya da Yandex'e dokunana kadar kendiliğinden açılmaz */
+    var navClosed by mutableStateOf(false)
     /** Aracın koltuk uygulaması SkyView'un içinde açık mı */
     var seatPane by mutableStateOf(false)
     var mediaSource by mutableStateOf(MediaSource.NONE); private set

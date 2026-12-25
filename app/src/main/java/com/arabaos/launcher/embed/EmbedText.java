@@ -13,6 +13,16 @@ final class EmbedText {
         return "am start --user " + user + " --display " + display + " -f " + (vendor(pkg) || web ? "0x10008000" : "0x10000000")
             + (web ? " -a android.intent.action.VIEW -d https://music.youtube.com" : "") + " -n '" + component + "'";
     }
+    private static final String NUM = "-?[0-9]{1,3}\\.[0-9]{1,8}";
+    /** Yalnızca SkyView'un kurduğu Yandex rota bağlantıları kabuğa geçer; başka her şey reddedilir */
+    static boolean routeOk(String pkg, String uri) {
+        return pkg.equals("ru.yandex.yandexnavi") && uri.matches("yandexnavi://build_route_on_map\\?lat_to=" + NUM + "&lon_to=" + NUM)
+            || pkg.equals("ru.yandex.yandexmaps") && uri.matches("yandexmaps://maps\\.yandex\\.ru/\\?rtext=~" + NUM + "," + NUM + "&rtt=auto");
+    }
+    /** Rota bağlantısını, uygulamanın açık olduğu ekranda açan komut (uygulama yeniden başlatılmaz) */
+    static String route(int user, int display, String pkg, String uri) {
+        return "am start --user " + user + " --display " + display + " -f 0x10000000 -a android.intent.action.VIEW -d '" + uri + "' -p " + pkg + " 2>&1";
+    }
     /** "input" komutu ekran numarası kabul ediyor mu (Android 9'un kendisinde yok, bazı araç yazılımlarında var) */
     static boolean inputTakesDisplay(String usage) { return java.util.regex.Pattern.compile("(^|[\\s\\[])-d\\s*[<\\[]?\\s*(DISPLAY|display)").matcher(usage).find(); }
     /** Uygulamanın bulunduğu ekran; açık değilse -1 */

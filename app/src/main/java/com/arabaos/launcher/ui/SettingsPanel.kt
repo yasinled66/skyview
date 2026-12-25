@@ -90,6 +90,25 @@ private fun Toggle(label: String, on: Boolean, change: (Boolean) -> Unit) {
 @Composable
 private fun Choices(content: @Composable () -> Unit) = Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) { content() }
 
+@Composable
+private fun Speed() {
+    val c = LocalContext.current
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
+    SetSection("Tableti hızlandır") {
+        var info by remember { mutableStateOf(com.arabaos.launcher.apps.Ram.info(c)) }
+        var auto by remember { mutableStateOf(com.arabaos.launcher.apps.Ram.auto) }
+        Note("Boş bellek: ${info.freeMb} MB / ${info.totalMb} MB")
+        FilledTonalButton(onClick = {
+            scope.launch {
+                val mb = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { com.arabaos.launcher.apps.Ram.clean(c) }
+                info = com.arabaos.launcher.apps.Ram.info(c)
+                Toast.makeText(c, "$mb MB açıldı", Toast.LENGTH_SHORT).show()
+            }
+        }) { Text("Belleği temizle") }
+        Toggle("Bellek azsa harita ve müzik açılırken arka planı temizle", auto) { auto = it; com.arabaos.launcher.apps.Ram.auto = it }
+    }
+}
+
 private fun open(ctx: Context, action: String) {
     runCatching { ctx.startActivity(Intent(action).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
         .onFailure { Toast.makeText(ctx, "Bu ayar ekranı araçta yok", Toast.LENGTH_SHORT).show() }
@@ -142,6 +161,7 @@ fun SettingsPanel(onClose: () -> Unit, onOpenCar: (String) -> Unit, onMode: (Das
 
 @Composable
 private fun General(onMode: (DashboardMode) -> Unit) {
+    Speed()
     SetSection("Uygulama kısayolları") { ShortcutSettings() }
     SetSection("Kullanıcı adı") {
         var name by remember { mutableStateOf(SkyPrefs.brandName) }
@@ -266,6 +286,9 @@ private fun Navigation() {
             }
         }
         Note("Harici uygulama rotayı kendi ekranında açar ve MapKit anahtarı istemez. Kalan mesafe ve varış saati SkyView'da yalnızca SkyView rotasında gösterilir.")
+    }
+    SetSection("Sürüşte Yandex") {
+        Toggle("Sürüş ekranında Yandex kendiliğinden açılsın", SkyPrefs.yandexDrive) { SkyPrefs.saveYandexDrive(it) }
     }
     SetSection("Sesli yönlendirme") {
         Toggle("Türkçe sesli tarif", SkyPrefs.voiceGuide) { SkyPrefs.saveVoiceGuide(it) }

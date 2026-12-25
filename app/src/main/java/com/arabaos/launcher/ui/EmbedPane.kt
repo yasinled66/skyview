@@ -29,6 +29,13 @@ internal fun EmbedPane(slot: String, pkg: String, modifier: Modifier, bar: Boole
     var again by remember { mutableIntStateOf(0) }
     // Tarayıcı ("web:") tam ekranda da aynı adresle açılır
     fun full() { if (pkg.startsWith(Embed.WEB)) MusicBrowser.open(ctx) else AppRepo.launch(ctx, pkg) }
+    // Geçici aksaklıkta (yoğunluk, kopan yardımcı) kendisi yeniden dener
+    var tries by remember { mutableIntStateOf(0) }
+    LaunchedEffect(state) {
+        val s = state
+        if (s is Embed.State.Failed && s.retry && tries < 5) { tries++; kotlinx.coroutines.delay(3000); again++ }
+        if (s is Embed.State.Shown) { kotlinx.coroutines.delay(30_000); tries = 0 }
+    }
     Column(modifier) {
         if (bar) Row(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surface).padding(horizontal = 8.dp), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
             TextButton(onClick = { Embed.back(ctx, slot) }) { Text("Geri", fontSize = 18.sp) }

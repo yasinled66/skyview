@@ -99,6 +99,9 @@ object SkyPrefs {
     /** Harita motoru: "maplibre" (SkyView haritası) ya da "yandex" (anahtar girildiyse, canlı trafikli) */
     var mapEngine by mutableStateOf("maplibre")
     var traffic by mutableStateOf(true)
+    /** Sürüş ekranında kurulu Yandex uygulaması harita alanında kendiliğinden açılır */
+    var yandexDrive by mutableStateOf(true)
+    fun saveYandexDrive(v: Boolean) { yandexDrive = v; Prefs.putString("yandex_drive", if (v) "1" else "0") }
     /** Sol paneldeki araç görseli: "side" (yandan 3B) ya da "top" (üstten; kapı/cam göstergesi için) */
     var carView by mutableStateOf("side")
     /** "Hey SkyView" ile uyandırma (mikrofon sürekli dinler; varsayılan kapalı, kullanıcı açar) */
@@ -153,6 +156,7 @@ object SkyPrefs {
             if (!sp.has(com.arabaos.launcher.settings.SkyPreferences.MAP_PROVIDER)) sp.mapProvider = provider(Prefs.getString("map_engine") ?: if (yandexKey.isNotBlank()) "yandex" else "maplibre")
             mapEngine = engine(sp.mapProvider)
             traffic = Prefs.getString("map_traffic") != "0"
+            yandexDrive = Prefs.getString("yandex_drive") != "0"
             panelWidth = Prefs.getString("panel_width")?.toFloatOrNull()?.takeIf { it in 0.33f..0.42f }
                 ?: com.arabaos.launcher.telemetry.DashboardLayout.VEHICLE_PANEL_WEIGHT
             carModel = Prefs.getString("car_model") ?: "suv"
@@ -222,7 +226,9 @@ internal fun preferredYandex(ctx: Context): String {
 // true also means the external request was handled by a prompt or an error.
 // Never substitute a traffic-free route after an explicit external selection.
 fun openExternalRoute(ctx: Context, name: String, lat: Double, lon: Double, provider: String = SkyPrefs.navProvider): Boolean {
-    val (pkg, label) = NAV_APPS.firstOrNull { it.first == provider }?.second ?: return false
+    // Harita alanında Yandex açıkken seçilen hedef oraya gider
+    val wanted = if (com.arabaos.launcher.settings.SkyUi.embeddedNav != null && NAV_APPS.none { it.first == provider }) preferredYandex(ctx) else provider
+    val (pkg, label) = NAV_APPS.firstOrNull { it.first == wanted }?.second ?: return false
     cancelPendingSplit()
     if (!isInstalled(ctx, pkg)) {
         val item = com.arabaos.launcher.update.CompanionApp.values().firstOrNull { it.pkg == pkg }
@@ -230,19 +236,25 @@ fun openExternalRoute(ctx: Context, name: String, lat: Double, lon: Double, prov
         else android.widget.Toast.makeText(ctx, "$label yüklü değil", android.widget.Toast.LENGTH_LONG).show()
         return true
     }
-    val uri = when (provider) {
-        "yandexnavi" -> "yandexnavi://build_route_on_map?lat_to=$lat&lon_to=$lon"
-        "yandexmaps" -> "yandexmaps://maps.yandex.ru/?rtext=~$lat,$lon&rtt=auto"
-        else -> "google.navigation:q=$lat,$lon&mode=d"
+    val y = String.format(java.util.Locale.US, "%.6f", lat); val x = String.format(java.util.Locale.US, "%.6f", lon)
+    val uri = when (wanted) {
+        "yandexnavi" -> "yandexnavi://build_route_on_map?lat_to=$y&lon_to=$x"
+        "yandexmaps" -> "yandexmaps://maps.yandex.ru/?rtext=~$y,$x&rtt=auto"
+        else -> "google.navigation:q=$y,$x&mode=d"
     }
-    runCatching {
+    fun full() = runCatching {
         ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(uri)).setPackage(pkg).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-    }.onSuccess {
-        com.arabaos.launcher.drive.Navigator.stop()
-        com.arabaos.launcher.data.Favorites.addRecent(name, lat, lon)
     }.onFailure {
         android.widget.Toast.makeText(ctx, "$label rota bağlantısını açamadı", android.widget.Toast.LENGTH_LONG).show()
-    }
+    }.isSuccess
+    // Yandex, araç izin veriyorsa harita alanının içinde rotayla açılır
+    if (pkg.startsWith("ru.yandex.") && com.arabaos.launcher.embed.Embed.usable(ctx)) {
+        com.arabaos.launcher.settings.SkyUi.navClosed = false
+        com.arabaos.launcher.settings.SkyUi.embeddedNav = pkg
+        com.arabaos.launcher.embed.Embed.route(ctx, com.arabaos.launcher.embed.Embed.NAV, pkg, uri) { full() }
+    } else if (!full()) return true
+    com.arabaos.launcher.drive.Navigator.stop()
+    com.arabaos.launcher.data.Favorites.addRecent(name, lat, lon)
     return true
 }
 

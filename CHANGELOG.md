@@ -256,3 +256,12 @@ Codex ile yapıldı; Claude inceledi, iki sorunu düzeltti. GitHub'da yayınlanm
 - **Araç komutları kapalı:** Bagaj, koltuk, klima, rejen ve priz komutları bu sürümde gönderilmez (yalnızca okuma).
 - CAR_SPEED / CAR_ENERGY izni artık araç "automotive" bildirmese de isteniyor.
 - Ana ekranda sürüm (V0.9.17) ve veri kaynağı (araç kütüphanesi / ADB yedek) görünüyor.
+
+## 0.9.46 (build 56) – vites kopması, sürüşte Yandex, Opera, hız
+- Vites: gecikmeli tek bir ADB yanıtı "onay bekleniyor" sayılıp 5 dakika beklenmiyor. Araç verisi tek açık bağlantıdan akar.
+- Sürüş ekranında kurulu Yandex uygulaması harita alanında kendiliğinden açılır (Ayarlar → Navigasyon'dan kapatılır). SkyView'da seçilen hedef içerideki Yandex'e gönderilir.
+- SkyView'un Yandex haritasında rota bütün olarak gösterilir.
+- Sürüş paneli %85 boyutunda ve kaydırmasız.
+- Opera (Android 9'da kurulabilen 90.7) uygulama içinden Opera'nın sunucusundan kurulur; oturum açıldıysa YT Music doğrudan onunla açılır.
+- "Hızlandır": arka planda boşta bekleyen kullanıcı uygulamaları kapatılır.
+- Gerçek araçta denenmedi.

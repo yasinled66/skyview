@@ -28,9 +28,13 @@ object Adb {
         data class Out(val text: String) : R
         /** Araç ekranındaki ADB onayı bekleniyor */
         data object Approval : R
+        /** Bağlandı ama araç zamanında yanıt vermedi (yoğunluk). Onay beklemiyor; kısa süre sonra yeniden denenir */
+        data object Slow : R
         /** ADB açık değil ya da bağlantı kurulamadı */
         data object Unreachable : R
     }
+
+    const val SLOW = "Araç şu an yavaş yanıt veriyor; birazdan yeniden deneyin."
 
     private const val CNXN = 0x4e584e43
     private const val AUTH = 0x48545541
@@ -93,17 +97,20 @@ object Adb {
 
     fun shell(context: Context, command: String, port: Int = defaultPort): R = run(context, command, port, 8000, null)
 
+    /** Sürekli okuma: çıktı geldikçe [onText]'e verilir; false dönerse ya da [idleMs] boyunca veri gelmezse biter. */
+    fun stream(context: Context, command: String, idleMs: Int, port: Int = defaultPort, onText: (String) -> Boolean): R = run(context, command, port, idleMs, onText)
+
     /**
      * Uzun süren komut: bağlantı komut bitene kadar açık kalır, çıktı geldikçe [onText]'e verilir. Çağıran iş parçacığını bekletir.
      * (Komutu arka plana atıp bağlantıyı kapatınca, araç kabuğu onu daha başlamadan sonlandırabiliyor.)
      */
-    fun hold(context: Context, command: String, onText: (String) -> Unit): R = run(context, command, defaultPort, 0, onText)
+    fun hold(context: Context, command: String, onText: (String) -> Unit): R = run(context, command, defaultPort, 0) { onText(it); true }
 
-    private fun run(context: Context, command: String, port: Int, idleMs: Int, onText: ((String) -> Unit)?): R {
+    private fun run(context: Context, command: String, port: Int, idleMs: Int, onText: ((String) -> Boolean)?): R {
         val sock = Socket()
         try {
             sock.connect(InetSocketAddress("127.0.0.1", port), 1500)
-            sock.soTimeout = 4000
+            sock.soTimeout = 6000
         } catch (e: Exception) { runCatching { sock.close() }; return R.Unreachable }
         return try {
             val inp = DataInputStream(sock.getInputStream()); val out = sock.getOutputStream()
@@ -112,7 +119,7 @@ object Adb {
             var signed = false; var keySent = false; var connected = false
             var guard = 0
             while (!connected && guard++ < 8) {
-                val m = try { read(inp) } catch (e: SocketTimeoutException) { return R.Approval }
+                val m = try { read(inp) } catch (e: SocketTimeoutException) { return if (keySent) R.Approval else R.Slow }
                 when (m.cmd) {
                     CNXN -> connected = true
                     AUTH -> if (m.a0 == 1) {
@@ -126,7 +133,7 @@ object Adb {
                     }
                 }
             }
-            if (!connected) return R.Approval
+            if (!connected) return if (keySent) R.Approval else R.Slow
             sock.soTimeout = idleMs
             send(out, OPEN, 1, 0, "shell:$command\u0000".toByteArray())
             val sb = StringBuilder(); var rid = 0
@@ -134,12 +141,18 @@ object Adb {
                 val m = try { read(inp) } catch (e: java.io.EOFException) { break }
                 when (m.cmd) {
                     OKAY -> rid = m.a0
-                    WRTE -> { rid = m.a0; String(m.data, Charsets.UTF_8).let { t -> if (onText != null) onText(t) else sb.append(t) }; send(out, OKAY, 1, rid) }
+                    WRTE -> {
+                        rid = m.a0
+                        val t = String(m.data, Charsets.UTF_8)
+                        if (onText == null) sb.append(t)
+                        else if (!onText(t)) return R.Out("")
+                        send(out, OKAY, 1, rid)
+                    }
                     CLSE -> break
                 }
             }
             R.Out(sb.toString())
-        } catch (e: SocketTimeoutException) { R.Approval
+        } catch (e: SocketTimeoutException) { R.Slow // anahtar zaten kabul edildi: onay değil, gecikme
         } catch (e: Exception) { R.Unreachable
         } finally { runCatching { sock.close() } }
     }

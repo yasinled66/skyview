@@ -70,6 +70,12 @@ fun AppsScreen() {
             navs.forEach { (pkg, name) ->
                 androidx.compose.material3.Button(onClick = { openWithMusic(context, scope, pkg) }) { Text("$name + YouTube Music") }
             }
+            androidx.compose.material3.FilledTonalButton(onClick = {
+                scope.launch {
+                    val mb = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { com.arabaos.launcher.apps.Ram.clean(context) }
+                    android.widget.Toast.makeText(context, "Arka plan temizlendi: $mb MB açıldı", android.widget.Toast.LENGTH_LONG).show()
+                }
+            }) { Text("Hızlandır") }
             androidx.compose.material3.FilledTonalButton(enabled = !locked, onClick = {
                 runCatching { pick.launch("application/vnd.android.package-archive") }
                     .onFailure { android.widget.Toast.makeText(context, "Bu araçta dosya seçici yok", android.widget.Toast.LENGTH_LONG).show() }

@@ -24,12 +24,17 @@ import com.arabaos.launcher.settings.DashboardMode
 import com.arabaos.launcher.settings.MediaSource
 import com.arabaos.launcher.settings.SkyUi
 
+/** Her "YT Music" dokunuşunda artar: oturumlu tarayıcı yeniden açılır */
+private var asked by mutableIntStateOf(0)
+
 /** YouTube Music'i Multimedya alanında açar; ekranın geri kalanı yerinde kalır */
 internal fun openMusicPane(context: android.content.Context) {
     cancelPendingSplit()
     SkyUi.saveSource(MediaSource.YTMUSIC)
     SkyUi.saveMode(DashboardMode.MULTIMEDIA)
-    MusicWeb.start(context)
+    asked++
+    // Oturum açılmışsa doğrudan hesap açılır; ikinci bir oynatıcı belleği doldurmasın
+    if (MusicBrowser.signedIn(context) != null) MusicWeb.stop() else MusicWeb.start(context)
 }
 
 @Composable
@@ -45,9 +50,10 @@ internal fun YtMusicPane(modifier: Modifier) {
     var picking by remember { mutableStateOf(false) }
     if (picking) AppPickerDialog(onPick = { Shortcut.MUSIC.bind(ctx, it); picking = false }, onDismiss = { picking = false })
     val browser = remember(revision, started) { MusicBrowser.find(ctx) }
-    var signed by remember { mutableStateOf(MusicBrowser.used) }
-    var web by remember { mutableStateOf(false) }
-    if (web && browser != null) {
+    var signed by remember(browser) { mutableStateOf(browser != null && MusicBrowser.usedBy(browser)) }
+    var web by remember(asked) { mutableStateOf(MusicBrowser.signedIn(ctx) != null) }
+    LaunchedEffect(web, locked) { if (web) { if (locked) MusicWeb.start(ctx) else MusicWeb.stop() } }
+    if (web && browser != null && !locked) {
         EmbedPane(com.arabaos.launcher.embed.Embed.MUSIC, com.arabaos.launcher.embed.Embed.WEB + browser, modifier) { web = false }
         return
     }
@@ -68,9 +74,9 @@ internal fun YtMusicPane(modifier: Modifier) {
             if (!locked) FilledTonalButton(onClick = {
                 MusicWeb.pause()
                 when {
-                    browser == null -> installRequest.value = com.arabaos.launcher.update.CompanionApp.FIREFOX
+                    browser == null -> installRequest.value = com.arabaos.launcher.update.CompanionApp.OPERA
                     signed && com.arabaos.launcher.embed.Embed.usable(ctx) -> web = true
-                    else -> { MusicBrowser.open(ctx); MusicBrowser.used = true; signed = true }
+                    else -> { MusicBrowser.open(ctx); MusicBrowser.markUsed(browser); signed = true }
                 }
             }) { Text(if (signed && browser != null) "Hesabımla aç" else "Oturum aç", maxLines = 1) }
             if (!locked) FilledTonalButton(onClick = {
@@ -104,7 +110,8 @@ internal fun YtMusicPane(modifier: Modifier) {
                 InfoLine("Seçili müzik uygulaması", remember(revision) { Shortcut.MUSIC.appLabel(ctx) } ?: "YouTube Music")
                 if (!locked) TextButton(onClick = { picking = true }) { Text("Başka müzik uygulaması seç") }
                 InfoLine("Bildirim erişimi", if (MediaRepo.hasPermission(ctx)) "verildi" else "verilmedi (uygulamanın şarkı adı görünmez)")
-                InfoLine("Oturum için tarayıcı", remember(browser) { browser?.let { version(it) } } ?: "yok (Oturum aç'a dokununca Firefox kurulur)")
+                InfoLine("Oturum için tarayıcı", remember(browser) { browser?.let { version(it) } } ?: "yok (Oturum aç'a dokununca Opera kurulur)")
+                if (!locked && !isInstalled(ctx, "com.opera.browser")) FilledTonalButton(onClick = { installRequest.value = com.arabaos.launcher.update.CompanionApp.OPERA }) { Text("Opera kur") }
                 if (signed && browser != null && !locked) TextButton(onClick = { MusicBrowser.open(ctx) }) { Text("Oturum sayfasını tam ekran aç") }
                 Text("Kendi listeleriniz için: Oturum aç'a dokunun, açılan tarayıcıda Google hesabınızla girin, SkyView'a dönüp Hesabımla aç'a dokunun. Oturum açmadan da buradan dinlenir; reklam çıkabilir.", fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }

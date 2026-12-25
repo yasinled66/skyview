@@ -135,8 +135,11 @@ fun DashboardPanel(modifier: Modifier = Modifier) {
     val sessions by com.arabaos.launcher.car.ChargeLog.sessions.collectAsStateWithLifecycle()
     val charging = isCharging(veh, sessions)
 
+    val density = androidx.compose.ui.platform.LocalDensity.current
+    FitHeight(modifier.skyCard(24.dp).padding(horizontal = 12.dp, vertical = 6.dp)) {
+    androidx.compose.runtime.CompositionLocalProvider(androidx.compose.ui.platform.LocalDensity provides androidx.compose.ui.unit.Density(density.density * 0.85f, density.fontScale)) {
     Column(
-        modifier.skyCard(24.dp).padding(horizontal = 12.dp, vertical = 6.dp),
+        Modifier.fillMaxWidth(),
         verticalArrangement = Arrangement.spacedBy(4.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
@@ -161,7 +164,7 @@ fun DashboardPanel(modifier: Modifier = Modifier) {
         GearPill(gear, big = true)
         if (gear == null) Text("Vites okunamadı" + if (VehicleRepo.adbStatus == "bağlı") "" else " · araç ADB bağlantısı: " + VehicleRepo.adbStatus,
             fontSize = 11.sp, color = SkyWarn)
-        Column(Modifier.fillMaxWidth().weight(1f).verticalScroll(rememberScrollState()),
+        Column(Modifier.fillMaxWidth(),
             horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)) {
         val car: @Composable (Modifier) -> Unit = { m -> Box(
             m.height(110.dp).clip(RoundedCornerShape(16.dp))
@@ -230,6 +233,20 @@ fun DashboardPanel(modifier: Modifier = Modifier) {
             }, fontSize = 12.sp, color = Muted,
         )
         MediaPermissionChip()
+        }
+    }
+    }
+    }
+}
+
+/** İçerik alana sığmazsa küçültülür: panelde kaydırma yok, hiçbir şey dışarıda kalmaz */
+@Composable
+private fun FitHeight(modifier: Modifier, content: @Composable () -> Unit) {
+    androidx.compose.ui.layout.Layout(content, modifier) { m, c ->
+        val p = m.first().measure(c.copy(minHeight = 0, maxHeight = androidx.compose.ui.unit.Constraints.Infinity))
+        val s = if (p.height > c.maxHeight) c.maxHeight.toFloat() / p.height else 1f
+        layout(c.maxWidth, c.maxHeight) {
+            p.placeWithLayer(0, 0) { scaleX = s; scaleY = s; transformOrigin = androidx.compose.ui.graphics.TransformOrigin(0.5f, 0f) }
         }
     }
 }

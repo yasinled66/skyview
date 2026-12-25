@@ -164,7 +164,7 @@ fun AppRoot() {
         val full = mode == DashboardMode.NAVIGATION && SkyUi.mapFull && tab == Tab.Map && !settingsOpen && !radioOpen
         val smallDash = (maxWidth * 0.235f).coerceIn(292.dp, 440.dp)
         // Sürüş modu: araç bilgisi %42 (Ayarlar'dan %33'e kadar daralır), kalan harita ve menü
-        val dashWidth = if (tab == Tab.Map) (maxWidth * SkyPrefs.panelWidth - 12.dp).coerceAtLeast(292.dp) else smallDash
+        val dashWidth = if (tab == Tab.Map) ((maxWidth * SkyPrefs.panelWidth - 12.dp) * 0.85f).coerceAtLeast(250.dp) else smallDash
         val side = settingsOpen || radioOpen
         val panelShown = showDashboard && !side && !(tab == Tab.Map && mode == DashboardMode.MULTIMEDIA)
         val openRadio = { radioOpen = true; settingsOpen = false; SkyUi.mapFull = false }
@@ -191,8 +191,13 @@ fun AppRoot() {
                     when (tab) {
                         Tab.Map -> if (mode == DashboardMode.MULTIMEDIA) MultimediaScreen(onMap = { setMode(DashboardMode.NAVIGATION) }) else {
                             // Karşılama videosu oynarken harita başlatılmaz
-                            val embedded = SkyUi.embeddedNav
-                            if (!welcome) { if (embedded != null) EmbedPane(com.arabaos.launcher.embed.Embed.NAV, embedded, Modifier.fillMaxSize()) { SkyUi.embeddedNav = null }
+                            // Sürüşte kurulu Yandex kendiliğinden açılır; SkyView haritası o zaman hiç başlatılmaz
+                            val auto = androidx.compose.runtime.remember(SkyPrefs.navProvider, SkyPrefs.yandexDrive, SkyUi.navClosed) {
+                                if (SkyPrefs.yandexDrive && !SkyUi.navClosed && com.arabaos.launcher.embed.Embed.usable(context)) com.arabaos.launcher.apps.SplitLauncher.preferredNav(context, SkyPrefs.navProvider) else null
+                            }
+                            val embedded = SkyUi.embeddedNav ?: auto
+                            if (!welcome) androidx.compose.runtime.SideEffect { if (SkyUi.embeddedNav == null && auto != null && !SkyUi.navClosed) SkyUi.embeddedNav = auto }
+                            if (!welcome) { if (embedded != null) androidx.compose.runtime.key(embedded) { EmbedPane(com.arabaos.launcher.embed.Embed.NAV, embedded, Modifier.fillMaxSize()) { SkyUi.navClosed = true; SkyUi.embeddedNav = null } }
                             else if (SkyPrefs.mapEngine == "yandex" && SkyPrefs.yandexKey.isNotBlank()) YandexMapFailure.current().let { why -> if (why == null) YandexMapScreen() else { MapScreen(showSpeed = !showDashboard || full); YandexFailureCard(why, Modifier.align(Alignment.TopStart).padding(start = 84.dp, top = 12.dp)) } }
                             else MapScreen(showSpeed = !showDashboard || full) }
                             if (mode == DashboardMode.NAVIGATION) {
