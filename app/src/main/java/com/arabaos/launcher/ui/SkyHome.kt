@@ -114,7 +114,7 @@ internal fun Badge(icon: ImageVector, tint: Color, on: Boolean, box: Dp, label: 
             .background(if (on) Brush.linearGradient(listOf(tint, dark)) else Brush.linearGradient(listOf(tint.copy(alpha = .30f), tint.copy(alpha = .10f))))
             .border(1.dp, tint.copy(alpha = if (on) .9f else .35f), RoundedCornerShape(box * 0.34f)),
         contentAlignment = Alignment.Center,
-    ) { Icon(icon, label, tint = if (on) Color.White else if (ThemeState.night) tint else dark, modifier = Modifier.size(box * 0.66f)) }
+    ) { Icon(icon, label, tint = if (on) Color.White else if (ThemeState.night) tint else dark, modifier = Modifier.size(box * 0.7f)) }
 }
 
 // ---------------- Sol menü ----------------
@@ -157,10 +157,10 @@ fun NavRail(tab: Tab, onTab: (Tab) -> Unit, listening: Boolean, onMic: () -> Uni
 @Composable
 private fun androidx.compose.foundation.layout.ColumnScope.NavItem(icon: ImageVector, label: String, selected: Boolean, tint: Color = SkyCyan, onClick: () -> Unit) {
     Column(
-        Modifier.fillMaxWidth().weight(1f).then(if (selected) Modifier.skyCard(16.dp, true) else Modifier.clip(RoundedCornerShape(16.dp))).clickable(onClick = onClick).padding(4.dp),
+        Modifier.fillMaxWidth().weight(1f).then(if (selected) Modifier.skyCard(16.dp, true) else Modifier.clip(RoundedCornerShape(16.dp))).clickable(onClick = onClick).padding(2.dp),
         horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center,
     ) {
-        Badge(icon, tint, selected, 34.dp, label)
+        Badge(icon, tint, selected, 28.dp, label)
         Text(label, fontSize = 12.sp, lineHeight = 15.sp, maxLines = 1, color = MaterialTheme.colorScheme.onSurface)
     }
 }
