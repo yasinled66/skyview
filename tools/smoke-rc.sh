@@ -9,7 +9,7 @@ echo '9022e5aa2aa626fdc12968e2a38352b7e00b8d2be364be677e898525f38c4899  ../v36.a
 adb install -g ../v36.apk
 adb install -r -g "$APK"
 adb shell dumpsys package "$pkg" > package.txt
-grep -F 'versionCode=57 ' package.txt
+grep -F 'versionCode=58 ' package.txt
 adb shell wm size 720x1280
 adb shell settings put system accelerometer_rotation 0
 adb shell settings put system user_rotation 1

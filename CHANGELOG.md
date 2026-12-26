@@ -270,3 +270,6 @@ Codex ile yapıldı; Claude inceledi, iki sorunu düzeltti. GitHub'da yayınlanm
 - Park hâlinde güç, üreticinin batarya gerilimi ve akımından hesaplanır (aracın standart alanı hep 0 döndürüyor). Ham değerler altında yazılır; araçta doğrulanmadı.
 - İçerideki Yandex ve müzik %75 çözünürlükte çizilir (Ayarlar → Genel'den kapatılır).
 - Araç verisi 1,5 saniye yerine 3 saniyede bir okunur.
+
+## 0.9.48 (build 58) – ADB kalıcı
+- Ayarlar → Genel → ADB: "ADB'yi kalıcı yap" düğmesi (onaylı, geri alınabilir). `persist.adb.tcp.port` değerini yazar; araçta doğrulanmadı.

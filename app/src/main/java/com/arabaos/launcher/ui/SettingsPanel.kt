@@ -108,6 +108,33 @@ private fun Speed() {
         Toggle("Bellek azsa harita ve müzik açılırken arka planı temizle", auto) { auto = it; com.arabaos.launcher.apps.Ram.auto = it }
         Toggle("Akıcı görüntü: içerideki Yandex ve müzik daha düşük çözünürlükte çizilsin", SkyPrefs.smooth) { SkyPrefs.saveSmooth(it) }
     }
+    SetSection("ADB") {
+        var busy by remember { mutableStateOf(false) }
+        var ask by remember { mutableStateOf(false) }
+        var result by remember { mutableStateOf("") }
+        var mine by remember { mutableStateOf(com.arabaos.launcher.data.Prefs.getString("adb_keep") == "1") }
+        fun apply(keep: Boolean) {
+            busy = true; result = "Çalışıyor…"
+            scope.launch {
+                val r = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                    com.arabaos.launcher.car.AdbKeep.set(keep) { (com.arabaos.launcher.car.Adb.shell(c, it) as? com.arabaos.launcher.car.Adb.R.Out)?.text }
+                }
+                // "Geri al" yalnızca ayarı SkyView değiştirdiyse gösterilir
+                if (r.changed) { mine = keep; com.arabaos.launcher.data.Prefs.putString("adb_keep", if (keep) "1" else "0") }
+                result = r.message; busy = false
+            }
+        }
+        Note("Aracı her açışınızda ADB'yi elle açmak zorunda kalmamak için. ADB'yi bir kez açıp düğmeye basın.")
+        FilledTonalButton(onClick = { ask = true }, enabled = !busy) { Text("ADB'yi kalıcı yap") }
+        if (mine) TextButton(onClick = { apply(false) }, enabled = !busy) { Text("Geri al") }
+        if (result.isNotEmpty()) Note(result)
+        if (ask) androidx.compose.material3.AlertDialog(
+            onDismissRequest = { ask = false },
+            title = { Text("ADB sürekli açık kalsın mı?") },
+            text = { Text("Bu, aracın güvenlik ayarını değiştirir: aynı Wi‑Fi'deki biri araca bağlanmayı deneyebilir. Geri alabilirsiniz.") },
+            confirmButton = { TextButton(onClick = { ask = false; apply(true) }) { Text("Evet, kalıcı yap") } },
+            dismissButton = { TextButton(onClick = { ask = false }) { Text("Vazgeç") } })
+    }
 }
 
 private fun open(ctx: Context, action: String) {
