@@ -106,6 +106,7 @@ private fun Speed() {
             }
         }) { Text("Belleği temizle") }
         Toggle("Bellek azsa harita ve müzik açılırken arka planı temizle", auto) { auto = it; com.arabaos.launcher.apps.Ram.auto = it }
+        Toggle("Akıcı görüntü: içerideki Yandex ve müzik daha düşük çözünürlükte çizilsin", SkyPrefs.smooth) { SkyPrefs.saveSmooth(it) }
     }
 }
 

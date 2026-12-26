@@ -199,7 +199,14 @@ fun DashboardPanel(modifier: Modifier = Modifier) {
         if (plugged && !charging && shows) Text("Şarj kablosu takılı", fontSize = 13.sp)
         // Şarj bilgileri: yalnızca okunan değerler
         val kw = veh.chargeKw?.takeIf { shows && it > 0.05f }
-        InfoRow(Icons.Filled.Bolt, "Şarj gücü", Layout.displayValue(veh.chargeKw?.let { String.format(TR, "%.1f kW", it) }, st))
+        // Park hâlinde güç, üreticinin gerilim ve akımından hesaplanır; ham değerler araçta doğrulamak için altında yazılır
+        val parked = veh.gear == "P" && (veh.speedKmh ?: 0) == 0 && !VehicleRepo.stale(veh)
+        val pack = if (parked) com.arabaos.launcher.car.Pack.kw(veh.packV, veh.packRawA) else null
+        InfoRow(Icons.Filled.Bolt, if (pack != null) "Batarya gücü" else "Şarj gücü",
+            if (pack != null) "≈" + String.format(TR, "%.1f kW", pack) else Layout.displayValue(veh.chargeKw?.let { String.format(TR, "%.1f kW", it) }, st))
+        if (parked && (veh.packV != null || veh.packRawA != null)) Text(
+            "Ham: ${veh.packV ?: "—"} V · ${veh.packRawA ?: "—"} A · durum ${veh.chargeState ?: "—"} · soket ${veh.socket ?: "—"}",
+            fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
         val left = if (charging && kw != null && veh.socPct != null) {
             val h = (100 - veh.socPct!!).coerceAtLeast(0) / 100.0 * 86.0 / kw
             "≈${(h).toInt()} sa ${((h * 60) % 60).toInt()} dk"

@@ -265,3 +265,8 @@ Codex ile yapıldı; Claude inceledi, iki sorunu düzeltti. GitHub'da yayınlanm
 - Opera (Android 9'da kurulabilen 90.7) uygulama içinden Opera'nın sunucusundan kurulur; oturum açıldıysa YT Music doğrudan onunla açılır.
 - "Hızlandır": arka planda boşta bekleyen kullanıcı uygulamaları kapatılır.
 - Gerçek araçta denenmedi.
+
+## 0.9.47 (build 57) – şarj gücü ve akıcılık
+- Park hâlinde güç, üreticinin batarya gerilimi ve akımından hesaplanır (aracın standart alanı hep 0 döndürüyor). Ham değerler altında yazılır; araçta doğrulanmadı.
+- İçerideki Yandex ve müzik %75 çözünürlükte çizilir (Ayarlar → Genel'den kapatılır).
+- Araç verisi 1,5 saniye yerine 3 saniyede bir okunur.

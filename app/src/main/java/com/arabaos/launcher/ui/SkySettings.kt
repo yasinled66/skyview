@@ -101,6 +101,9 @@ object SkyPrefs {
     var traffic by mutableStateOf(true)
     /** Sürüş ekranında kurulu Yandex uygulaması harita alanında kendiliğinden açılır */
     var yandexDrive by mutableStateOf(true)
+    /** İçerideki uygulama daha düşük çözünürlükte çizilir: daha az kasma, biraz daha yumuşak görüntü */
+    var smooth by mutableStateOf(true)
+    fun saveSmooth(v: Boolean) { smooth = v; Prefs.putString("embed_smooth", if (v) "1" else "0") }
     fun saveYandexDrive(v: Boolean) { yandexDrive = v; Prefs.putString("yandex_drive", if (v) "1" else "0") }
     /** Sol paneldeki araç görseli: "side" (yandan 3B) ya da "top" (üstten; kapı/cam göstergesi için) */
     var carView by mutableStateOf("side")
@@ -157,6 +160,7 @@ object SkyPrefs {
             mapEngine = engine(sp.mapProvider)
             traffic = Prefs.getString("map_traffic") != "0"
             yandexDrive = Prefs.getString("yandex_drive") != "0"
+            smooth = Prefs.getString("embed_smooth") != "0"
             panelWidth = Prefs.getString("panel_width")?.toFloatOrNull()?.takeIf { it in 0.33f..0.42f }
                 ?: com.arabaos.launcher.telemetry.DashboardLayout.VEHICLE_PANEL_WEIGHT
             carModel = Prefs.getString("car_model") ?: "suv"

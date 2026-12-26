@@ -27,6 +27,7 @@ internal fun EmbedPane(slot: String, pkg: String, modifier: Modifier, bar: Boole
     val ctx = LocalContext.current
     val state by Embed.state(slot).collectAsStateWithLifecycle()
     var again by remember { mutableIntStateOf(0) }
+    val scale = if (SkyPrefs.smooth && slot != Embed.SEAT) 0.75f else 1f
     // Tarayıcı ("web:") tam ekranda da aynı adresle açılır
     fun full() { if (pkg.startsWith(Embed.WEB)) MusicBrowser.open(ctx) else AppRepo.launch(ctx, pkg) }
     // Geçici aksaklıkta (yoğunluk, kopan yardımcı) kendisi yeniden dener
@@ -50,20 +51,31 @@ internal fun EmbedPane(slot: String, pkg: String, modifier: Modifier, bar: Boole
             val shown = state is Embed.State.Shown
             LaunchedEffect(shown, place) { Embed.region(slot, token.windowToken, if (shown) place else android.graphics.Rect()) }
             DisposableEffect(slot) { onDispose { Embed.region(slot, token.windowToken, android.graphics.Rect()) } }
-            key(again) {
+            key(again, scale) {
                 AndroidView(modifier = Modifier.fillMaxSize().onGloballyPositioned { p ->
                     val o = p.positionInWindow(); place = android.graphics.Rect(o.x.toInt(), o.y.toInt(), o.x.toInt() + p.size.width, o.y.toInt() + p.size.height)
                 }, factory = { c ->
                     TextureView(c).apply {
-                        val dpi = c.resources.displayMetrics.densityDpi
+                        val dpi = (c.resources.displayMetrics.densityDpi * scale).toInt()
                         surfaceTextureListener = object : TextureView.SurfaceTextureListener {
                             private var surface: Surface? = null
-                            override fun onSurfaceTextureAvailable(t: SurfaceTexture, w: Int, h: Int) { surface = Surface(t).also { Embed.show(c, slot, pkg, w, h, dpi, it) } }
-                            override fun onSurfaceTextureSizeChanged(t: SurfaceTexture, w: Int, h: Int) { surface?.let { Embed.show(c, slot, pkg, w, h, dpi, it) } }
+                            /** Uygulamaya verilen ekran, alandan küçük olabilir; TextureView onu büyütüp gösterir */
+                            private fun draw(t: SurfaceTexture, s: Surface, w: Int, h: Int) {
+                                val bw = (w * scale).toInt().coerceAtLeast(1); val bh = (h * scale).toInt().coerceAtLeast(1)
+                                t.setDefaultBufferSize(bw, bh)
+                                Embed.show(c, slot, pkg, bw, bh, dpi, s)
+                            }
+                            override fun onSurfaceTextureAvailable(t: SurfaceTexture, w: Int, h: Int) { surface = Surface(t).also { draw(t, it, w, h) } }
+                            override fun onSurfaceTextureSizeChanged(t: SurfaceTexture, w: Int, h: Int) { surface?.let { draw(t, it, w, h) } }
                             override fun onSurfaceTextureDestroyed(t: SurfaceTexture): Boolean { Embed.hide(slot); surface?.release(); surface = null; return true }
                             override fun onSurfaceTextureUpdated(t: SurfaceTexture) {}
                         }
-                        setOnTouchListener { _, e -> Embed.touch(c, slot, e); true }
+                        setOnTouchListener { _, e ->
+                            // Dokunma da aynı oranda küçültülür
+                            val m = android.view.MotionEvent.obtain(e)
+                            m.transform(android.graphics.Matrix().apply { setScale(scale, scale) })
+                            Embed.touch(c, slot, m); m.recycle(); true
+                        }
                     }
                 })
             }

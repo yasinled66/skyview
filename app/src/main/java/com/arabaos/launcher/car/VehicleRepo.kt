@@ -95,6 +95,12 @@ object VehicleRepo {
         val gear: String? = null,
         val chargePortConnected: Boolean? = null,
         val chargeKw: Float? = null,
+        /** Üreticinin batarya gerilimi ve ham akımı (bkz. [Pack]); yalnızca ADB'den gelir */
+        val packV: Float? = null,
+        val packRawA: Float? = null,
+        /** Üreticinin şarj durumu ve soket kodları (anlamları araçta doğrulanacak) */
+        val chargeState: Int? = null,
+        val socket: Int? = null,
         val outsideC: Float? = null,
         val odometerKm: Int? = null,
         val parkingBrake: Boolean? = null,
@@ -130,6 +136,10 @@ object VehicleRepo {
     private const val GEAR_LEVEL = GearMap.LEVEL       // DRIVER_GEAR_LEVEL: ET5'te vites değişince değişen veri
     private const val CHARGE_PORT_CONNECTED = 287310603
     private const val CHARGE_RATE = 0x1160030c        // mW
+    private const val PACK_VOLT = 0x1160031c
+    private const val PACK_AMP = 0x1160031d
+    private const val PACK_STATE = 0x11400330
+    private const val PACK_SOCKET = 0x11400317
     private const val OUTSIDE_TEMP = 291505923
     private const val ODOMETER = 0x11600204           // km
     private const val PARKING_BRAKE = 287310850
@@ -175,7 +185,7 @@ object VehicleRepo {
                                 }
                             }
                             val end = runCatching {
-                                Adb.stream(app, AdbFeed.command(ADB_CMD + extra, if (direct.gear == null) "1.5" else "5", if (awake) 120 else 1), 15_000) { split.add(it); isActive && extra == extraIds() && (!awake || power.isInteractive || PhoneLink.enabled) }
+                                Adb.stream(app, AdbFeed.command(ADB_CMD + extra, if (direct.gear == null) "3" else "6", if (awake) 120 else 1), 15_000) { split.add(it); isActive && extra == extraIds() && (!awake || power.isInteractive || PhoneLink.enabled) }
                             }.getOrNull()
                             if (blocks > 0) { fails = 0; worked = true } else fails++
                             adbStatus = AdbFeed.status(end, blocks)
@@ -202,6 +212,7 @@ object VehicleRepo {
                                 "range".takeIf { "range" in rangeSource.real },
                                 "km".takeIf { "km" in (if (direct.odometerKm != null) direct else a).real },
                             ).toSet(),
+                            packV = a.packV, packRawA = a.packRawA, chargeState = a.chargeState, socket = a.socket,
                             chargeKw = direct.chargeKw ?: a.chargeKw, extra = a.extra + direct.extra,
                             // Kaynaklardan biri test aracıysa birleşik veri de test sayılır
                             make = listOfNotNull(a.make, direct.make).let { l -> l.firstOrNull { VehicleSourceValidator.validate(it, false) == DataStatus.SIMULATED } ?: direct.make ?: a.make },
@@ -405,7 +416,8 @@ object VehicleRepo {
     private const val ADB_CMD =
         "dumpsys car_service 2>/dev/null | grep -i -e 0x11600309 -e 0x11600106 -e 0x11600308 -e 0x11400400 " +
         "-e 0x1120030b -e 0x1160030c -e 0x11600204 -e 0x11600207 -e 0x1160031b -e 0x11600333 -e 0x11400401 " +
-        "-e 0x11400460 -e 0x11100101 -e 0x11200402 -e 0x11200407"
+        "-e 0x11400460 -e 0x11100101 -e 0x11200402 -e 0x11200407 " +
+        "-e 0x1160031c -e 0x1160031d -e 0x11400330 -e 0x11400317"
     private val ID = CarDump.ID
     private val FLOAT = CarDump.FLOAT
     private val INT = CarDump.INT
@@ -440,6 +452,8 @@ object VehicleRepo {
             socPct = socPct, rangeKm = range, rangeDetail = reading?.second ?: "Kaynak yok", gear = gear, chargePortConnected = port, make = make,
             extra = Telemetry.ids().mapNotNull { id -> (f[id] ?: n[id]?.toFloat())?.let { id to it } }.toMap(),
             chargeKw = f[CHARGE_RATE]?.let { it / 1_000_000f },
+            packV = f[PACK_VOLT] ?: n[PACK_VOLT]?.toFloat(), packRawA = f[PACK_AMP] ?: n[PACK_AMP]?.toFloat(),
+            chargeState = n[PACK_STATE], socket = n[PACK_SOCKET],
             odometerKm = f[ODOMETER]?.toInt()?.takeIf { it > 0 },
             real = realOf(f[ACTUAL_SOC]?.let { Math.round(it) in 1..100 } == true, reading?.second, (f[ODOMETER] ?: 0f) > 0f),
             speedKmh = f[SPEED]?.let { Math.round(Math.abs(it) * 3.6f) }?.takeIf { it in 0..250 },
