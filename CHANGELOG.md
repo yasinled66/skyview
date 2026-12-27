@@ -1,3 +1,9 @@
+# Yayınlanmadı
+
+- YouTube bir şarkı için oturum isterse uyarının altında seçenek çıkar: aynı şarkıyı oturum açılan tarayıcıda (Opera, Firefox) ya da kuruluysa YouTube Music uygulamasında aç. İkisi de yoksa Opera kurulumu önerilir.
+- Şarkı başka yerde açılınca SkyView'daki boş oynatıcı kapanır. Araç hareket ederken seçenekler gizlidir.
+- Gerçek araçta denenmedi.
+
 # 0.9.53
 
 - Multimedya: harita solda kalır, medya paneli sağda açılır. Üstte YouTube, YT Music ve diğer kaynak sekmeleri.

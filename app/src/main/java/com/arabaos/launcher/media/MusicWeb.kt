@@ -26,7 +26,9 @@ import org.json.JSONObject
  */
 object MusicWeb {
     data class State(val title: String? = null, val artist: String? = null, val playing: Boolean = false,
-        val ready: Boolean = false, val blocked: Boolean = false, val positionMs: Long = 0, val durationMs: Long = 0, val ended: Boolean = false)
+        val ready: Boolean = false, val blocked: Boolean = false, val positionMs: Long = 0, val durationMs: Long = 0, val ended: Boolean = false,
+        /** YouTube'un oturum istediği şarkının kimliği */
+        val blockedId: String? = null)
 
     const val HOME = "https://music.youtube.com"
     /** Eski web oynatıcısında YouTube Music sayfası boş kalırsa açılan sade sayfa */
@@ -58,24 +60,31 @@ object MusicWeb {
     internal fun inside(scheme: String?, host: String?): Boolean =
         scheme == "https" && (host == "youtube.com" || host?.endsWith(".youtube.com") == true || host == "consent.google.com")
 
-    private const val BLOCKED = "YouTube bu bağlantıda oturum açılmasını istiyor; şarkı burada çalmaz. YouTube Music uygulamasını açın ya da telefondan Bluetooth ile dinleyin."
+    private const val BLOCKED = "YouTube bu şarkı için oturum açılmasını istiyor; burada çalmaz. Oturum açtığınız tarayıcıda ya da YouTube Music uygulamasında açın veya telefondan Bluetooth ile dinleyin."
     private const val READ = "(function(){var v=document.querySelector('video');var m=navigator.mediaSession&&navigator.mediaSession.metadata;" +
         "var b=document.querySelector('ytmusic-player-bar');function q(s){var e=b&&b.querySelector(s);return e?e.textContent.trim():''}" +
-        "var l=false;try{var y=document.querySelector('#movie_player'),z=y&&y.getPlayerResponse&&y.getPlayerResponse();" +
-        "l=!!(z&&z.playabilityStatus&&z.playabilityStatus.status=='LOGIN_REQUIRED')}catch(e){}" +
-        "return {l:l,t:(m&&m.title)||q('.title'),a:(m&&m.artist)||q('.byline').split('•')[0].trim(),p:!!(v&&!v.paused&&!v.ended)," +
+        "var l=false,i='';try{var y=document.querySelector('#movie_player'),z=y&&y.getPlayerResponse&&y.getPlayerResponse();" +
+        "l=!!(z&&z.playabilityStatus&&z.playabilityStatus.status=='LOGIN_REQUIRED');" +
+        "if(l)i=(z.videoDetails&&z.videoDetails.videoId)||new URLSearchParams(location.search).get('v')||''}catch(e){}" +
+        "return {l:l,i:i,t:(m&&m.title)||q('.title'),a:(m&&m.artist)||q('.byline').split('•')[0].trim(),p:!!(v&&!v.paused&&!v.ended)," +
         "r:!!(v&&(v.currentSrc||v.src)),e:!!(v&&v.ended),c:v?v.currentTime:0,d:v&&isFinite(v.duration)?v.duration:0}})()"
 
+    private val ID = Regex("[\\w-]{11}")
     internal fun parse(json: String?): State = runCatching {
         val o = JSONObject(json ?: return State())
         val ready = o.optBoolean("r")
         State(o.optString("t").takeIf { ready && it.isNotBlank() }, o.optString("a").takeIf { ready && it.isNotBlank() }, ready && o.optBoolean("p"), ready, o.optBoolean("l"),
-            (o.optDouble("c", 0.0) * 1000).toLong(), (o.optDouble("d", 0.0) * 1000).toLong(), o.optBoolean("e"))
+            (o.optDouble("c", 0.0) * 1000).toLong(), (o.optDouble("d", 0.0) * 1000).toLong(), o.optBoolean("e"),
+            o.optString("i").takeIf { o.optBoolean("l") && ID.matches(it) })
     }.getOrDefault(State())
 
     /** SkyView listesinden açılan parça ve içinde bulunduğu liste */
     private var queue: List<Track> = emptyList()
     private var videoPage = false
+    /** Açık olan, YouTube sekmesindeki bir video mu (şarkı değil) */
+    internal val videoOpen: Boolean get() = videoPage
+    /** Yeni sayfa istendi ama henüz gelmedi: eski sayfanın "oturum gerekli" yanıtı yeni şarkıya sayılmaz */
+    private var switching = false
     private var endHandled = false
     private val _current = MutableStateFlow<Track?>(null)
     val current: StateFlow<Track?> = _current
@@ -95,7 +104,7 @@ object MusicWeb {
 
     private fun load(w: WebView, track: Track) {
         _current.value = track; endHandled = false
-        _state.value = State()
+        _state.value = State(); switching = true
         MediaLibrary.played(track)
         w.loadUrl(watchUrl(track.id, videoPage || lite))
     }
@@ -123,7 +132,8 @@ object MusicWeb {
     fun continueSong(activity: Context, query: String, positionMs: Long, durationMs: Long) {
         start(activity)
         val w = web ?: return
-        queue = emptyList(); _current.value = null
+        queue = emptyList(); _current.value = null; videoPage = false
+        _state.value = State(); switching = true
         pending = Pending(positionMs, durationMs, android.os.SystemClock.elapsedRealtime() + 40_000)
         w.loadUrl("$HOME/search?q=" + Uri.encode(query))
     }
@@ -143,7 +153,7 @@ object MusicWeb {
             val w = web ?: return
             w.evaluateJavascript(READ) {
                 if (web === w) {
-                    val read = parse(it)
+                    val read = parse(it).let { r -> if (switching) r.copy(blocked = false, blockedId = null) else r }
                     // Sayfa parça adını bildirmiyorsa listede seçilen ad gösterilir
                     val track = _current.value
                     val s = if (read.ready && read.title == null && track != null) read.copy(title = track.title, artist = track.channel) else read
@@ -178,7 +188,7 @@ object MusicWeb {
         }
         w.webViewClient = object : WebViewClient() {
             override fun onPageStarted(view: WebView, url: String?, icon: Bitmap?) {
-                loadFailed = false
+                loadFailed = false; switching = false
                 _notice.value = if (SafeTime.systemWrong()) "Aracın tarihi yanlış. Tarih düzelince Yenile'ye dokunun."
                     else if (lite) "YouTube Music sayfası bu aracın web oynatıcısında (sürüm ${version()}) açılmadı; yerine YouTube'un sade sayfası açıldı." else null
             }
@@ -208,7 +218,7 @@ object MusicWeb {
                 return true
             }
         }
-        web = w; holder = h; lite = false; loadFailed = false; pageError = null
+        web = w; holder = h; lite = false; loadFailed = false; pageError = null; videoPage = false; switching = false
         _started.value = true
         w.loadUrl(HOME)
         main.removeCallbacks(poll); main.post(poll)
