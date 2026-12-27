@@ -47,7 +47,7 @@ import com.yasin.skywell.Devices
 import com.yasin.skywell.Host
 import kotlinx.coroutines.delay
 
-private fun qrBitmap(text: String): ImageBitmap {
+internal fun qrBitmap(text: String): ImageBitmap {
     val m = QRCodeWriter().encode(text, BarcodeFormat.QR_CODE, 520, 520)
     val bm = Bitmap.createBitmap(520, 520, Bitmap.Config.RGB_565)
     for (x in 0 until 520) for (y in 0 until 520) bm.setPixel(x, y, if (m.get(x, y)) 0xff000000.toInt() else 0xffffffff.toInt())
@@ -66,6 +66,7 @@ fun PhoneLinkCard() {
     var cloudDialog by remember { mutableStateOf(false) }
     var removing by remember { mutableStateOf<Devices.Device?>(null) }
     val version by PhoneLink.devicesVersion.collectAsState()
+    val keyStatus by PhoneLink.mapKeyStatus.collectAsState()
     LaunchedEffect(Unit) { while (true) { now = Host.mono(); delay(1000) } }
 
     Column(
@@ -77,6 +78,7 @@ fun PhoneLinkCard() {
             Switch(checked = on, onCheckedChange = { on = it; PhoneLink.setEnabled(context, it); if (!it) { offer = null } })
             Text("Telefonla paylaş: batarya, menzil, km, hız, şarj, konum. Araca komut gönderilmez.")
         }
+        keyStatus?.let { Text("Son aktarım · $it", fontSize = 15.sp) }
         var snapshot by remember { mutableStateOf(com.arabaos.launcher.car.LinkSnapshot.read(context)) }
         var checked by remember { mutableLongStateOf(now) }
         Text("T-Box ve bağlantı teşhisi", fontSize = 18.sp, fontWeight = FontWeight.Bold)
@@ -142,6 +144,7 @@ fun PhoneLinkCard() {
         OutlinedButton(onClick = {
             runCatching { context.startActivity(Intent(android.provider.Settings.ACTION_DATE_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
         }) { Text("Tarih ayarlarını aç") }
+        ClockFixSwitch()
     }
 
     removing?.let { d ->
@@ -163,8 +166,8 @@ fun PhoneLinkCard() {
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text("Kurulum adımları: SkyView Mobile README > Firebase. Boş bırakılırsa yalnızca Wi-Fi ve Bluetooth çalışır.")
-                    OutlinedTextField(db, { db = it.trim() }, label = { Text("Veritabanı adresi (https://…firebasedatabase.app)") }, singleLine = true)
-                    OutlinedTextField(api, { api = it.trim() }, label = { Text("Web API anahtarı") }, singleLine = true)
+                    OutlinedTextField(db, { db = it.trim() }, label = { Text("Veritabanı adresi (https://…firebasedatabase.app)") }, enabled = !LocalDriveLock.current, singleLine = true)
+                    OutlinedTextField(api, { api = it.trim() }, label = { Text("Web API anahtarı") }, enabled = !LocalDriveLock.current, singleLine = true)
                 }
             },
             confirmButton = {
@@ -192,17 +195,15 @@ fun PhoneRouteDialog(onShowMap: () -> Unit) {
         text = { Text("${req.name}\nGönderen: ${req.from}") },
         confirmButton = {
             Button(onClick = {
-                com.arabaos.launcher.drive.Navigator.plan(req.name, req.lat, req.lon)
+                if (!openExternalRoute(context, req.name, req.lat, req.lon))
+                    com.arabaos.launcher.drive.Navigator.plan(req.name, req.lat, req.lon)
                 PhoneLink.dismissRoute(); onShowMap()
             }) { Text("Haritada göster") }
         },
         dismissButton = {
             Row {
                 TextButton(onClick = {
-                    val ok = runCatching {
-                        context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("yandexnavi://build_route_on_map?lat_to=${req.lat}&lon_to=${req.lon}")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-                    }.isSuccess
-                    if (!ok) Toast.makeText(context, "Yandex Navigasyon yüklü değil", Toast.LENGTH_LONG).show()
+                    openExternalRoute(context, req.name, req.lat, req.lon, preferredYandex(context))
                     PhoneLink.dismissRoute()
                 }) { Text("Yandex'te aç") }
                 TextButton(onClick = { PhoneLink.dismissRoute() }) { Text("Yok say") }

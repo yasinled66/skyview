@@ -1,0 +1,381 @@
+diff --git a/app/src/main/java/com/arabaos/launcher/apps/AppRepo.kt b/app/src/main/java/com/arabaos/launcher/apps/AppRepo.kt
+index bd6d963..e01a26f 100644
+--- a/app/src/main/java/com/arabaos/launcher/apps/AppRepo.kt
++++ b/app/src/main/java/com/arabaos/launcher/apps/AppRepo.kt
+@@ -44,7 +44,13 @@ object AppRepo {
+ 
+     private val icons = java.util.concurrent.ConcurrentHashMap<String, ComponentName>()
+     internal fun resolve(context: Context, pkg: String): ComponentName? {
+-        icons[pkg]?.let { return it }
++        icons[pkg]?.let { component ->
++            if (runCatching {
++                val info = context.packageManager.getActivityInfo(component, 0)
++                info.exported && info.enabled && info.applicationInfo.enabled
++            }.getOrDefault(false)) return component
++            icons.remove(pkg, component)
++        }
+         val pm = context.packageManager
+         val icon = runCatching {
+             pm.getLaunchIntentForPackage(pkg)?.component ?: pm.getLeanbackLaunchIntentForPackage(pkg)?.component
+@@ -60,10 +66,11 @@ object AppRepo {
+ 
+     /** Start the activity behind the installed icon, including launcher aliases.
+      * If an update replaced an alias, resolve the new icon in the same package. */
+-    fun launch(context: Context, pkg: String, selected: ComponentName? = null): Boolean {
++    fun launch(context: Context, pkg: String, selected: ComponentName? = null, adjacent: Boolean = false): Boolean {
+         fun start(component: ComponentName): Boolean {
+             if (component.packageName != pkg) return false
+             val target = Intent.makeMainActivity(component).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
++            if (adjacent) target.addFlags(Intent.FLAG_ACTIVITY_LAUNCH_ADJACENT)
+             return runCatching { context.startActivity(target) }.isSuccess
+         }
+         val icon = selected ?: resolve(context, pkg)
+diff --git a/app/src/main/java/com/arabaos/launcher/apps/SplitLauncher.kt b/app/src/main/java/com/arabaos/launcher/apps/SplitLauncher.kt
+index 1b598c5..915754d 100644
+--- a/app/src/main/java/com/arabaos/launcher/apps/SplitLauncher.kt
++++ b/app/src/main/java/com/arabaos/launcher/apps/SplitLauncher.kt
+@@ -5,70 +5,80 @@ import android.content.Intent
+ import android.provider.Settings
+ import com.arabaos.launcher.car.Adb
+ import com.arabaos.launcher.car.ClickHelper
+-import com.arabaos.launcher.ui.WebPlayerActivity
++import java.util.concurrent.atomic.AtomicBoolean
+ import kotlinx.coroutines.Dispatchers
+ import kotlinx.coroutines.delay
+ import kotlinx.coroutines.withContext
+ 
+-/**
+- * Yandex Navigasyon/Haritalar ile müziği yan yana açar (Android'in bölünmüş ekranı).
+- * Bölünmüş ekrana erişilebilirlik yardımcısıyla, o kapalıysa aracın ADB bağlantısıyla geçilir.
+- * İkisi de olmazsa kullanıcıya yardımcının ayar ekranı açılır.
+- */
++/** Native apps only. A refused split must not open a browser over the navigation screen. */
+ object SplitLauncher {
+-    val NAV = listOf("ru.yandex.yandexnavi" to "Yandex Navigasyon", "ru.yandex.yandexmaps" to "Yandex Haritalar")
++    val NAV = listOf(SplitPolicy.NAVI to "Yandex Navigasyon", SplitPolicy.MAPS to "Yandex Haritalar")
++    private val pending = AtomicBoolean(false)
+ 
+-    fun installedNav(c: Context): List<Pair<String, String>> = NAV.filter { AppRepo.isInstalled(c, it.first) }
++    fun installedNav(c: Context) = NAV.filter { AppRepo.resolve(c, it.first) != null }
++
++    fun preferredNav(c: Context, provider: String) =
++        SplitPolicy.preferred(provider, installedNav(c).map { it.first }.toSet())
+ 
+     enum class Result(val message: String?) {
+         SPLIT(null),
+-        HELPER_NEEDED("Yan yana ekran için açılan listede \"SkyView tıklama yardımcısı\"nı açın, sonra düğmeye tekrar basın."),
+-        NAV_ONLY_HELPER_OFF("Bu ekranda erişilebilirlik ayarı açılamadı. Navigasyon önde, müzik arkada."),
+-        NAV_ONLY_UNSUPPORTED("Bu ekran yan yana açmayı kabul etmedi. Müzik arkada, navigasyon önde."),
+-        FAILED("Navigasyon uygulaması açılamadı"),
++        BUSY("Yan yana açma işlemi sürüyor."),
++        HELPER_NEEDED("Park hâlindeyken listeden SkyView tıklama yardımcısını etkinleştirip yeniden deneyebilirsiniz."),
++        NO_HELPER("Yan yana geçiş kullanılamıyor. Yandex’i ayrı açabilirsiniz."),
++        UNSUPPORTED("İki uygulamanın yan yana açıldığı doğrulanamadı. Tablet bölünmüş ekranı desteklemiyor olabilir."),
++        MUSIC_MISSING("YouTube Music açılamıyor. Uygulamalar bölümünden kurulumunu kontrol edin."),
++        FAILED("Yandex uygulaması açılamadı. Uygulamalar bölümünden kurulumunu kontrol edin."),
++    }
++
++    private suspend fun waitFor(tries: Int, ready: () -> Boolean): Boolean {
++        repeat(tries) {
++            if (ready()) return true
++            delay(200)
++        }
++        return ready()
+     }
+ 
+-    /** Sonuç yalnızca Android bölünmüş ekrana gerçekten geçtiyse SPLIT olur */
+     suspend fun open(context: Context, nav: String): Result {
+-        val app = context.applicationContext
+-        if (!ClickHelper.enabled) {
+-            // Önce yardımcıya gerek kalmadan dene; olmazsa yardımcının ayar ekranını aç
+-            if (openWithAdb(app, nav)) return Result.SPLIT
+-            val settings = Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+-            if (runCatching { context.startActivity(settings) }.isSuccess) return Result.HELPER_NEEDED
+-            music(app, false); delay(1200)
+-            return if (AppLauncher.open(app, nav)) Result.NAV_ONLY_HELPER_OFF else Result.FAILED
++        if (!pending.compareAndSet(false, true)) return Result.BUSY
++        try {
++            val app = context.applicationContext
++            if (NAV.none { it.first == nav } || AppRepo.resolve(app, nav) == null) return Result.FAILED
++            if (AppRepo.resolve(app, AppRepo.YT_MUSIC) == null) return Result.MUSIC_MISSING
++            if (!ClickHelper.enabled) {
++                openWithAdb(app, nav)?.let { return it }
++                val settings = Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
++                return if (runCatching { context.startActivity(settings) }.isSuccess) Result.HELPER_NEEDED else Result.NO_HELPER
++            }
++            if (ClickHelper.showsPair(nav, AppRepo.YT_MUSIC)) return Result.SPLIT
++            if (!AppRepo.launch(app, nav)) return Result.FAILED
++            // Never toggle the split on the launcher or on a different foreground app.
++            if (!waitFor(25) { ClickHelper.foregroundIs(nav) }) return Result.UNSUPPORTED
++            if (!ClickHelper.isSplit()) {
++                if (!ClickHelper.foregroundIs(nav) || !ClickHelper.toggleSplit()) return Result.UNSUPPORTED
++                if (!waitFor(12) { ClickHelper.isSplit() }) return Result.UNSUPPORTED
++            }
++            if (!AppRepo.launch(app, AppRepo.YT_MUSIC, adjacent = true)) return Result.MUSIC_MISSING
++            if (waitFor(20) { ClickHelper.showsPair(nav, AppRepo.YT_MUSIC) }) return Result.SPLIT
++            // Do not bring the navigation app over an unrelated user-selected screen.
++            if (!ClickHelper.isSplit() && ClickHelper.foregroundIs(AppRepo.YT_MUSIC)) AppRepo.launch(app, nav)
++            return Result.UNSUPPORTED
++        } finally {
++            pending.set(false)
+         }
+-        if (!AppLauncher.open(app, nav)) return Result.FAILED
+-        delay(2500)
+-        if (!ClickHelper.isSplit()) { ClickHelper.toggleSplit(); delay(1500) }
+-        music(app, true)
+-        delay(2000)
+-        if (ClickHelper.isSplit()) return Result.SPLIT
+-        AppLauncher.open(app, nav)
+-        return Result.NAV_ONLY_UNSUPPORTED
+     }
+ 
+-    /**
+-     * Araçta kullanıcının zaten onayladığı ADB bağlantısıyla navigasyonu ekranın yarısında başlatır
+-     * (yalnızca uygulama açma komutu; araca ya da ayarlara bir şey yazılmaz). ADB yoksa false.
+-     */
+-    private suspend fun openWithAdb(c: Context, nav: String): Boolean = withContext(Dispatchers.IO) {
+-        val component = c.packageManager.getLaunchIntentForPackage(nav)?.component?.flattenToString()
+-            ?: return@withContext false
+-        if (Adb.shell(c, "am start -n '$component' --windowingMode 3") !is Adb.R.Out) return@withContext false
++    /** Keep the existing local, user-authorized Android 9 route. Do not change system settings. */
++    private suspend fun openWithAdb(c: Context, nav: String): Result? = withContext(Dispatchers.IO) {
++        val component = AppRepo.resolve(c, nav)?.flattenToString() ?: return@withContext Result.FAILED
++        if (!component.matches(Regex("[a-zA-Z0-9_.$/]+"))) return@withContext Result.FAILED
++        val started = Adb.shell(c, "am start -n '$component' --windowingMode 3") as? Adb.R.Out
++            ?: return@withContext null
++        if ("Error:" in started.text || "Exception" in started.text) return@withContext Result.UNSUPPORTED
+         delay(2000)
+-        music(c, true)
++        if (!AppRepo.launch(c, AppRepo.YT_MUSIC, adjacent = true)) return@withContext Result.MUSIC_MISSING
+         delay(2000)
+-        val state = Adb.shell(c, "am stack list")
+-        state is Adb.R.Out && "split-screen-primary" in state.text
+-    }
+-
+-    /** YouTube Music kuruluysa uygulaması, değilse SkyView'un web oynatıcısı */
+-    private fun music(c: Context, adjacent: Boolean) {
+-        val i = c.packageManager.getLaunchIntentForPackage(AppRepo.YT_MUSIC) ?: WebPlayerActivity.intent(c, "https://music.youtube.com")
+-        i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+-        if (adjacent) i.addFlags(Intent.FLAG_ACTIVITY_LAUNCH_ADJACENT)
+-        runCatching { c.startActivity(i) }
++        val state = Adb.shell(c, "am stack list") as? Adb.R.Out
++        if (state != null && SplitPolicy.confirmedStack(state.text, nav, AppRepo.YT_MUSIC)) Result.SPLIT
++        else Result.UNSUPPORTED
+     }
+ }
+diff --git a/app/src/main/java/com/arabaos/launcher/apps/SplitPolicy.kt b/app/src/main/java/com/arabaos/launcher/apps/SplitPolicy.kt
+new file mode 100644
+index 0000000..ccff95c
+--- /dev/null
++++ b/app/src/main/java/com/arabaos/launcher/apps/SplitPolicy.kt
+@@ -0,0 +1,38 @@
++package com.arabaos.launcher.apps
++
++/** Stateless decisions for the two approved Yandex apps and Android 9's split stack list. */
++internal object SplitPolicy {
++    const val NAVI = "ru.yandex.yandexnavi"
++    const val MAPS = "ru.yandex.yandexmaps"
++    fun preferred(provider: String, installed: Set<String>): String? {
++        val first = if (provider == "yandexmaps") MAPS else NAVI
++        val second = if (first == MAPS) NAVI else MAPS
++        return when {
++            first in installed -> first
++            second in installed -> second
++            else -> null
++        }
++    }
++
++    /** An unrelated divider, a background task or a stale icon cannot confirm two foreground apps. */
++    fun confirmedStack(text: String, nav: String, music: String): Boolean {
++        val sides = mutableMapOf<String,String>()
++        // Android 9 may print the window mode on the configuration line following Stack id.
++        val headers = Regex("(?m)^[ \t]*(?:Stack|RootTask) id=")
++        for (block in text.split(headers).drop(1)) {
++            val record = block.lineSequence().map { it.trim() }
++                .filterNot { it.startsWith("taskId=") }.joinToString(" ")
++            if ("visible=false" in record) continue
++            val side = when {
++                "split-screen-primary" in record -> "primary"
++                "split-screen-secondary" in record -> "secondary"
++                else -> continue
++            }
++            if ("topActivity=" !in record) continue
++            val activity = record.substringAfter("topActivity=").trim()
++                .removePrefix("ComponentInfo{").removePrefix("{")
++            if ('/' in activity) sides[side] = activity.substringBefore('/')
++        }
++        return sides.size == 2 && sides.values.toSet() == setOf(nav, music)
++    }
++}
+diff --git a/app/src/main/java/com/arabaos/launcher/car/ClickHelper.kt b/app/src/main/java/com/arabaos/launcher/car/ClickHelper.kt
+index 08a4964..bc4891c 100644
+--- a/app/src/main/java/com/arabaos/launcher/car/ClickHelper.kt
++++ b/app/src/main/java/com/arabaos/launcher/car/ClickHelper.kt
+@@ -104,6 +104,26 @@ class ClickHelper : AccessibilityService() {
+         fun isSplit(): Boolean = runCatching {
+             instance?.windows?.any { it.type == android.view.accessibility.AccessibilityWindowInfo.TYPE_SPLIT_SCREEN_DIVIDER } == true
+         }.getOrDefault(false)
++        // Check only the two requested packages. No text, window contents or identifiers are retained.
++        fun foregroundIs(pkg: String): Boolean = runCatching {
++            instance?.rootInActiveWindow?.packageName?.toString() == pkg
++        }.getOrDefault(false)
++
++        fun showsPair(first: String, second: String): Boolean = runCatching {
++            val windows = instance?.windows ?: return false
++            if (windows.none { it.type == android.view.accessibility.AccessibilityWindowInfo.TYPE_SPLIT_SCREEN_DIVIDER }) return false
++            var firstShown = false
++            var secondShown = false
++            for (w in windows) {
++                if (w.type != android.view.accessibility.AccessibilityWindowInfo.TYPE_APPLICATION) continue
++                when (w.root?.packageName?.toString()) {
++                    first -> firstShown = true
++                    second -> secondShown = true
++                }
++            }
++            firstShown && secondShown
++        }.getOrDefault(false)
++
+         fun toggleSplit(): Boolean = instance?.performGlobalAction(GLOBAL_ACTION_TOGGLE_SPLIT_SCREEN) == true
+ 
+         /** Ekranı açar ve yazısı labels'tan birine uyan düğmeye basar. Hizmet kapalıysa ayarını açar. */
+diff --git a/app/src/main/java/com/arabaos/launcher/ui/AppsScreen.kt b/app/src/main/java/com/arabaos/launcher/ui/AppsScreen.kt
+index b7626f1..287027e 100644
+--- a/app/src/main/java/com/arabaos/launcher/ui/AppsScreen.kt
++++ b/app/src/main/java/com/arabaos/launcher/ui/AppsScreen.kt
+@@ -142,10 +142,38 @@ private fun openOrGet(context: android.content.Context, pkg: String, web: String
+     WebPlayerActivity.open(context, web)
+ }
+ 
++@Composable
++internal fun rememberSplitNavigation(context: android.content.Context): String? {
++    var resume by remember { androidx.compose.runtime.mutableIntStateOf(0) }
++    androidx.lifecycle.compose.LifecycleResumeEffect(Unit) {
++        resume++
++        onPauseOrDispose { }
++    }
++    val provider = SkyPrefs.navProvider
++    return remember(provider, resume, Shortcut.revision.intValue) {
++        com.arabaos.launcher.apps.SplitLauncher.preferredNav(context, provider)
++    }
++}
++
++// Main-thread UI actions only. A newer single-app action takes priority over a delayed split.
++private var splitJob: kotlinx.coroutines.Job? = null
++
++internal fun cancelPendingSplit() {
++    splitJob?.cancel()
++    splitJob = null
++}
++
+ /** Yandex ile YouTube Music'i yan yana açmayı dener; olmazsa nedenini yazar */
+ internal fun openWithMusic(context: android.content.Context, scope: kotlinx.coroutines.CoroutineScope, nav: String) {
+-    scope.launch {
+-        com.arabaos.launcher.apps.SplitLauncher.open(context, nav).message?.let {
++    if (splitJob?.isActive == true) return
++    splitJob = scope.launch {
++        val result = com.arabaos.launcher.apps.SplitLauncher.open(context, nav)
++        if (result == com.arabaos.launcher.apps.SplitLauncher.Result.MUSIC_MISSING &&
++            !isInstalled(context, AppRepo.YT_MUSIC)) {
++            installRequest.value = com.arabaos.launcher.update.CompanionApp.MUSIC
++            return@launch
++        }
++        result.message?.let {
+             android.widget.Toast.makeText(context.applicationContext, it, android.widget.Toast.LENGTH_LONG).show()
+         }
+     }
+diff --git a/app/src/main/java/com/arabaos/launcher/ui/ModeScreens.kt b/app/src/main/java/com/arabaos/launcher/ui/ModeScreens.kt
+index a957d1a..04ce7f3 100644
+--- a/app/src/main/java/com/arabaos/launcher/ui/ModeScreens.kt
++++ b/app/src/main/java/com/arabaos/launcher/ui/ModeScreens.kt
+@@ -144,7 +144,7 @@ fun NavVehicleColumn(modifier: Modifier, onDriving: () -> Unit) {
+         Text(Layout.statusLabel(st), fontSize = 12.sp, fontWeight = FontWeight.Bold, color = statusColor(st))
+         val ctx = LocalContext.current
+         val scope = androidx.compose.runtime.rememberCoroutineScope()
+-        com.arabaos.launcher.apps.SplitLauncher.installedNav(ctx).firstOrNull()?.let { (pkg, _) ->
++        rememberSplitNavigation(ctx)?.let { pkg ->
+             FilledTonalButton(onClick = { openWithMusic(ctx, scope, pkg) }, modifier = Modifier.fillMaxWidth().height(56.dp)) { Text("Yandex + Müzik", fontSize = 16.sp, maxLines = 1) }
+         }
+         FilledTonalButton(onClick = onDriving, modifier = Modifier.fillMaxWidth().height(56.dp)) { Text("Sürüş modu", fontSize = 16.sp, maxLines = 1) }
+diff --git a/app/src/main/java/com/arabaos/launcher/ui/ShortcutBindings.kt b/app/src/main/java/com/arabaos/launcher/ui/ShortcutBindings.kt
+index 7883b8f..f03544f 100644
+--- a/app/src/main/java/com/arabaos/launcher/ui/ShortcutBindings.kt
++++ b/app/src/main/java/com/arabaos/launcher/ui/ShortcutBindings.kt
+@@ -44,6 +44,7 @@ internal enum class Shortcut(val label: String, private val key: String) {
+     }
+ 
+     fun open(context: Context): String {
++        cancelPendingSplit()
+         val picked = chosen(context)
+         if (picked != null && AppRepo.launch(context, picked.packageName, picked)) return launchFeedback(context, appLabel(context) ?: label)
+         if (picked != null && isInstalled(context, picked.packageName)) {
+diff --git a/app/src/main/java/com/arabaos/launcher/ui/SkyHome.kt b/app/src/main/java/com/arabaos/launcher/ui/SkyHome.kt
+index 772df8a..a97b6f3 100644
+--- a/app/src/main/java/com/arabaos/launcher/ui/SkyHome.kt
++++ b/app/src/main/java/com/arabaos/launcher/ui/SkyHome.kt
+@@ -119,7 +119,7 @@ fun NavRail(tab: Tab, onTab: (Tab) -> Unit, listening: Boolean, onMic: () -> Uni
+         NavItem(Icons.Filled.Map, "Yandex", false) { Shortcut.NAV.open(context) }
+         // Yandex ile YouTube Music ekranın yarı yarıya iki yanında
+         val splitScope = rememberCoroutineScope()
+-        val splitNav = remember(tab, settingsOpen) { com.arabaos.launcher.apps.SplitLauncher.installedNav(context).firstOrNull()?.first }
++        val splitNav = rememberSplitNavigation(context)
+         if (splitNav != null) NavItem(Icons.Filled.VerticalSplit, "Yan yana", false) { openWithMusic(context, splitScope, splitNav) }
+         // Yandex'in yanındaki serbest düğme: kullanıcının seçtiği herhangi bir kurulu uygulama
+         var picking by remember { mutableStateOf(false) }
+diff --git a/app/src/main/java/com/arabaos/launcher/ui/SkySettings.kt b/app/src/main/java/com/arabaos/launcher/ui/SkySettings.kt
+index b3635d3..b241f01 100644
+--- a/app/src/main/java/com/arabaos/launcher/ui/SkySettings.kt
++++ b/app/src/main/java/com/arabaos/launcher/ui/SkySettings.kt
+@@ -223,6 +223,7 @@ internal fun preferredYandex(ctx: Context): String {
+ // Never substitute a traffic-free route after an explicit external selection.
+ fun openExternalRoute(ctx: Context, name: String, lat: Double, lon: Double, provider: String = SkyPrefs.navProvider): Boolean {
+     val (pkg, label) = NAV_APPS.firstOrNull { it.first == provider }?.second ?: return false
++    cancelPendingSplit()
+     if (!isInstalled(ctx, pkg)) {
+         val item = com.arabaos.launcher.update.CompanionApp.values().firstOrNull { it.pkg == pkg }
+         if (item != null) installRequest.value = item
+diff --git a/app/src/main/java/com/arabaos/launcher/ui/YouTubeMusic.kt b/app/src/main/java/com/arabaos/launcher/ui/YouTubeMusic.kt
+index f675d59..90a9364 100644
+--- a/app/src/main/java/com/arabaos/launcher/ui/YouTubeMusic.kt
++++ b/app/src/main/java/com/arabaos/launcher/ui/YouTubeMusic.kt
+@@ -16,6 +16,7 @@ internal val installRequest = MutableStateFlow<CompanionApp?>(null)
+ internal fun openYouTubeMusic(context: Context) = Shortcut.MUSIC.open(context)
+ 
+ internal fun openCompanion(context: Context, app: CompanionApp): String {
++    cancelPendingSplit()
+     if (AppRepo.launch(context, app.pkg)) return launchFeedback(context, app.label)
+     if (!isInstalled(context, app.pkg)) {
+         installRequest.value = app
+diff --git a/app/src/test/java/com/arabaos/launcher/apps/SplitPolicyTest.kt b/app/src/test/java/com/arabaos/launcher/apps/SplitPolicyTest.kt
+new file mode 100644
+index 0000000..70d016b
+--- /dev/null
++++ b/app/src/test/java/com/arabaos/launcher/apps/SplitPolicyTest.kt
+@@ -0,0 +1,28 @@
++package com.arabaos.launcher.apps
++
++import org.junit.Assert.*
++import org.junit.Test
++
++class SplitPolicyTest {
++    private val maps = SplitPolicy.MAPS
++    private val navi = SplitPolicy.NAVI
++    private val music = "com.google.android.apps.youtube.music"
++    private val installed = setOf(navi, maps)
++
++    @Test fun respectsMapsPreference() = assertEquals(maps, SplitPolicy.preferred("yandexmaps",installed))
++    @Test fun defaultsToNavi() = assertEquals(navi, SplitPolicy.preferred("skyayca",installed))
++    @Test fun handlesOneApp() = assertEquals(maps, SplitPolicy.preferred("yandexnavi",setOf(maps)))
++    @Test fun noImplicitApp() = assertNull(SplitPolicy.preferred("yandexnavi",setOf("other")))
++
++    private fun stack(side:String, pkg:String, visible:Boolean=true) =
++        "Stack id=1 windowingMode=split-screen-$side visible=$visible topActivity=ComponentInfo{$pkg/.Main}\n"
++    private fun ready(state:String) = SplitPolicy.confirmedStack(state,navi,music)
++    @Test fun confirmsBoth() = assertTrue(ready(stack("primary",navi)+stack("secondary",music)))
++    @Test fun allowsReversedSides() = assertTrue(ready(stack("secondary",navi)+stack("primary",music)))
++    @Test fun missingMusicIsNotSplit() = assertFalse(ready(stack("primary",navi)))
++    @Test fun hiddenIsNotSuccess() = assertFalse(ready(stack("primary",navi)+stack("secondary",music,false)))
++    @Test fun unrelatedAppsDoNotCount() = assertFalse(ready(stack("primary",maps)+stack("secondary",music)))
++    @Test fun taskHistoryIsNotForeground() = assertFalse(ready(stack("primary",navi)+stack("secondary","other")+"taskId=14: $music/.Main"))
++    @Test fun multilineAndroid9() = assertTrue(ready("Stack id=4 bounds=[]\n configuration={mWindowingMode=split-screen-primary}\n visible=true topActivity=ComponentInfo{$navi/.Main}\n"+stack("secondary",music)))
++    @Test fun unexpectedFormatDoesNotCount() = assertFalse(ready("split-screen-primary $navi $music"))
++}

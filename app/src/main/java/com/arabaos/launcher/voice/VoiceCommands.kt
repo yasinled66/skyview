@@ -62,7 +62,7 @@ object VoiceCommands {
             has("durdur", "duraklat", "sustur", "sessiz") || word("dur") -> media { MediaRepo.pause(); "Müzik durduruldu" }
 
             // Uygulama açma
-            has(*YOUTUBE) -> if (AppRepo.launch(context, AppRepo.YT_MUSIC)) "YouTube Music açılıyor" else "YouTube Music yüklü değil"
+            has(*YOUTUBE) -> { openTab(Tab.Music); com.arabaos.launcher.ui.openMusicPane(context); "YouTube Music açılıyor" }
             has(*SPOTIFY) -> if (AppRepo.launch(context, AppRepo.SPOTIFY)) "Spotify açılıyor" else "Spotify yüklü değil"
 
             has("devam", "oynat", "başlat", "müziği aç", "müzik aç", "müziği başlat") || word("çal") ->
@@ -94,6 +94,7 @@ object VoiceCommands {
         val f = com.arabaos.launcher.data.Favorites.list.value.firstOrNull { it.label == label }
             ?: return "$label adresi kayıtlı değil. Haritada yeri arayıp \"$label yap\"a basın"
         openTab(Tab.Map)
+        if (com.arabaos.launcher.ui.openExternalRoute(context, f.name, f.lat, f.lon)) return "Harici navigasyon seçildi"
         com.arabaos.launcher.drive.Navigator.plan(f.name, f.lat, f.lon)
         return "${label} için rota hesaplanıyor"
     }
@@ -109,7 +110,7 @@ object VoiceCommands {
             val p = runCatching { com.arabaos.launcher.info.PlaceSearch.search(name).firstOrNull() }.getOrNull()
                 ?: runCatching { if (raw != name) com.arabaos.launcher.info.PlaceSearch.search(raw).firstOrNull() else null }.getOrNull()
             if (p == null) Speaker.say("$name bulunamadı")
-            else { com.arabaos.launcher.drive.Navigator.plan(p.name, p.lat, p.lon); Speaker.say(p.name.substringBefore(',') + " için rota hesaplandı") }
+            else if (!com.arabaos.launcher.ui.openExternalRoute(context, p.name, p.lat, p.lon)) { com.arabaos.launcher.drive.Navigator.plan(p.name, p.lat, p.lon); Speaker.say(p.name.substringBefore(',') + " için rota hesaplandı") }
         }
         return "$name aranıyor"
     }
@@ -122,7 +123,7 @@ object VoiceCommands {
 
     private fun chargeReply(): String {
         val v = com.arabaos.launcher.car.VehicleRepo.state.value
-        notReal(v)?.let { return it }
+        notReal(v, "soc")?.let { return it }
         val soc = v.socPct ?: return "Batarya yüzdesi araçtan okunamıyor"
         val chg = when { (v.chargeKw ?: 0f) > 0.1f -> ", şarj oluyor"; v.chargePortConnected == true -> ", kablo takılı"; else -> "" }
         val r = v.rangeKm?.let { if (v.rangeEstimated) ", tahmini menzil yaklaşık $it kilometre" else ", menzil $it kilometre" } ?: ""
@@ -130,7 +131,7 @@ object VoiceCommands {
     }
 
     /** Test ya da eski veri gerçek değer gibi söylenmez */
-    private fun notReal(v: com.arabaos.launcher.car.VehicleRepo.Vehicle): String? = when (com.arabaos.launcher.car.VehicleRepo.dataStatus(v)) {
+    private fun notReal(v: com.arabaos.launcher.car.VehicleRepo.Vehicle, field: String): String? = when (com.arabaos.launcher.car.VehicleRepo.statusOf(v, field)) {
         com.arabaos.launcher.telemetry.DataStatus.SIMULATED -> "Gelen veri test verisi, gerçek araç verisi değil"
         com.arabaos.launcher.telemetry.DataStatus.STALE -> "Araç verisi güncel değil"
         else -> null
@@ -138,7 +139,7 @@ object VoiceCommands {
 
     private fun rangeReply(): String {
         val v = com.arabaos.launcher.car.VehicleRepo.state.value
-        notReal(v)?.let { return it }
+        notReal(v, "range")?.let { return it }
         val r = v.rangeKm ?: return "Menzil araçtan okunamıyor"
         return if (v.rangeEstimated) "Tahmini menzil yaklaşık $r kilometre, araç menzili okunamadı" else "Menzil $r kilometre"
     }

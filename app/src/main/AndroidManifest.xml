@@ -11,6 +11,10 @@
     <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
     <uses-permission android:name="android.permission.BLUETOOTH" android:maxSdkVersion="30" />
     <uses-permission android:name="android.permission.BLUETOOTH_CONNECT" />
+    <!-- Ayarlar > Bağlantılar: Wi-Fi tarama/bağlanma ve Bluetooth açma/eşleştirme -->
+    <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" />
+    <uses-permission android:name="android.permission.CHANGE_WIFI_STATE" />
+    <uses-permission android:name="android.permission.BLUETOOTH_ADMIN" android:maxSdkVersion="30" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_LOCATION" />
     <!-- Kendi kendini güncelleme: APK indirip Android kurulum ekranını açmak için -->
@@ -36,6 +40,12 @@
     <uses-permission android:name="android.car.permission.CONTROL_CAR_WINDOWS" />
     <uses-permission android:name="android.car.permission.CONTROL_CAR_MIRRORS" />
     <uses-permission android:name="android.car.permission.CAR_VENDOR_EXTENSION" />
+    <!-- Bu araçta batarya yüzdesi ve üreticinin sürüş verileri (yalnızca okunur) -->
+    <uses-permission android:name="android.car.permission.CAR_CHARGE" />
+    <uses-permission android:name="android.car.permission.CAR_DRIVING_ASSISTANCE" />
+
+    <!-- Arka planda boşta bekleyen uygulamaları kapatıp belleği açmak için -->
+    <uses-permission android:name="android.permission.KILL_BACKGROUND_PROCESSES" />
 
     <!-- Launcher yüklü tüm uygulamaları listeleyebilsin diye (Play Store'a konmayacak, kişisel kullanım) -->
     <uses-permission
@@ -86,8 +96,12 @@
             android:name=".ui.WebPlayerActivity"
             android:exported="false"
             android:launchMode="singleTask"
-            android:configChanges="orientation|screenSize|keyboardHidden|density|uiMode"
+            android:taskAffinity="com.arabaos.launcher.web"
+            android:resizeableActivity="true"
+            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboardHidden|density|uiMode"
             android:theme="@android:style/Theme.Material.NoActionBar" />
+        <!-- Yalnızca ADB kabuğundaki gömme yardımcısı bağlanır (kullanıcı numarası ve tek kullanımlık anahtar denetlenir) -->
+        <provider android:name=".embed.EmbedProvider" android:authorities="${applicationId}.embed" android:exported="true" tools:ignore="ExportedContentProvider" />
         <service android:name=".overlay.FloatingBarService" android:exported="false" />
         <!-- SKYAyça telefon paylaşımı (Wi-Fi, Bluetooth, Firebase); yalnızca okuma -->
         <service android:name=".car.PhoneLinkService" android:exported="false" android:foregroundServiceType="location" />

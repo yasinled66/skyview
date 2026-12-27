@@ -1,0 +1,18 @@
+<?xml version='1.0' encoding='utf-8'?>
+<testsuite name="com.arabaos.launcher.apps.SplitPolicyTest" tests="12" skipped="0" failures="0" errors="0" timestamp="2026-12-24T05:08:21" time="0.061">
+  <properties />
+  <testcase name="hiddenIsNotSuccess" classname="com.arabaos.launcher.apps.SplitPolicyTest" time="0.046" />
+  <testcase name="allowsReversedSides" classname="com.arabaos.launcher.apps.SplitPolicyTest" time="0.001" />
+  <testcase name="taskHistoryIsNotForeground" classname="com.arabaos.launcher.apps.SplitPolicyTest" time="0.006" />
+  <testcase name="missingMusicIsNotSplit" classname="com.arabaos.launcher.apps.SplitPolicyTest" time="0.0" />
+  <testcase name="respectsMapsPreference" classname="com.arabaos.launcher.apps.SplitPolicyTest" time="0.0" />
+  <testcase name="handlesOneApp" classname="com.arabaos.launcher.apps.SplitPolicyTest" time="0.0" />
+  <testcase name="multilineAndroid9" classname="com.arabaos.launcher.apps.SplitPolicyTest" time="0.003" />
+  <testcase name="unrelatedAppsDoNotCount" classname="com.arabaos.launcher.apps.SplitPolicyTest" time="0.001" />
+  <testcase name="noImplicitApp" classname="com.arabaos.launcher.apps.SplitPolicyTest" time="0.0" />
+  <testcase name="unexpectedFormatDoesNotCount" classname="com.arabaos.launcher.apps.SplitPolicyTest" time="0.001" />
+  <testcase name="defaultsToNavi" classname="com.arabaos.launcher.apps.SplitPolicyTest" time="0.0" />
+  <testcase name="confirmsBoth" classname="com.arabaos.launcher.apps.SplitPolicyTest" time="0.0" />
+  <system-out />
+  <system-err />
+</testsuite>

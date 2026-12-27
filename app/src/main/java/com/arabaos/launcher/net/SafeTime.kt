@@ -49,6 +49,7 @@ object SafeTime {
         if (systemWrong()) {
             val off = (gpsNow() ?: return) - System.currentTimeMillis()
             if (Math.abs(off - savedOffset) > 60_000L) { savedOffset = off; prefs?.edit()?.putLong("offset", off)?.apply() }
+            ClockFix.check()
         }
     }
 

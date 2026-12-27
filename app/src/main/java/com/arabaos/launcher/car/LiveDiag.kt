@@ -52,6 +52,7 @@ object LiveDiag {
         Triple(0x1160030c, "EV_BATTERY_INSTANTANEOUS_CHARGE_RATE", "mW"),
         Triple(0x11400400, "GEAR_SELECTION", "enum"),
         Triple(0x11400401, "CURRENT_GEAR", "enum"),
+        Triple(0x11400460, "DRIVER_GEAR_LEVEL (üretici)", "1=R 2=N 3=D 4=S 5=P"),
         Triple(0x11400409, "IGNITION_STATE", "enum"),
         Triple(0x21400622, "READY_STATE (üretici)", "?"),
         Triple(0x1120030b, "EV_CHARGE_PORT_CONNECTED", "bool"),
@@ -61,6 +62,7 @@ object LiveDiag {
         "android.car.permission.CAR_SPEED", "android.car.permission.CAR_ENERGY",
         "android.car.permission.CAR_POWERTRAIN", "android.car.permission.CAR_INFO",
         "android.car.permission.CAR_ENERGY_PORTS", "android.car.permission.CAR_EXTERIOR_ENVIRONMENT",
+        "android.car.permission.CAR_CHARGE", "android.car.permission.CAR_DRIVING_ASSISTANCE",
     )
 
     @Volatile private var car: Any? = null
@@ -288,6 +290,7 @@ object VehicleNames {
         0x1160030c -> "EV_BATTERY_INSTANTANEOUS_CHARGE_RATE"
         0x11400400 -> "GEAR_SELECTION"
         0x11400401 -> "CURRENT_GEAR"
+        0x11400460 -> "DRIVER_GEAR_LEVEL"
         0x11400409 -> "IGNITION_STATE"
         0x11600106 -> "INFO_EV_BATTERY_CAPACITY"
         0x11600308 -> "RANGE_REMAINING"

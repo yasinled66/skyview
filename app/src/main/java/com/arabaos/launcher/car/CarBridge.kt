@@ -19,7 +19,6 @@ sealed interface CarCommand {
     /** level: 0 = kapalı, 1-3 kademe */
     data class Seat(val driver: Boolean, val heat: Boolean, val level: Int) : CarCommand
     /** axis: 0 ileri-geri, 1 yükseklik, 2 sırt açısı */
-    data class SeatMove(val driver: Boolean, val axis: Int, val forward: Boolean) : CarCommand
     data class Regen(val level: Int) : CarCommand
     data object Outlet220V : CarCommand
 }
@@ -37,11 +36,6 @@ fun CarCommand.label(): String = when (this) {
     CarCommand.RearDefrost -> "Arka cam ısıtma"
     is CarCommand.Seat -> (if (driver) "Sürücü" else "Yolcu") + " koltuk " +
         (if (heat) "ısıtma" else "havalandırma") + (if (level == 0) " kapat" else " aç")
-    is CarCommand.SeatMove -> (if (driver) "Sürücü" else "Yolcu") + " koltuk " + when (axis) {
-        0 -> if (forward) "ileri" else "geri"
-        1 -> if (forward) "yukarı" else "aşağı"
-        else -> if (forward) "sırt öne" else "sırt geri"
-    }
     is CarCommand.Regen -> "Rejen seviye $level"
     CarCommand.Outlet220V -> "220 V priz"
 }
@@ -61,6 +55,36 @@ object CarBridge {
     val experimental: Boolean get() = runCatching { com.arabaos.launcher.data.Prefs.getBool("exp_cmd", false) }.getOrDefault(false)
     fun setExperimental(on: Boolean) { com.arabaos.launcher.data.Prefs.putBool("exp_cmd", on) }
 
+    /** Bagaj ve koltuk ısıtma/soğutma: ekran açmadan doğrudan komut. Kapatılırsa aracın kendi ekranı kullanılır. */
+    val direct: Boolean get() = runCatching { com.arabaos.launcher.data.Prefs.getBool("direct_cmd", true) }.getOrDefault(true)
+    fun setDirect(on: Boolean) { com.arabaos.launcher.data.Prefs.putBool("direct_cmd", on) }
+    private val scope = kotlinx.coroutines.MainScope()
+
+    /** Bagaj: ayar uygulaması uyandırılır, park koşulu gönderimden hemen önce yeniden bakılır. Sonuç okunamadığı için "açıldı" denmez. */
+    private fun trunkDirect(c: Context, cmd: CarCommand) {
+        say("${cmd.label()}: gönderiliyor")
+        scope.launch {
+            val wait = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { Tianci.wake(c) }
+            kotlinx.coroutines.delay(wait)
+            say(when {
+                !parked() -> "Bagaj komutu gönderilmedi: araç artık park hâlinde görünmüyor"
+                Tianci.trunk(c, cmd == CarCommand.TrunkOpen) -> "${cmd.label()}: komut gönderildi, bagajı kontrol edin"
+                else -> "${cmd.label()}: komut gönderilemedi"
+            })
+        }
+    }
+
+    private fun seatDirect(c: Context, cmd: CarCommand.Seat) {
+        scope.launch {
+            var ok = true
+            SeatAssist.plan(cmd.driver, cmd.heat, cmd.level > 0).forEachIndexed { i, p ->
+                if (i > 0) kotlinx.coroutines.delay(SeatAssist.GAP_MS)
+                ok = SeatAssist.send(c, p) && ok
+            }
+            say(if (ok) "${cmd.label()}: komut gönderildi, koltuğu kontrol edin" else "${cmd.label()}: komut gönderilemedi")
+        }
+    }
+
     fun say(msg: String) { _notice.value = System.currentTimeMillis() to msg }
 
     /** Son komut sonuçları (teşhis ekranında): "basıldı", "bulunamadı", "gönderilemedi" olduğu gibi yazılır */
@@ -72,13 +96,16 @@ object CarBridge {
         }
     }
 
-    /** Bagaj ve koltuk hareketi için park koşulu: son 10 sn'de okunan hız 0, vites P ve GPS hızı ≤ 3. Okunamıyorsa izin verilmez. (ADB verisi 6 sn'de bir gelir.) */
-    private fun parked(): Boolean {
-        val gps = com.arabaos.launcher.drive.SpeedRepo.state.value.kmh
+    /**
+     * Bagaj ve koltuk için park koşulu: vites P (son 10 sn'de okunmuş) ve hız 0. Engel varsa nedeni döner, yoksa null.
+     * Araç kendini "Toy Vehicle" diye tanıtıyorsa yalnızca üreticinin kendi vites verisi kabul edilir; standart veri orada hep P'dir.
+     */
+    fun parkBlock(): String? {
         val v = VehicleRepo.state.value
-        return v.status == "ok" && !VehicleRepo.simulated(v) && VehicleRepo.ageSec(v) <= 10 && v.speedKmh == 0 &&
-            (gps == null || gps <= 3) && v.gear == "P" && GearMap.decide(0) == "P"
+        val gear = if (VehicleRepo.simulated(v)) GearMap.maker() else v.gear
+        return ParkRule.block(v.status == "ok" && VehicleRepo.ageSec(v) <= 10, gear, v.speedKmh, com.arabaos.launcher.drive.SpeedRepo.state.value.kmh)
     }
+    private fun parked() = parkBlock() == null
 
     /** 0.9.23: kullanıcının onayıyla komutlar açık (bagaj yalnızca dururken). Kapı kilidi ve cam komutu yok. */
     const val CONTROLS_ENABLED = true
@@ -91,21 +118,14 @@ object CarBridge {
         }
         // Bagaj: aracın ayar uygulamasına doğrudan komut (ekran açmadan)
         if (cmd == CarCommand.TrunkOpen || cmd == CarCommand.TrunkClose) {
-            if (!parked()) {
-                _notice.value = System.currentTimeMillis() to "Bagaj yalnızca araç park halindeyken (güncel hız 0 ve vites P) açılıp kapatılabilir"
+            parkBlock()?.let { why ->
+                say("Bagaj yalnızca park hâlinde (hız 0, vites P) çalışır: $why")
                 return false
             }
-            if (experimental) {
-                val ok = Tianci.trunk(context, cmd == CarCommand.TrunkOpen)
-                _notice.value = System.currentTimeMillis() to (if (ok) "${cmd.label()}: deneysel yolla gönderildi (araçta doğrulanmadı), bagajı kontrol edin" else "${cmd.label()}: komut gönderilemedi")
-                return ok
-            }
-            // Varsayılan: üreticinin kendi ayar ekranındaki bagaj düğmesi (aşağıdaki ekran-düğme planı)
+            if (direct && Tianci.installed(context)) { trunkDirect(context.applicationContext, cmd); return true }
+            // Doğrudan komut kapalıysa: üreticinin kendi ayar ekranındaki bagaj düğmesi (aşağıdaki ekran-düğme planı)
         }
-        if (cmd is CarCommand.SeatMove && !parked()) {
-            _notice.value = System.currentTimeMillis() to "Koltuk ayarı için güncel hız 0 ve vites P olmalı"
-            return false
-        }
+        if (cmd is CarCommand.Seat && direct && SeatAssist.installed(context)) { seatDirect(context.applicationContext, cmd); return true }
         clickPlan(cmd)?.let { (open, labels) ->
             return ClickHelper.press(context, cmd.label(), open, labels, onState = if (cmd == CarCommand.Outlet220V) { st -> outlet.value = st } else null)
         }
@@ -118,7 +138,9 @@ object CarBridge {
             val valueOnly = android.content.ContentValues().apply {
                 when (val x = v.get(field)) { is Float -> put("value", x); is Int -> put("value", x); else -> put("value", x.toString()) }
             }
-            val tries = listOf(fieldUri to v, fieldUri to valueOnly, HVAC_URI to v)
+            // Klima uygulaması değişikliği kimin yazdığını "clsname" alanından okur; bu alan olmadan yazılan değer uygulanmıyor olabilir
+            val named = android.content.ContentValues(v).apply { put("clsname", "com.coolwell.ai.skyhvac.SkyHvacActivity") }
+            val tries = listOf(fieldUri to named, fieldUri to v, fieldUri to valueOnly, HVAC_URI to v)
             var ok: Result<Int> = Result.failure(IllegalStateException("denenmedi"))
             var how = ""
             for ((u, cv) in tries) {
@@ -154,6 +176,22 @@ object CarBridge {
             return false
         }
         return false
+    }
+
+    /**
+     * Koltuk konumu: SkyView koltuğa kendisi komut göndermez. Aracın kendi koltuk uygulaması SkyView'un içinde açılır,
+     * düğmelerine parmakla basılı tutulur. İçeride açılamıyorsa aynı uygulama tam ekran açılır.
+     */
+    fun openSeat(context: Context): Boolean {
+        parkBlock()?.let { why -> say("Koltuk ayarı yalnızca park hâlinde (hız 0, vites P) açılır: $why"); return false }
+        if (!SeatAssist.installed(context)) { say("Aracın koltuk uygulaması bulunamadı"); return false }
+        if (com.arabaos.launcher.embed.Embed.usable(context)) { com.arabaos.launcher.settings.SkyUi.seatPane = true; return true }
+        return openSeatFull(context)
+    }
+    fun openSeatFull(context: Context): Boolean {
+        val ok = com.arabaos.launcher.apps.AppRepo.launch(context, SeatAssist.PKG)
+        say(if (ok) "Aracın kendi koltuk ekranı açıldı" else "Aracın koltuk ekranı açılamadı")
+        return ok
     }
 
     private val HVAC_URI = android.net.Uri.parse("content://com.coolwell.ai.skyhvac.database/airconditioner")
@@ -243,7 +281,7 @@ object CarBridge {
     private fun vendorScreen(cmd: CarCommand): Pair<String, String> = when (cmd) {
         is CarCommand.AcPower, CarCommand.ClimateAllOff, is CarCommand.TempStep, is CarCommand.FanStep,
         CarCommand.FreshAir, CarCommand.FrontDefrost, CarCommand.RearDefrost -> "com.coolwell.ai.skyhvac" to "klima"
-        is CarCommand.Seat, is CarCommand.SeatMove -> "com.skycar.airseatassistor" to "koltuk"
+        is CarCommand.Seat -> "com.skycar.airseatassistor" to "koltuk"
         else -> "com.skyworth.car.aisettings" to "araç ayarları"
     }
 }

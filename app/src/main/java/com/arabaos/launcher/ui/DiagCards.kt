@@ -79,7 +79,7 @@ fun RangeDiagCard() {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             OutlinedTextField(
                 input, { input = it.filter(Char::isDigit).take(4) }, label = { Text("Göstergedeki km") },
-                singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                enabled = !LocalDriveLock.current, singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                 modifier = Modifier.width(200.dp),
             )
             OutlinedButton(enabled = !busy && input.isNotEmpty(), onClick = {

@@ -30,6 +30,7 @@ object CarDeepProbe {
         "CAR_EXTERIOR_ENVIRONMENT", "CAR_DYNAMICS_STATE", "CAR_MILEAGE", "CAR_TIRES",
         "CAR_EXTERIOR_LIGHTS", "CAR_IDENTIFICATION", "CONTROL_CAR_CLIMATE", "CONTROL_CAR_DOORS",
         "CONTROL_CAR_SEATS", "CONTROL_CAR_WINDOWS", "CONTROL_CAR_MIRRORS", "CAR_VENDOR_EXTENSION",
+        "CAR_CHARGE", "CAR_DRIVING_ASSISTANCE",
     ).map { "android.car.permission.$it" }
 
     /** Standart araç özelliklerinin numaraları ve Türkçe adları */

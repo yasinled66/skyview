@@ -1,0 +1,14 @@
+<?xml version='1.0' encoding='utf-8'?>
+<testsuite name="com.arabaos.launcher.telemetry.TelemetryTest" tests="8" skipped="0" failures="0" errors="0" timestamp="2026-12-24T05:08:21" time="0.008">
+  <properties />
+  <testcase name="batteryPercent" classname="com.arabaos.launcher.telemetry.TelemetryTest" time="0.001" />
+  <testcase name="missingMakeIsNeverLive" classname="com.arabaos.launcher.telemetry.TelemetryTest" time="0.001" />
+  <testcase name="displayValueNeverHidesTestLabel" classname="com.arabaos.launcher.telemetry.TelemetryTest" time="0.001" />
+  <testcase name="sourceValidation" classname="com.arabaos.launcher.telemetry.TelemetryTest" time="0.0" />
+  <testcase name="units" classname="com.arabaos.launcher.telemetry.TelemetryTest" time="0.0" />
+  <testcase name="readerMapsErrors" classname="com.arabaos.launcher.telemetry.TelemetryTest" time="0.003" />
+  <testcase name="staleness" classname="com.arabaos.launcher.telemetry.TelemetryTest" time="0.0" />
+  <testcase name="gearDecoder" classname="com.arabaos.launcher.telemetry.TelemetryTest" time="0.0" />
+  <system-out />
+  <system-err />
+</testsuite>

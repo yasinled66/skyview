@@ -33,17 +33,27 @@ object Tianci {
         val bos = ByteArrayOutputStream()
         GZIPOutputStream(bos).use { it.write(body.toByteArray()) }
         val gz = Base64.encode(bos.toByteArray(), Base64.NO_WRAP)
-        // Önce ayar uygulamasına, sonra sistem iletişim merkezine (com.tianci.ipc) aynı komut
-        for (pkg in listOf(TARGET, "com.tianci.ipc")) {
-            context.sendBroadcast(
-                Intent(ACTION).setPackage(pkg)
-                    .putExtra("source", 0)
-                    .putExtra("cmdheader", header)
-                    .putExtra("cmdbody", gz)
-            )
-        }
+        // Yalnızca ayar uygulamasına ve bir kez: ikinci kopya, hareket eden bagajı durdurabilir
+        context.sendBroadcast(
+            Intent(ACTION).setPackage(TARGET)
+                .putExtra("source", 0)
+                .putExtra("cmdheader", header)
+                .putExtra("cmdbody", gz)
+        )
         true
     }.getOrDefault(false)
+
+    fun installed(context: Context) = runCatching { context.packageManager.getPackageInfo(TARGET, 0) }.isSuccess
+
+    /**
+     * Ayar uygulaması kapalıysa komutu duymaz. Okuma sorgusu onu ekran açmadan başlatır.
+     * Dönen değer: komuttan önce beklenecek süre (yeni başladıysa 3 sn). Ana iş parçacığında çağrılmaz.
+     */
+    fun wake(context: Context): Long {
+        val t0 = android.os.SystemClock.elapsedRealtime()
+        runCatching { context.contentResolver.query(android.net.Uri.parse("content://$TARGET.vehiclecontrol.database/recovery"), null, null, null, null)?.close() }
+        return if (android.os.SystemClock.elapsedRealtime() - t0 > 200) 3000 else 300
+    }
 
     fun trunk(context: Context, open: Boolean) =
         send(context, "fast_control", if (open) "@str:command=open_back_door;" else "@str:command=close_back_door;")

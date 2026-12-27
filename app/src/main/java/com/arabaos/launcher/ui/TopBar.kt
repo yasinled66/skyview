@@ -1,5 +1,8 @@
 package com.arabaos.launcher.ui
 
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.repeatOnLifecycle
+
 import androidx.compose.foundation.layout.statusBars
 import android.content.Context
 import android.content.Intent
@@ -50,7 +53,6 @@ import androidx.compose.material.icons.filled.WbSunny
 import androidx.compose.material.icons.filled.Umbrella
 import androidx.compose.material.icons.filled.AcUnit
 import androidx.compose.material.icons.filled.Thunderstorm
-import androidx.compose.runtime.collectAsState
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
@@ -96,8 +98,9 @@ fun rememberNow(): LocalDateTime {
     var now by remember { mutableStateOf(safeNow()) }
     LaunchedEffect(Unit) {
         while (true) {
-            now = safeNow()
-            delay(1000)
+            val current = safeNow()
+            if (current.withSecond(0).withNano(0) != now.withSecond(0).withNano(0)) now = current
+            delay(minOf(10000L, (60L - current.second) * 1000L))
         }
     }
     return now
@@ -109,12 +112,12 @@ private fun Context.open(action: String) {
 }
 
 @Composable
-fun TopBar(tab: Tab, onTab: (Tab) -> Unit, showGear: Boolean = true) {
+fun TopBar(tab: Tab, onTab: (Tab) -> Unit, showGear: Boolean = true, onMode: (com.arabaos.launcher.settings.DashboardMode) -> Unit = {}, onConnect: () -> Unit = {}) {
     val context = LocalContext.current
     val now = rememberNow()
     var pickerFor by remember { mutableStateOf<String?>(null) }
-    val weather by com.arabaos.launcher.info.WeatherRepo.state.collectAsState()
-    val veh by com.arabaos.launcher.car.VehicleRepo.state.collectAsState()
+    val weather by com.arabaos.launcher.info.WeatherRepo.state.collectAsStateWithLifecycle()
+    val veh by com.arabaos.launcher.car.VehicleRepo.state.collectAsStateWithLifecycle()
     Row(
         Modifier.fillMaxWidth().height(68.dp).padding(horizontal = 12.dp, vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -143,27 +146,36 @@ fun TopBar(tab: Tab, onTab: (Tab) -> Unit, showGear: Boolean = true) {
             Column(Modifier.padding(start = 8.dp)) {
                 Text(weather.tempC?.let { "$it°C" } ?: "--°C", fontSize = 22.sp, fontWeight = FontWeight.SemiBold)
                 Text(weather.place ?: "Konum bekleniyor", fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.widthIn(max = 220.dp))
+                    color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.widthIn(max = 130.dp))
             }
         }
         Spacer(Modifier.weight(1f))
-        // Küçük simge düğmeleri (yazısız): uzun basınca Android Auto / Mirror uygulaması seçilir
-        IconBtn(Icons.Filled.Call, "Telefon") {
-            context.packageManager.getLaunchIntentForPackage("com.skyworth.car.skycommunication")
-                ?.let { runCatching { context.startActivity(it.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } } ?: context.open(Intent.ACTION_DIAL)
+        ModeSwitch(onMode)
+        Spacer(Modifier.weight(1f))
+        Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+            // Küçük simge düğmeleri (yazısız): uzun basınca Android Auto / Mirror uygulaması seçilir
+            IconBtn(Icons.Filled.Call, "Telefon") {
+                context.packageManager.getLaunchIntentForPackage("com.skyworth.car.skycommunication")
+                    ?.let { runCatching { context.startActivity(it.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } } ?: context.open(Intent.ACTION_DIAL)
+            }
+            SlotIconBtn(Icons.Filled.Navigation, "Android Auto", "slot_aa") { pickerFor = "slot_aa" }
+            SlotIconBtn(Icons.AutoMirrored.Filled.ScreenShare, "Mirror", "slot_mirror") { pickerFor = "slot_mirror" }
+            IconBtn(Icons.Filled.Layers, "Yüzen çubuk", selected = Prefs.getBool("float_on", false)) {
+                com.arabaos.launcher.overlay.FloatingBarService.toggle(context)
+            }
+            IconBtn(Icons.Filled.Bluetooth, "Bluetooth") { openBluetooth(context) }
+            IconBtn(Icons.Filled.Wifi, "Wi-Fi") { onConnect() }
+            IconBtn(Icons.Filled.GpsFixed, "GPS") { context.open(Settings.ACTION_LOCATION_SOURCE_SETTINGS) }
+            IconBtn(if (ThemeState.night) Icons.Filled.DarkMode else Icons.Filled.LightMode, if (ThemeState.night) "Gece" else "Gündüz") {
+                if (SkyPrefs.autoNight) Toast.makeText(context, "Otomatik gece/gündüz kapatıldı; Ayarlar > Görünüm'den açılır", Toast.LENGTH_LONG).show()
+                ThemeState.toggle()
+            }
         }
-        SlotIconBtn(Icons.Filled.Navigation, "Android Auto", "slot_aa") { pickerFor = "slot_aa" }
-        SlotIconBtn(Icons.AutoMirrored.Filled.ScreenShare, "Mirror", "slot_mirror") { pickerFor = "slot_mirror" }
-        IconBtn(Icons.Filled.Layers, "Yüzen çubuk", selected = Prefs.getBool("float_on", false)) {
-            com.arabaos.launcher.overlay.FloatingBarService.toggle(context)
-        }
-        IconBtn(Icons.Filled.Bluetooth, "Bluetooth") { openBluetooth(context) }
-        IconBtn(Icons.Filled.Wifi, "Wi-Fi") { context.open(Settings.ACTION_WIFI_SETTINGS) }
-        IconBtn(Icons.Filled.GpsFixed, "GPS") { context.open(Settings.ACTION_LOCATION_SOURCE_SETTINGS) }
-        IconBtn(if (ThemeState.night) Icons.Filled.DarkMode else Icons.Filled.LightMode, if (ThemeState.night) "Gece" else "Gündüz") { ThemeState.toggle() }
-        StatusStrip(veh)
-        // Vites normalde sol panelde büyük gösterilir; panel kapalıyken burada
-        if (showGear) GearPill(veh.gear.takeIf { com.arabaos.launcher.telemetry.DashboardLayout.showsValue(com.arabaos.launcher.car.VehicleRepo.dataStatus(veh)) })
+        // Vites normalde sol panelde büyük gösterilir; panel kapalıyken burada, durum yazılarının yerinde
+        if (showGear) GearPill(com.arabaos.launcher.telemetry.DashboardLayout.displayGear(veh.gear,
+            com.arabaos.launcher.car.VehicleRepo.statusOf(veh, "gear", vehicleStatus(veh)),
+            maxOf(com.arabaos.launcher.drive.SpeedRepo.state.collectAsStateWithLifecycle().value.kmh ?: 0, veh.speedKmh ?: 0)))
+        else StatusStrip(veh)
     }
 
     pickerFor?.let { key ->
@@ -171,7 +183,7 @@ fun TopBar(tab: Tab, onTab: (Tab) -> Unit, showGear: Boolean = true) {
             onPick = { app ->
                 Prefs.putString(key, app.packageName)
                 pickerFor = null
-                AppRepo.launch(context, app.packageName)
+                AppRepo.launch(context, app.packageName, app.component)
             },
             onDismiss = { pickerFor = null },
         )
@@ -185,12 +197,19 @@ fun TopBar(tab: Tab, onTab: (Tab) -> Unit, showGear: Boolean = true) {
 @Composable
 private fun StatusStrip(veh: com.arabaos.launcher.car.VehicleRepo.Vehicle) {
     val context = LocalContext.current
-    var tick by remember { mutableStateOf(0) }
-    LaunchedEffect(Unit) { while (true) { delay(1000); tick++ } }
     var net by remember { mutableStateOf<com.arabaos.launcher.telemetry.NetworkState?>(null) }
-    LaunchedEffect(Unit) { while (true) { net = com.arabaos.launcher.telemetry.NetworkDiagnostics.read(context); delay(3000) } }
-    // Saniyede bir yenilenir: eskiyen veri "GÜNCEL DEĞİL" olur
-    val st = remember(tick, veh) { com.arabaos.launcher.car.VehicleRepo.dataStatus(veh) }
+    val lifecycle = androidx.lifecycle.compose.LocalLifecycleOwner.current.lifecycle
+    LaunchedEffect(lifecycle) {
+        lifecycle.repeatOnLifecycle(androidx.lifecycle.Lifecycle.State.STARTED) {
+            while (true) {
+                net = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                    com.arabaos.launcher.telemetry.NetworkDiagnostics.read(context)
+                }
+                delay(5000)
+            }
+        }
+    }
+    val st = vehicleStatus(veh)
     val warn = statusColor(com.arabaos.launcher.telemetry.DataStatus.UNVERIFIED)
     @Composable fun item(name: String, value: String, color: Color) {
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -203,11 +222,13 @@ private fun StatusStrip(veh: com.arabaos.launcher.car.VehicleRepo.Vehicle) {
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             item("Wi-Fi", if (net?.wifiActive == true) "bağlı" else "yok", if (net?.wifiActive == true) SkyGreen else Color.Gray)
             item("İnternet", if (net?.internetValidated == true) "var" else "yok", if (net?.internetValidated == true) SkyGreen else Color.Gray)
-            item("BT", when (net?.bluetoothEnabled) { true -> "açık"; false -> "kapalı"; null -> "—" }, if (net?.bluetoothEnabled == true) SkyGreen else Color.Gray)
         }
         val source = if (veh.status != "ok") "" else if (veh.source == "adb") " · ADB" else " · android.car"
         item("Araç verisi", com.arabaos.launcher.telemetry.DashboardLayout.statusLabel(st) + source, statusColor(st))
-        item("T-Box", if (net?.tboxVerified == true) "bağlı" else "DOĞRULANMADI", if (net?.tboxVerified == true) SkyGreen else warn)
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            item("T-Box", if (net?.tboxVerified == true) "bağlı" else "DOĞRULANMADI", if (net?.tboxVerified == true) SkyGreen else warn)
+            item("BT", when (net?.bluetoothEnabled) { true -> "açık"; false -> "kapalı"; null -> "—" }, if (net?.bluetoothEnabled == true) SkyGreen else Color.Gray)
+        }
     }
 }
 
@@ -215,7 +236,7 @@ private fun StatusStrip(veh: com.arabaos.launcher.car.VehicleRepo.Vehicle) {
 fun SquareButton(icon: ImageVector, desc: String, selected: Boolean = false, onClick: () -> Unit) {
     Box(
         Modifier
-            .size(56.dp)
+            .size(62.dp)
             .clip(RoundedCornerShape(14.dp))
             .background(if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surface)
             .border(1.dp, MaterialTheme.colorScheme.outline, RoundedCornerShape(14.dp))
@@ -223,7 +244,7 @@ fun SquareButton(icon: ImageVector, desc: String, selected: Boolean = false, onC
         contentAlignment = Alignment.Center,
     ) {
         Icon(
-            icon, contentDescription = desc, modifier = Modifier.size(30.dp),
+            icon, contentDescription = desc, modifier = Modifier.size(34.dp),
             tint = if (selected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface,
         )
     }
@@ -269,10 +290,10 @@ private fun QuickButtonBase(icon: ImageVector, label: String, selected: Boolean,
 }
 
 @Composable
-private fun AppPickerDialog(onPick: (AppEntry) -> Unit, onDismiss: () -> Unit) {
+internal fun AppPickerDialog(onPick: (AppEntry) -> Unit, onDismiss: () -> Unit) {
     val context = LocalContext.current
     var apps by remember { mutableStateOf<List<AppEntry>?>(null) }
-    LaunchedEffect(Unit) { apps = AppRepo.load(context) }
+    LaunchedEffect(Unit) { apps = AppRepo.load(context, allIcons = true) }
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text("Bu düğme hangi uygulamayı açsın?") },
@@ -282,7 +303,7 @@ private fun AppPickerDialog(onPick: (AppEntry) -> Unit, onDismiss: () -> Unit) {
                 CircularProgressIndicator()
             } else {
                 LazyColumn(Modifier.heightIn(max = 420.dp)) {
-                    items(list, key = { it.packageName }) { app ->
+                    items(list, key = { it.component.flattenToString() }) { app ->
                         Row(
                             Modifier.fillMaxWidth().clickable { onPick(app) }.padding(vertical = 8.dp),
                             verticalAlignment = Alignment.CenterVertically,
@@ -317,27 +338,20 @@ private fun playBtSoon() {
  * Bağlı değilse: aracın Bluetooth ayarlarını aç.
  */
 internal fun openBluetooth(context: android.content.Context) {
-    val connected = runCatching {
-        val a = android.bluetooth.BluetoothAdapter.getDefaultAdapter()
-        a != null && a.isEnabled &&
-            (a.getProfileConnectionState(android.bluetooth.BluetoothProfile.A2DP) == android.bluetooth.BluetoothProfile.STATE_CONNECTED ||
-                a.getProfileConnectionState(android.bluetooth.BluetoothProfile.HEADSET) == android.bluetooth.BluetoothProfile.STATE_CONNECTED ||
-                a.getProfileConnectionState(11) == android.bluetooth.BluetoothProfile.STATE_CONNECTED ||
-                a.getProfileConnectionState(16) == android.bluetooth.BluetoothProfile.STATE_CONNECTED ||
-                a.bondedDevices.isNotEmpty())
-    }.getOrDefault(false)
+    // Eşleşmiş olmak bağlı olmak değildir: yalnızca gerçek ses/telefon bağlantısı sayılır
+    val connected = com.arabaos.launcher.telemetry.BluetoothInfo.read().phoneConnected == true
     val pm = context.packageManager
     fun launch(pkg: String) = pm.getLaunchIntentForPackage(pkg)?.let {
         runCatching { context.startActivity(it.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)) }.isSuccess
     } ?: false
-    // Telefon (A2DP kaynak) bağlıysa veya eşleşmiş cihaz varsa: radyoyu durdur, aracın Bluetooth müzik ekranını aç
+    // Telefon bağlıysa: radyoyu durdur, aracın Bluetooth müzik ekranını aç
     val btApps = pm.queryIntentActivities(android.content.Intent(android.content.Intent.ACTION_MAIN).addCategory(android.content.Intent.CATEGORY_LAUNCHER), 0)
         .map { it.activityInfo.packageName }.distinct().filter { p -> val q = p.lowercase(); ("bt" in q && ("music" in q || "media" in q || "audio" in q)) || ("bluetooth" in q && "setting" !in q) }
     if (connected) {
         runCatching { com.arabaos.launcher.radio.RadioPlayer.stop() }
         for (p in listOf("com.skyworth.car.carbtmusic") + btApps) if (launch(p)) { playBtSoon(); return }
     }
-    for (p in listOf("com.skyworth.car.carbtmusic") + btApps) if (launch(p)) { runCatching { com.arabaos.launcher.radio.RadioPlayer.stop() }; return }
+    for (p in listOf("com.skyworth.car.carbtmusic") + btApps) if (launch(p)) return // telefon bağlı değil: ekran açılır, radyo çalmaya devam eder
     if (launch("com.skyworth.car.systemsettings")) return
     runCatching {
         context.startActivity(android.content.Intent(Settings.ACTION_BLUETOOTH_SETTINGS).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK))

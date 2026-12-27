@@ -1,5 +1,8 @@
 package com.arabaos.launcher.ui
 
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.repeatOnLifecycle
+
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.Canvas
@@ -7,6 +10,7 @@ import android.graphics.Paint
 import android.widget.Toast
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -41,7 +45,6 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -70,6 +73,8 @@ import com.yandex.mapkit.map.CameraUpdateReason
 import com.yandex.mapkit.map.IconStyle
 import com.yandex.mapkit.map.InputListener
 import com.yandex.mapkit.map.MapObjectCollection
+import com.yandex.mapkit.map.MapLoadedListener
+import com.arabaos.launcher.net.SafeTime
 import com.yandex.mapkit.map.PlacemarkMapObject
 import com.yandex.mapkit.map.RotationType
 import com.yandex.mapkit.map.VisibleRegionUtils
@@ -104,6 +109,10 @@ object YandexMapKit {
 
 private class YandexState {
     var follow = true
+    var loaded by mutableStateOf(false)
+    val loadedListener = MapLoadedListener { stats ->
+        if (stats.renderObjectCount > 0 || stats.tileMemoryUsage > 0) loaded = true
+    }
     var placemark: PlacemarkMapObject? = null
     var traffic: TrafficLayer? = null
     var routeLayer: MapObjectCollection? = null
@@ -132,30 +141,38 @@ fun YandexMapScreen() {
         return
     }
     val st = remember { YandexState() }
-    val mapView = remember { MapView(context) }
+    // yandex_map: TextureView kullanır; ayrı yüzey (SurfaceView) bazı araç ekranlarında siyah kalıyor
+    val mapView = remember { android.view.LayoutInflater.from(context).inflate(R.layout.yandex_map, null) as MapView }
     val night = ThemeState.night
-    val routes by YandexNav.routes.collectAsState()
-    val sel by YandexNav.selected.collectAsState()
-    val dest by YandexNav.destName.collectAsState()
-    val status by YandexNav.status.collectAsState()
+    val routes by YandexNav.routes.collectAsStateWithLifecycle()
+    val sel by YandexNav.selected.collectAsStateWithLifecycle()
+    val dest by YandexNav.destName.collectAsStateWithLifecycle()
+    val status by YandexNav.status.collectAsStateWithLifecycle()
     var query by remember { mutableStateOf("") }
     var results by remember { mutableStateOf<List<YandexNav.Place>>(emptyList()) }
     var chargersOn by remember { mutableStateOf(false) }
     var fuelOn by remember { mutableStateOf(false) }
     var parkOn by remember { mutableStateOf(false) }
-    val navNow by com.arabaos.launcher.drive.Navigator.nav.collectAsState()
+    val navNow by com.arabaos.launcher.drive.Navigator.nav.collectAsStateWithLifecycle()
 
     fun routeTo(p: Point, name: String) {
+        results = emptyList()
+        if (openExternalRoute(context, name, p.latitude, p.longitude)) return
         val here = SpeedRepo.position.value
         if (here == null) { Toast.makeText(context, "Rota için konum bekleniyor (GPS)", Toast.LENGTH_SHORT).show(); return }
-        results = emptyList()
         YandexNav.route(context, Point(here.latitude, here.longitude), p, name)
     }
     st.onLongTap = { p -> routeTo(p, "Seçilen nokta") }
 
-    DisposableEffect(Unit) {
-        MapKitFactory.getInstance().onStart(); mapView.onStart()
+    val lifecycle = androidx.lifecycle.compose.LocalLifecycleOwner.current.lifecycle
+    androidx.lifecycle.compose.LifecycleStartEffect(mapView) {
+        MapKitFactory.getInstance().onStart()
+        mapView.onStart()
+        onStopOrDispose { mapView.onStop(); MapKitFactory.getInstance().onStop() }
+    }
+    DisposableEffect(mapView) {
         val map = mapView.mapWindow.map
+        map.setMapLoadedListener(java.lang.ref.WeakReference(st.loadedListener))
         map.addCameraListener(st.cameraRef)
         map.addInputListener(st.inputRef)
         st.traffic = MapKitFactory.getInstance().createTrafficLayer(mapView.mapWindow).apply { setTrafficVisible(SkyPrefs.traffic) }
@@ -165,16 +182,16 @@ fun YandexMapScreen() {
         st.parkLayer = map.mapObjects.addCollection()
         // 3B binalar: bu MapKit sürümünde varsa açılır (yoksa sessizce geçilir)
         runCatching { map.javaClass.getMethod("setModelsEnabled", Boolean::class.javaPrimitiveType).invoke(map, true) }
-        val car = ContextCompat.getDrawable(context, R.drawable.ic_nav_car)?.toBitmap()
-        st.placemark = map.mapObjects.addPlacemark().apply {
-            if (car != null) setIcon(ImageProvider.fromBitmap(car), IconStyle().setRotationType(RotationType.ROTATE).setFlat(true).setScale(0.8f).setZIndex(10f))
-            isVisible = false
-        }
+        st.placemark = map.mapObjects.addPlacemark().apply { isVisible = false }
         onDispose {
             map.removeCameraListener(st.cameraRef)
             map.removeInputListener(st.inputRef)
-            mapView.onStop(); MapKitFactory.getInstance().onStop()
         }
+    }
+    LaunchedEffect(SkyPrefs.carModel) {
+        val car = VehicleArt.bitmap(context, SkyPrefs.carModel, top = true, marker = true)
+        st.placemark?.setIcon(ImageProvider.fromBitmap(car), IconStyle().setRotationType(RotationType.ROTATE)
+            .setFlat(false).setScale(1f).setZIndex(20f))
     }
     LaunchedEffect(night) { mapView.mapWindow.map.isNightModeEnabled = night }
     LaunchedEffect(SkyPrefs.traffic) { st.traffic?.setTrafficVisible(SkyPrefs.traffic) }
@@ -182,7 +199,21 @@ fun YandexMapScreen() {
         Toast.makeText(context, "Yeni Yandex anahtarı SkyView yeniden başlatılınca kullanılır", Toast.LENGTH_LONG).show()
     }
     // Rotalar: seçili rota kalın camgöbeği, alternatifler gri
-    LaunchedEffect(routes, sel, navNow?.route) {
+    val preview by com.arabaos.launcher.drive.Navigator.preview.collectAsStateWithLifecycle()
+    // Rota çizilince harita bütün güzergâhı gösterir
+    LaunchedEffect(routes, sel, preview) {
+        if (navNow != null) return@LaunchedEffect
+        val line = routes.getOrNull(sel)?.route?.geometry
+            ?: preview?.points?.map { (lon, lat) -> Point(lat, lon) }?.takeIf { it.size >= 2 }?.let { com.yandex.mapkit.geometry.Polyline(it) }
+            ?: return@LaunchedEffect
+        st.follow = false
+        val map = mapView.mapWindow.map
+        runCatching {
+            val c = map.cameraPosition(Geometry.fromPolyline(line))
+            map.move(CameraPosition(c.target, c.zoom - 0.6f, 0f, 0f), Animation(Animation.Type.SMOOTH, 0.8f), null)
+        }
+    }
+    LaunchedEffect(routes, sel, navNow?.route, preview) {
         val layer = st.routeLayer ?: return@LaunchedEffect
         layer.clear()
         val active = navNow?.route
@@ -193,6 +224,9 @@ fun YandexMapScreen() {
             }
             return@LaunchedEffect
         }
+        if (routes.isEmpty()) preview?.points?.map { (lon, lat) -> Point(lat, lon) }?.takeIf { it.size >= 2 }?.let {
+            layer.addPolyline(com.yandex.mapkit.geometry.Polyline(it)).apply { setStrokeColor(0xFF22C3E6.toInt()); strokeWidth = 7f }
+        }
         routes.forEachIndexed { i, r ->
             if (i != sel) layer.addPolyline(r.route.geometry).apply { setStrokeColor(0xAA8A96A3.toInt()); strokeWidth = 5f; zIndex = 1f }
         }
@@ -200,22 +234,58 @@ fun YandexMapScreen() {
     }
 
     // Konum: araç simgesi ve kamera takibi (yön yukarı / kuzey yukarı / 3B, Ayarlar'daki görünüme göre)
-    LaunchedEffect(SkyPrefs.mapMode) {
+    LaunchedEffect(SkyPrefs.mapMode, lifecycle) {
         var bearing = 0f
-        SpeedRepo.position.collect { loc ->
-            if (loc == null) return@collect
-            val p = Point(loc.latitude, loc.longitude)
-            if (loc.hasBearing() && (!loc.hasSpeed() || loc.speed > 1.5f)) bearing = loc.bearing
-            st.placemark?.apply { geometry = p; direction = bearing; isVisible = true }
-            if (st.follow) moveTo(mapView, p, bearing, if (loc.hasSpeed()) loc.speed * 3.6f else null)
+        lifecycle.repeatOnLifecycle(androidx.lifecycle.Lifecycle.State.STARTED) {
+            SpeedRepo.position.collect { loc ->
+                if (loc == null) return@collect
+                val p = Point(loc.latitude, loc.longitude)
+                if (loc.hasBearing() && (!loc.hasSpeed() || loc.speed > 1.5f)) bearing = loc.bearing
+                st.placemark?.apply { geometry = p; direction = bearing; isVisible = true }
+                if (st.follow) moveTo(mapView, p, bearing, if (loc.hasSpeed()) loc.speed * 3.6f else null)
+            }
         }
     }
 
+    var slow by remember { mutableStateOf(false) }
+    var dismiss by remember(SkyPrefs.yandexKey) { mutableStateOf(false) }
+    LaunchedEffect(st.loaded) {
+        if (!st.loaded) {
+            kotlinx.coroutines.delay(12000)
+            slow = true
+        }
+    }
+    // Harita gelmezse ya da ekranda tek renk kalırsa siyah alan bırakılmaz: SkyView haritasına geçilir, nedeni yazılır
+    LaunchedEffect(mapView, lifecycle) {
+        lifecycle.repeatOnLifecycle(androidx.lifecycle.Lifecycle.State.STARTED) {
+            repeat(3) { i ->
+                kotlinx.coroutines.delay(if (i == 0) 20_000 else 8_000)
+                val blank = runCatching { YandexMapFailure.blank(mapView) }.getOrNull()
+                if (st.loaded && blank != true) return@repeatOnLifecycle
+                if (i == 2 || !st.loaded) { YandexMapFailure.set(context, drawn = st.loaded); return@repeatOnLifecycle }
+            }
+        }
+    }
     fun area(): Geometry = VisibleRegionUtils.toPolygon(mapView.mapWindow.map.visibleRegion)
+    var searching by remember { mutableStateOf(false) }
+    fun submitSearch() {
+        val q = query.trim()
+        if (q.isBlank() || searching) return
+        searching = true
+        results = emptyList()
+        YandexNav.search(context, q, area()) {
+            searching = false
+            if (q == query.trim()) {
+                results = it
+                if (it.isEmpty() && YandexNav.status.value == null)
+                    Toast.makeText(context, "Bulunamadı", Toast.LENGTH_SHORT).show()
+            }
+        }
+    }
 
     Box(Modifier.fillMaxSize()) {
         AndroidView({ mapView }, Modifier.fillMaxSize())
-        Column(Modifier.align(Alignment.CenterStart).padding(10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Column(Modifier.align(Alignment.CenterStart).padding(10.dp).verticalScroll(androidx.compose.foundation.rememberScrollState()), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             MapBtn(Icons.Filled.Add, "Yakınlaş") { zoomBy(mapView, 1f) }
             MapBtn(Icons.Filled.Remove, "Uzaklaş") { zoomBy(mapView, -1f) }
             MapBtn(Icons.Filled.MyLocation, "Konumum") {
@@ -287,16 +357,18 @@ fun YandexMapScreen() {
             if (routes.isNotEmpty()) Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 FilledTonalButton(onClick = {
                     st.follow = true; SkyPrefs.saveMapMode("3d")
-                    // Türkçe sesli yönlendirme: SkyView'un kendi yönlendiricisi (OSRM) aynı hedefe; Yandex yalnızca harita ve trafik
-                    YandexNav.destPoint?.let { p -> com.arabaos.launcher.drive.Navigator.planAndStart(dest ?: "Hedef", p.latitude, p.longitude) }
-                    Toast.makeText(context, "Sesli yönlendirme hazırlanıyor", Toast.LENGTH_SHORT).show()
-                }) { Text("SkyView ile sesli başlat") }
-                // Harici navigasyon ayrı: seçilen dış uygulamada aç
-                if (SkyPrefs.navProvider != "skyayca") TextButton(onClick = {
-                    routes.getOrNull(sel)?.route?.geometry?.points?.lastOrNull()?.let { p -> openExternalRoute(context, dest ?: "Hedef", p.latitude, p.longitude) }
-                }) { Text("Dış uygulamada aç") }
+                    com.arabaos.launcher.drive.Navigator.stop()
+                    SpeedRepo.position.value?.let { loc ->
+                        moveTo(mapView, Point(loc.latitude, loc.longitude), loc.bearing, null)
+                    }
+                }) { Text("Yandex 3B takip") }
+                TextButton(onClick = {
+                    routes.getOrNull(sel)?.route?.geometry?.points?.lastOrNull()?.let { p ->
+                        openExternalRoute(context, dest ?: "Hedef", p.latitude, p.longitude, preferredYandex(context))
+                    }
+                }) { Text("Yandex’te aç") }
             }
-            if (routes.isNotEmpty()) Text("Önizleme ve trafik Yandex’ten gelir. Sesli başlatınca harita ve tarifler SkyView rotasına (OSRM) geçer. Yol değişebilir.", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            if (routes.isNotEmpty()) Text("Seçilen Yandex rotası izlenir. Sesli tarif için Yandex Navigasyon uygulamasını açın.", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
 
         // Arama: yer adı, Ev/İş; haritaya uzun basınca o noktaya rota
@@ -306,15 +378,43 @@ fun YandexMapScreen() {
                     .background(MaterialTheme.colorScheme.surface.copy(alpha = 0.95f)).clickable { routeTo(pl.point, pl.name.substringBefore(',')) }.padding(10.dp))
             }
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-                val favs by com.arabaos.launcher.data.Favorites.list.collectAsState()
+                val favs by com.arabaos.launcher.data.Favorites.list.collectAsStateWithLifecycle()
                 favs.take(3).forEach { f -> FilledTonalButton(onClick = { routeTo(Point(f.lat, f.lon), f.label) }) { Text(f.label) } }
-                OutlinedTextField(query, { query = it }, singleLine = true, placeholder = { Text("Varış noktası ara (ya da haritaya uzun basın)") },
+                OutlinedTextField(query, { query = it; results = emptyList() }, enabled = !LocalDriveLock.current, singleLine = true,
+                    keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(imeAction = androidx.compose.ui.text.input.ImeAction.Search),
+                    keyboardActions = androidx.compose.foundation.text.KeyboardActions(onSearch = { submitSearch() }),
+                    placeholder = { Text("Varış noktası ara (ya da haritaya uzun basın)") },
                     modifier = Modifier.weight(1f).clip(RoundedCornerShape(12.dp)).background(MaterialTheme.colorScheme.surface.copy(alpha = 0.9f)),
                     trailingIcon = {
-                        IconButton(onClick = { if (query.isNotBlank()) YandexNav.search(context, query, area()) { results = it; if (it.isEmpty()) Toast.makeText(context, "Bulunamadı", Toast.LENGTH_SHORT).show() } }) {
+                        if (searching) androidx.compose.material3.CircularProgressIndicator(Modifier.size(22.dp))
+                        else IconButton(onClick = { submitSearch() }) {
                             Icon(Icons.Filled.Search, "Ara")
                         }
                     })
+            }
+        }
+        if (!dismiss && !st.loaded && slow && routes.isEmpty() && status == null && navNow == null) {
+            Column(Modifier.align(Alignment.TopEnd).padding(10.dp).width(360.dp)
+                .clip(RoundedCornerShape(14.dp)).background(MaterialTheme.colorScheme.surface.copy(alpha = 0.96f))
+                .padding(12.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("Yandex haritası gecikiyor", fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+                    IconButton(onClick = { dismiss = true }) { Icon(Icons.Filled.Close, "Kapat") }
+                }
+                val clock = SafeTime.systemWrong()
+                Text(when {
+                    YandexMapKit.keyChanged(SkyPrefs.yandexKey) -> "Yeni anahtarı kullanmak için SkyView’u tamamen kapatıp açın."
+                    clock -> "Android tarihi yanlış. Harita bağlantısı için sistem tarihini düzeltip SkyView’u yeniden başlatın."
+                    else -> "İnternet bağlantısını ve Yandex panelinde MapKit Mobile SDK erişimini kontrol edin."
+                }, fontSize = 14.sp)
+                if (clock || com.arabaos.launcher.net.ClockFix.status.collectAsStateWithLifecycle().value != null) ClockFixOffer()
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    if (clock) TextButton(onClick = {
+                        runCatching { context.startActivity(android.content.Intent(android.provider.Settings.ACTION_DATE_SETTINGS)) }
+                            .onFailure { Toast.makeText(context, "Araç ayarlarından tarih ve saati düzeltin.", Toast.LENGTH_LONG).show() }
+                    }) { Text("Tarih ve saat") }
+                    FilledTonalButton(onClick = { SkyPrefs.saveMapEngine("maplibre") }) { Text("SkyView haritası") }
+                }
             }
         }
         // Sesli yönlendirme açıkken sıradaki dönüş
@@ -384,7 +484,7 @@ private fun zoomBy(mapView: MapView, d: Float) {
 private fun MapBtn(icon: ImageVector, desc: String, on: Boolean = false, onClick: () -> Unit) {
     IconButton(
         onClick = onClick,
-        modifier = Modifier.size(50.dp).clip(RoundedCornerShape(14.dp))
+        modifier = Modifier.size(57.dp).clip(RoundedCornerShape(14.dp))
             .background(if (on) SkyCyan.copy(alpha = 0.35f) else MaterialTheme.colorScheme.surface.copy(alpha = 0.9f)),
-    ) { Icon(icon, desc) }
+    ) { Icon(icon, desc, Modifier.size(30.dp)) }
 }
