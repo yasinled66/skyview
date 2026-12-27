@@ -26,5 +26,5 @@ adb logcat -b crash -d | cut -c1-220 | sed "s/^/CRASH /" | head -90 || true
 adb logcat -d | grep -E "am_crash|Force stopping com.arabaos|Killing .*arabaos|has died" | cut -c1-250 | sed "s/^/CRASH /" | tail -12
 mkdir -p shots
 for n in m0 m1 m2 m3 m4 e1 e2 e3 e4 bad1 bad2 bad3 bad4; do adb pull "/sdcard/Android/data/com.arabaos.launcher/files/$n.png" shots/ || true; done
-grep -F 'OK (13 tests)' result.txt
+grep -F 'OK (14 tests)' result.txt
 for i in 1 2 3 4; do grep -F 'OK (4 tests)' "again$i.txt"; done

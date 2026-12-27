@@ -57,6 +57,7 @@ internal fun YtMusicPane(modifier: Modifier) {
     val ctx = LocalContext.current
     val started by MusicWeb.started.collectAsStateWithLifecycle()
     val notice by MusicWeb.notice.collectAsStateWithLifecycle()
+    val blocked = MusicWeb.state.collectAsStateWithLifecycle().value.blocked
     val locked = LocalDriveLock.current
     // Kullanıcı "YT Music" kısayoluna başka bir müzik uygulaması seçtiyse o açılır
     val revision = Shortcut.revision.intValue
@@ -104,7 +105,7 @@ internal fun YtMusicPane(modifier: Modifier) {
         when {
             // Sürüşte liste ve arama kapalıdır; müzik ve soldaki büyük düğmeler çalışır
             started && locked -> Box(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
-                Text("Müzik çalmaya devam eder.\nŞarkı seçmek için aracı durdurun.", fontSize = 18.sp)
+                Text((if (blocked) "Bu şarkı çalmıyor." else "Müzik çalmaya devam eder.") + "\nŞarkı seçmek için aracı durdurun.", fontSize = 18.sp)
             }
             started -> AndroidView(
                 factory = { c -> FrameLayout(c) },
