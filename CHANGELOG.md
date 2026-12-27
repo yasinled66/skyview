@@ -1,3 +1,11 @@
+# 0.9.53
+
+- Multimedya: harita solda kalır, medya paneli sağda açılır. Üstte YouTube, YT Music ve diğer kaynak sekmeleri.
+- YT Music ve YouTube sekmelerinde SkyView'un kendi listeleri: arama, hazır başlıklar, kapak resimli sonuçlar.
+- Altta küçük oynatıcı; dokununca "Şimdi çalıyor" ekranı (süre çubuğu, karıştır, tekrar, kaydet, video).
+- "Kaydettiklerim" ve "Son dinlenenler" yalnızca cihazda durur; Google hesabınızdaki listeler değildir.
+- Listeler YouTube'un herkese açık arama sayfasından okunur. Gerçek araçta denenmedi.
+
 # 0.9.52
 
 - Araç > Klima > Modlar: Uyku (ekran kararır, müzik durur), Parti (renkli ekran, müzik) ve Kamp (saat, batarya, müzik, klima). Araç hareket edince kapanır.

@@ -26,7 +26,7 @@ import org.json.JSONObject
  */
 object MusicWeb {
     data class State(val title: String? = null, val artist: String? = null, val playing: Boolean = false,
-        val ready: Boolean = false, val blocked: Boolean = false, val positionMs: Long = 0, val durationMs: Long = 0)
+        val ready: Boolean = false, val blocked: Boolean = false, val positionMs: Long = 0, val durationMs: Long = 0, val ended: Boolean = false)
 
     const val HOME = "https://music.youtube.com"
     /** Eski web oynatıcısında YouTube Music sayfası boş kalırsa açılan sade sayfa */
@@ -38,7 +38,7 @@ object MusicWeb {
     private fun version() = runCatching { WebView.getCurrentWebViewPackage()?.versionName }.getOrNull() ?: "bilinmiyor"
     private val blankCheck = Runnable {
         val w = web ?: return@Runnable
-        if (lite || loadFailed || SafeTime.systemWrong() || Uri.parse(w.url ?: "").host?.endsWith("youtube.com") != true) return@Runnable
+        if (lite || loadFailed || SafeTime.systemWrong() || Uri.parse(w.url ?: "").host != "music.youtube.com") return@Runnable
         w.evaluateJavascript("document.querySelectorAll('ytmusic-app *').length") { n ->
             if (web === w && !lite && blank(n)) { lite = true; w.loadUrl(LITE) }
         }
@@ -64,14 +64,54 @@ object MusicWeb {
         "var l=false;try{var y=document.querySelector('#movie_player'),z=y&&y.getPlayerResponse&&y.getPlayerResponse();" +
         "l=!!(z&&z.playabilityStatus&&z.playabilityStatus.status=='LOGIN_REQUIRED')}catch(e){}" +
         "return {l:l,t:(m&&m.title)||q('.title'),a:(m&&m.artist)||q('.byline').split('•')[0].trim(),p:!!(v&&!v.paused&&!v.ended)," +
-        "r:!!(v&&(v.currentSrc||v.src)),c:v?v.currentTime:0,d:v&&isFinite(v.duration)?v.duration:0}})()"
+        "r:!!(v&&(v.currentSrc||v.src)),e:!!(v&&v.ended),c:v?v.currentTime:0,d:v&&isFinite(v.duration)?v.duration:0}})()"
 
     internal fun parse(json: String?): State = runCatching {
         val o = JSONObject(json ?: return State())
         val ready = o.optBoolean("r")
         State(o.optString("t").takeIf { ready && it.isNotBlank() }, o.optString("a").takeIf { ready && it.isNotBlank() }, ready && o.optBoolean("p"), ready, o.optBoolean("l"),
-            (o.optDouble("c", 0.0) * 1000).toLong(), (o.optDouble("d", 0.0) * 1000).toLong())
+            (o.optDouble("c", 0.0) * 1000).toLong(), (o.optDouble("d", 0.0) * 1000).toLong(), o.optBoolean("e"))
     }.getOrDefault(State())
+
+    /** SkyView listesinden açılan parça ve içinde bulunduğu liste */
+    private var queue: List<Track> = emptyList()
+    private var videoPage = false
+    private var endHandled = false
+    private val _current = MutableStateFlow<Track?>(null)
+    val current: StateFlow<Track?> = _current
+    private val _shuffle = MutableStateFlow(false)
+    val shuffle: StateFlow<Boolean> = _shuffle
+    private val _repeat = MutableStateFlow(false)
+    val repeat: StateFlow<Boolean> = _repeat
+
+    internal fun watchUrl(id: String, plain: Boolean) = "${if (plain) LITE else HOME}/watch?v=${Uri.encode(id)}"
+
+    fun open(activity: Context, track: Track, list: List<Track>, video: Boolean) {
+        start(activity)
+        val w = web ?: return
+        queue = list; videoPage = video; pending = null
+        load(w, track)
+    }
+
+    private fun load(w: WebView, track: Track) {
+        _current.value = track; endHandled = false
+        _state.value = State()
+        MediaLibrary.played(track)
+        w.loadUrl(watchUrl(track.id, videoPage || lite))
+    }
+
+    private fun step(delta: Int): Boolean {
+        val w = web ?: return false
+        val id = _current.value?.id ?: return false
+        val to = PlayOrder.step(queue.size, queue.indexOfFirst { it.id == id }, delta, _shuffle.value) { (0 until it).random() } ?: return false
+        load(w, queue[to])
+        return true
+    }
+
+    fun toggleShuffle() { _shuffle.value = !_shuffle.value }
+    fun toggleRepeat() { _repeat.value = !_repeat.value; loop() }
+    private fun loop() { web?.evaluateJavascript("(function(){var v=document.querySelector('video');if(v)v.loop=${_repeat.value}})()", null) }
+    fun seek(ms: Long) = _state.value.ready && run("(function(){var v=document.querySelector('video');if(v)v.currentTime=${ms / 1000}})()")
 
     /** "Burada devam et": arama sayfasındaki ilk sonucu açar, aynı kayıtsa kaldığı saniyeye gider */
     private class Pending(val positionMs: Long, val durationMs: Long, val until: Long) { var clicked = false }
@@ -83,6 +123,7 @@ object MusicWeb {
     fun continueSong(activity: Context, query: String, positionMs: Long, durationMs: Long) {
         start(activity)
         val w = web ?: return
+        queue = emptyList(); _current.value = null
         pending = Pending(positionMs, durationMs, android.os.SystemClock.elapsedRealtime() + 40_000)
         w.loadUrl("$HOME/search?q=" + Uri.encode(query))
     }
@@ -102,8 +143,14 @@ object MusicWeb {
             val w = web ?: return
             w.evaluateJavascript(READ) {
                 if (web === w) {
-                    val s = parse(it); _state.value = s
+                    val read = parse(it)
+                    // Sayfa parça adını bildirmiyorsa listede seçilen ad gösterilir
+                    val track = _current.value
+                    val s = if (read.ready && read.title == null && track != null) read.copy(title = track.title, artist = track.channel) else read
+                    _state.value = s
                     follow(w, s)
+                    if (_repeat.value) loop()
+                    if (!s.ended) endHandled = false else if (!endHandled) { endHandled = true; step(1) }
                     if (s.blocked) _notice.value = BLOCKED else if (_notice.value == BLOCKED) _notice.value = null
                 }
             }
@@ -177,7 +224,7 @@ object MusicWeb {
     fun stop() {
         main.removeCallbacks(poll); main.removeCallbacks(blankCheck)
         web?.let { (it.parent as? ViewGroup)?.removeView(it); it.destroy() }
-        web = null; holder = null; pending = null; _started.value = false; _state.value = State(); _notice.value = null
+        web = null; holder = null; pending = null; queue = emptyList(); _current.value = null; _started.value = false; _state.value = State(); _notice.value = null
     }
 
     private fun run(js: String): Boolean {
@@ -187,10 +234,10 @@ object MusicWeb {
     }
     fun play() = _state.value.ready && run("(function(){var v=document.querySelector('video');if(v)v.play()})()")
     fun pause() = _state.value.ready && run("(function(){var v=document.querySelector('video');if(v)v.pause()})()")
-    fun next() = _state.value.ready && run("(function(){var e=document.querySelector('ytmusic-player-bar .next-button');if(e)e.click()})()")
-    fun previous() = _state.value.ready && run("(function(){var e=document.querySelector('ytmusic-player-bar .previous-button');if(e)e.click()})()")
+    fun next() = step(1) || _state.value.ready && run("(function(){var e=document.querySelector('ytmusic-player-bar .next-button');if(e)e.click()})()")
+    fun previous() = step(-1) || _state.value.ready && run("(function(){var e=document.querySelector('ytmusic-player-bar .previous-button');if(e)e.click()})()")
 
     /** Yalnızca cihaz testi için: denetimler deneme sayfasında sınanır */
-    internal fun loadForTest(html: String) { lite = false; loadFailed = true; main.removeCallbacks(blankCheck); web?.loadDataWithBaseURL("https://music.youtube.com/deneme", html, "text/html", "utf-8", null) }
+    internal fun loadForTest(html: String) { queue = emptyList(); _current.value = null; lite = false; loadFailed = true; main.removeCallbacks(blankCheck); web?.loadDataWithBaseURL("https://music.youtube.com/deneme", html, "text/html", "utf-8", null) }
     internal fun evaluate(js: String, done: (String?) -> Unit) { web?.evaluateJavascript(js) { done(it) } ?: done(null) }
 }

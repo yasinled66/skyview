@@ -194,7 +194,8 @@ fun AppRoot() {
                 }
                 Box(Modifier.weight(1f).fillMaxHeight().clip(androidx.compose.foundation.shape.RoundedCornerShape(if (full) 0.dp else 20.dp))) {
                     when (tab) {
-                        Tab.Map -> if (mode == DashboardMode.MULTIMEDIA) MultimediaScreen(onMap = { setMode(DashboardMode.NAVIGATION) }) else {
+                        // Multimedya: harita solda kalır, medya paneli sağda açılır
+                        Tab.Map -> Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(8.dp)) { Box(Modifier.weight(0.55f).fillMaxHeight()) {
                             // Karşılama videosu oynarken harita başlatılmaz
                             // Sürüşte kurulu Yandex kendiliğinden açılır; SkyView haritası o zaman hiç başlatılmaz
                             val auto = androidx.compose.runtime.remember(SkyPrefs.navProvider, SkyPrefs.yandexDrive, SkyUi.navClosed) {
@@ -212,6 +213,8 @@ fun AppRoot() {
                                 }
                                 FloatingMediaPanel(onRadio = openRadio, onOpen = openMedia)
                             }
+                        }
+                            if (mode == DashboardMode.MULTIMEDIA) MultimediaScreen(Modifier.weight(1f).fillMaxHeight()) { setMode(DashboardMode.DRIVING) }
                         }
                         Tab.Radio -> RadioScreen(onBack = { tab = Tab.Map })
                         Tab.Music -> Unit // Multimedya moduna yönlenir (openTab)

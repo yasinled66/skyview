@@ -36,18 +36,20 @@ internal fun continueOnCar(context: android.content.Context, query: String, posi
     SkyUi.saveMode(DashboardMode.MULTIMEDIA)
     inAppOnly = true
     asked++
+    // Arama sayfası görünür: şarkı kendiliğinden başlamazsa listeden dokunulabilir
+    MediaNav.show(youtube = false, player = true)
     MusicWeb.continueSong(context, query, positionMs, durationMs)
 }
 
-/** YouTube Music'i Multimedya alanında açar; ekranın geri kalanı yerinde kalır */
+/** YT Music sekmesini açar; ekranın geri kalanı yerinde kalır */
 internal fun openMusicPane(context: android.content.Context) {
     cancelPendingSplit()
     SkyUi.saveSource(MediaSource.YTMUSIC)
     SkyUi.saveMode(DashboardMode.MULTIMEDIA)
     inAppOnly = false
     asked++
-    // Oturum açılmışsa doğrudan hesap açılır; ikinci bir oynatıcı belleği doldurmasın
-    if (MusicBrowser.signedIn(context) != null) MusicWeb.stop() else MusicWeb.start(context)
+    MediaNav.show(youtube = false, player = false)
+    MusicWeb.start(context)
 }
 
 @Composable

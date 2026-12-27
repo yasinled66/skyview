@@ -148,84 +148,6 @@ fun NavVehicleColumn(modifier: Modifier, onDriving: () -> Unit) {
     }
 }
 
-/** Multimedya modu: büyük kapak ve denetimler, kaynak ayrıntısı, sağda küçük araç ve navigasyon bilgisi */
-@Composable
-fun MultimediaScreen(onMap: () -> Unit) {
-    val ctx = LocalContext.current
-    val m = rememberMedia()
-    // Görünen sekme: kullanıcının seçtiği kaynak; seçmediyse çalan kaynak, o da yoksa YouTube Music
-    val shown = SkyUi.mediaSource.takeIf { it != MediaSource.NONE } ?: m.source.takeIf { it != MediaSource.NONE } ?: MediaSource.YTMUSIC
-    Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        Column(Modifier.weight(1.05f).fillMaxHeight().skyCard(24.dp).padding(18.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
-            Cover(m, 300)
-            Text(mediaTitle(m), fontSize = 26.sp, lineHeight = 32.sp, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis,
-                textAlign = androidx.compose.ui.text.style.TextAlign.Center, modifier = Modifier.padding(top = 18.dp))
-            Text(mediaSubtitle(m), fontSize = 17.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            m.state.album?.let { Row(verticalAlignment = Alignment.CenterVertically) {
-                Icon(Icons.Filled.Album, null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(16.dp))
-                Text(" $it", fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            } }
-            Progress(m, Modifier.padding(top = 14.dp))
-            val pos = m.state.positionMs; val dur = m.state.durationMs
-            if (pos != null && dur != null) Row(Modifier.fillMaxWidth().padding(top = 4.dp)) {
-                Text(mmss(pos), fontSize = 13.sp, modifier = Modifier.weight(1f)); Text(mmss(dur), fontSize = 13.sp)
-            }
-            Row(Modifier.padding(top = 16.dp), horizontalArrangement = Arrangement.spacedBy(18.dp)) { MediaButtons(m, 72) }
-            // Telefondaki şarkı (Bluetooth) araçta açılır; aynı saniyeden sürmesi kesin değildir
-            val query = com.arabaos.launcher.media.ContinueHere.query(m.state.title, m.state.artist)
-            if (query != null && (m.source == MediaSource.BLUETOOTH || m.source == MediaSource.OTHER)) FilledTonalButton(onClick = {
-                val position = m.state.positionMs ?: 0L; val duration = m.state.durationMs ?: 0L
-                if (m.state.isPlaying) m.hub.bridge(m.source)?.pause()
-                continueOnCar(ctx, query, position, duration)
-            }, modifier = Modifier.padding(top = 12.dp).height(56.dp)) { Text("Burada devam et", fontSize = 17.sp, maxLines = 1) }
-            MediaPermissionChip(Modifier.padding(top = 12.dp))
-        }
-        Column(Modifier.weight(1.2f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                listOf(MediaSource.YTMUSIC, MediaSource.RADIO, MediaSource.BLUETOOTH, MediaSource.USB, MediaSource.OTHER, MediaSource.SPOTIFY).forEach { s ->
-                    val on = s == shown
-                    Column(Modifier.weight(1f).height(64.dp).skyCard(16.dp, on).clickable { SkyUi.saveSource(s) }, horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
-                        Icon(sourceIcon(s), null, tint = if (on) SkyCyan else MaterialTheme.colorScheme.onSurface, modifier = Modifier.size(24.dp))
-                        Text(s.title, fontSize = 13.sp, maxLines = 1)
-                    }
-                }
-            }
-            when (shown) {
-                MediaSource.YTMUSIC -> YtMusicPane(Modifier.weight(1f).fillMaxWidth())
-                MediaSource.RADIO -> { CarRadioCard(m); RadioPanel(onClose = null, modifier = Modifier.weight(1f).fillMaxWidth()) }
-                else -> Column(Modifier.weight(1f).fillMaxWidth().skyCard(20.dp).padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    when (shown) {
-                        MediaSource.BLUETOOTH -> BluetoothDetail(m)
-                        MediaSource.SPOTIFY -> SpotifyDetail(m)
-                        MediaSource.USB -> UsbSource()
-                        else -> OtherSources()
-                    }
-                }
-            }
-        }
-        Column(Modifier.width(230.dp).fillMaxHeight().skyCard(24.dp).padding(10.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            val gps by SpeedRepo.state.collectAsState()
-            val (v, st) = rememberVehicle()
-            Metric("Hız", (gps.kmh?.toString() ?: "—") + " km/sa")
-            Metric("Batarya", Layout.displayValue(v.socPct?.let { "%$it" }, VehicleRepo.statusOf(v, "soc", st)))
-            Metric(if (v.rangeEstimated) "Tahmini menzil" else "Menzil", Layout.displayValue(v.rangeKm?.let { "$it km" }, VehicleRepo.statusOf(v, "range", st)))
-            Text(Layout.statusLabel(st), fontSize = 12.sp, fontWeight = FontWeight.Bold, color = statusColor(st))
-            val nav by Navigator.nav.collectAsState()
-            nav?.next?.let { s -> Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(MaterialTheme.colorScheme.primaryContainer).padding(10.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text(s.icon, fontSize = 30.sp)
-                Column(Modifier.padding(start = 8.dp)) {
-                    Text(Navigator.km(nav!!.toNextM), fontSize = 18.sp, fontWeight = FontWeight.Bold)
-                    Text(s.text, fontSize = 13.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                }
-            } }
-            RouteInfo()
-            FilledTonalButton(onClick = onMap, modifier = Modifier.fillMaxWidth().height(56.dp)) {
-                Icon(Icons.Filled.Navigation, null, modifier = Modifier.size(20.dp)); Text(" Haritayı aç", fontSize = 16.sp, maxLines = 1)
-            }
-        }
-    }
-}
-
 @Composable
 fun InfoLine(label: String, value: String) {
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
@@ -239,7 +161,7 @@ fun InfoLine(label: String, value: String) {
  * frekans ve ad yalnızca radyo uygulaması yayınlıyorsa gösterilir, ayar için orijinal uygulama açılır.
  */
 @Composable
-private fun CarRadioCard(m: MediaUi) {
+internal fun CarRadioCard(m: MediaUi) {
     val ctx = LocalContext.current
     val pkg = remember { AppLauncher.findRadio(ctx) }
     val fm = m.hub.radio.fmState()
@@ -267,7 +189,7 @@ private fun CarRadioCard(m: MediaUi) {
 }
 
 @Composable
-private fun BluetoothDetail(m: MediaUi) {
+internal fun BluetoothDetail(m: MediaUi) {
     val ctx = LocalContext.current
     var info by remember { mutableStateOf(BluetoothInfo.read()) }
     LaunchedEffect(Unit) { while (true) { kotlinx.coroutines.delay(3000); info = BluetoothInfo.read() } }
@@ -284,7 +206,7 @@ private fun BluetoothDetail(m: MediaUi) {
 }
 
 @Composable
-private fun SpotifyDetail(m: MediaUi) {
+internal fun SpotifyDetail(m: MediaUi) {
     val ctx = LocalContext.current
     val installed = remember { AppLauncher.isInstalled(ctx, AppRepo.SPOTIFY) }
     Text("Spotify", fontSize = 18.sp, fontWeight = FontWeight.Bold)
@@ -298,7 +220,7 @@ private fun SpotifyDetail(m: MediaUi) {
 }
 
 @Composable
-private fun OtherSources() {
+internal fun OtherSources() {
     val ctx = LocalContext.current
     Text("Diğer müzik uygulamaları", fontSize = 18.sp, fontWeight = FontWeight.Bold)
     FilledTonalButton(onClick = { if (!AppLauncher.open(ctx, "ru.yandex.music")) WebPlayerActivity.open(ctx, "https://music.yandex.com") }, modifier = Modifier.fillMaxWidth().height(56.dp)) { Text("Yandex Music", fontSize = 16.sp) }
