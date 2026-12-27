@@ -23,18 +23,25 @@
 - Android 9 APK: `gradle assembleRelease -Ptarget28`. Sürüm adının sonuna `-a9` eklenir.
 - Emülatör için x86_64 eklemek: `-Pemulator`
 - Çıktı: `app/build/outputs/apk/release/app-release.apk`
-- Yayın: `bash yayinla.sh "notlar"`. Araçların güncelleme gördüğü `skyview.json` dosyasını da bu komut yükler.
+- Yayın: aşağıdaki GitHub işiyle yapılır. `yayinla.sh` bilgisayardan yayın için eski yoldur; testleri ve denetimleri çalıştırmaz.
 
-## GitHub'da derleme
-Workflow dosyası: `.github/workflows/build.yml`.
+## GitHub'da deneme ve yayın
+Her sürüm için ayrı yayın dalı açılmaz, iş dosyası değiştirilmez.
 
-Adımlar:
-1. GitHub'da Actions sekmesine girin.
-2. "SkyView APK" işini seçin ve "Run workflow"a basın.
-3. "ikisi", "normal" ya da "android9" seçin.
-4. Derleme bitince APK'lar ve SHA256SUMS dosyası çalıştırma sayfasının "Artifacts" bölümünde olur. Orada 14 gün kalır.
+**Pull request açılınca** birim testleri kendiliğinden çalışır (`.github/workflows/test.yml`). İmza anahtarı kullanmaz.
 
-Bu iş:
-- Paket adı ya da imza parmak izi farklıysa durur.
-- Secrets eksikse imzasız APK üretmez.
-- Sürüm yayınlamaz.
+**Yeni sürüm çıkarmak için:**
+1. `app/build.gradle.kts` içinde sürüm adını ve kodunu artırın.
+2. `CHANGELOG.md` en üstüne `# 0.9.54` başlığıyla sürüm notunu yazın. Araçta görünen not budur.
+3. Actions > "SkyView APK" > "Run workflow": kaynağın dalını seçin, sürüm numarasını yazın.
+   - "yayınla" kutusu boşsa: derler, bütün testleri çalıştırır, dosyaları hazırlar. Yayınlamaz.
+   - "yayınla" kutusu işaretliyse: testler geçince aynı APK'yı önce taslağa koyar, sonra yayınlar.
+
+**Önce araçta denemek için:** Kutuyu boş bırakıp çalıştırın, APK'yı çalışma sayfasının "Artifacts" bölümünden (`SkyView-<sürüm>-apk`) alın. Beğenirseniz işi yeniden başlatın, kutuyu işaretleyin ve ilk çalışmanın numarasını yazın (adresteki `/actions/runs/` sonrasındaki sayı). Yeniden derlemez, denediğiniz APK'yı yayınlar. APK 14 gün saklanır.
+
+İş şu durumlarda durur ve yayınlamaz:
+- Yazılan sürüm kaynaktakiyle aynı değilse ya da sürüm notu yoksa.
+- Sürüm zaten yayınlanmışsa ya da sürüm kodu yayındakinden büyük değilse.
+- Bir test geçmezse.
+- Paket adı, imza parmak izi ya da APK özeti (SHA-256) farklıysa.
+- İmza bilgileri (Secrets) eksikse.

@@ -1,32 +1,100 @@
-# SkyView APK derlemesi (elle başlatılır): Actions > "SkyView APK" > Run workflow.
+# SkyView'un tek derleme ve yayın işi (elle başlatılır): Actions > "SkyView APK" > Run workflow.
+# "yayinla" kutusu boşsa yalnızca derler, dener ve yayın dosyalarını hazırlar; sürüm YAYINLAMAZ.
+# Yeni sürümde bu dosya değişmez: sürüm app/build.gradle.kts'ten, notlar CHANGELOG.md'den okunur.
 # İmza anahtarı ve şifreler yalnızca GitHub Secrets'ta durur:
 #   SKYVIEW_KEYSTORE_BASE64, SKYVIEW_STORE_PASSWORD, SKYVIEW_KEY_ALIAS, SKYVIEW_KEY_PASSWORD
-# Paket adı com.arabaos.launcher; imza parmak izi aşağıdakiyle aynı değilse derleme durur.
-# Bu iş sürüm YAYINLAMAZ, yalnızca APK'yı "Artifacts" altında indirilebilir bırakır.
+# Paket adı com.arabaos.launcher; imza parmak izi aşağıdakiyle aynı değilse iş durur.
 name: SkyView APK
+run-name: "SkyView ${{ inputs.surum }} • ${{ inputs.yayinla && 'yayın' || 'deneme' }}"
 
 on:
   workflow_dispatch:
     inputs:
       surum:
-        description: "Hangi APK derlensin"
-        type: choice
-        options: [ikisi, normal, android9]
-        default: ikisi
+        description: "Sürüm numarası (örnek: 0.9.54)"
+        type: string
+        required: true
+      yayinla:
+        description: "Testler geçerse sürümü yayınla (boşsa yalnızca deneme)"
+        type: boolean
+        default: false
+      calisma:
+        description: "İsteğe bağlı: daha önce test edilmiş çalışmanın numarası. Yeniden derlemeden o APK kullanılır"
+        type: string
+        required: false
 
 permissions:
   contents: read
 
 concurrency:
-  group: skyview-mapkit-a9
+  group: skyview-apk
   cancel-in-progress: false
 
 env:
   EXPECTED_CERT_SHA256: bb1e975d71d15e790f62e696f2e4ca74b4cc79b4bcd3dd6e931133551efba355
   EXPECTED_PACKAGE: com.arabaos.launcher
+  GH_REPO: ${{ github.repository }}
 
 jobs:
+  denetle:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: read
+      contents: read
+    outputs:
+      kaynak: ${{ steps.kaynak.outputs.kaynak }}
+      calisma: ${{ steps.kaynak.outputs.calisma }}
+      ad: ${{ steps.surum.outputs.VERSION_NAME }}
+      kod: ${{ steps.surum.outputs.VERSION_CODE }}
+    env:
+      GH_TOKEN: ${{ github.token }}
+      SURUM: ${{ inputs.surum }}
+      CALISMA: ${{ inputs.calisma }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Kaynağı belirle
+        id: kaynak
+        run: |
+          set -euo pipefail
+          [[ "$SURUM" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "::error::Sürüm 0.9.54 biçiminde olmalı"; exit 1; }
+          if [ -z "$CALISMA" ]; then
+            kaynak=$GITHUB_SHA; calisma=$GITHUB_RUN_ID
+          else
+            [[ "$CALISMA" =~ ^[0-9]+$ ]] || { echo "::error::Çalışma numarası yalnızca rakam olmalı"; exit 1; }
+            # Yalnızca bu deponun, elle başlatılmış ve bütün testleri geçmiş derlemesi kabul edilir
+            gh api "repos/$GH_REPO/actions/runs/$CALISMA" > run.json
+            jq -e --arg r "$GH_REPO" '.conclusion=="success" and .event=="workflow_dispatch" and .path==".github/workflows/build.yml" and .head_repository.full_name==$r' run.json \
+              || { echo "::error::$CALISMA numaralı çalışma başarılı bir SkyView APK derlemesi değil"; exit 1; }
+            gh api "repos/$GH_REPO/actions/runs/$CALISMA/jobs?per_page=100" \
+              | jq -e '[.jobs[]|select(.conclusion=="success").name] as $g | ["build","test","transfer","firefox"]|all(. as $n|$g|index($n)!=null)' \
+              || { echo "::error::$CALISMA numaralı çalışmada bütün testler çalışmamış"; exit 1; }
+            kaynak=$(jq -r .head_sha run.json); calisma=$CALISMA
+          fi
+          echo "kaynak=$kaynak" >> "$GITHUB_OUTPUT"
+          echo "calisma=$calisma" >> "$GITHUB_OUTPUT"
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ steps.kaynak.outputs.kaynak }}
+          path: kaynak
+          persist-credentials: false
+      - name: Sürüm numarası ve notları
+        id: surum
+        run: |
+          set -euo pipefail
+          bash tools/surum.sh kaynak | tee surum.txt
+          grep -Fxq "VERSION_NAME=$SURUM" surum.txt || { echo "::error::Girilen sürüm $SURUM, app/build.gradle.kts içindekiyle aynı değil"; exit 1; }
+          bash tools/surum-notu.sh "$SURUM" kaynak
+          cat surum.txt >> "$GITHUB_OUTPUT"
+      - name: Yayınlanabilir mi
+        if: inputs.yayinla
+        run: bash tools/yayin-denetle.sh "$SURUM" "${{ steps.surum.outputs.VERSION_CODE }}" "${{ steps.kaynak.outputs.kaynak }}"
+
   build:
+    needs: denetle
+    if: inputs.calisma == ''
     runs-on: ubuntu-latest
     timeout-minutes: 60
     steps:
@@ -56,7 +124,7 @@ jobs:
           fi
           echo "$KS_B64" | base64 -d > "$RUNNER_TEMP/skyview.keystore"
           echo "SKYVIEW_KEYSTORE=$RUNNER_TEMP/skyview.keystore" >> "$GITHUB_ENV"
-          echo "VERSION_NAME=$(grep -oP 'versionName = "\K[^"]+' app/build.gradle.kts)" >> "$GITHUB_ENV"
+          bash tools/surum.sh >> "$GITHUB_ENV"
           mkdir -p out emu
 
       - name: Android 9 APK (targetSdk 28)
@@ -102,6 +170,8 @@ jobs:
         run: rm -f "$RUNNER_TEMP/skyview.keystore"
 
   firefox:
+    needs: denetle
+    if: inputs.calisma == ''
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -111,7 +181,8 @@ jobs:
       - run: bash tools/verify-firefox.sh
 
   test:
-    needs: build
+    needs: [denetle, build]
+    if: inputs.calisma == ''
     runs-on: ubuntu-latest
     timeout-minutes: 25
     steps:
@@ -126,7 +197,8 @@ jobs:
       - uses: reactivecircus/android-emulator-runner@v2
         env:
           API: 28
-          APK: SkyView-0.9.53-a9.apk
+          APK: SkyView-${{ needs.denetle.outputs.ad }}-a9.apk
+          VERSION_CODE: ${{ needs.denetle.outputs.kod }}
         with:
           api-level: 28
           arch: x86_64
@@ -135,13 +207,15 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: V45-emulator
+          name: emulator-ekranlari
           path: |
             emu/*.png
             emu/*.txt
           retention-days: 7
 
   transfer:
+    needs: denetle
+    if: inputs.calisma == ''
     runs-on: ubuntu-latest
     timeout-minutes: 60
     steps:
@@ -180,3 +254,105 @@ jobs:
               i=Image.open(f).convert('RGB'); i.thumbnail((1280,1280)); b=io.BytesIO(); i.save(b,'JPEG',quality=60); s=base64.b64encode(b.getvalue()).decode()
               for k in range(0,len(s),4000): print(f'IMG:{f[6:-4]}:{s[k:k+4000]}')
           P
+
+  hazirla:
+    needs: [denetle, build, firefox, test, transfer]
+    # Yeni derlemede bütün testler geçmiş olmalı; eski çalışma verildiyse bunu "denetle" doğrular
+    if: >-
+      ${{ !cancelled() && needs.denetle.result == 'success' && (inputs.calisma != '' ||
+      (needs.build.result == 'success' && needs.firefox.result == 'success' &&
+      needs.test.result == 'success' && needs.transfer.result == 'success')) }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      actions: read
+      contents: read
+    outputs:
+      sha: ${{ steps.hazirla.outputs.sha }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.denetle.outputs.kaynak }}
+          path: kaynak
+          persist-credentials: false
+      - name: Test edilen APK'yı al
+        uses: actions/download-artifact@v4
+        with:
+          name: SkyView-${{ needs.denetle.outputs.ad }}-apk
+          path: apk
+          run-id: ${{ needs.denetle.outputs.calisma }}
+          github-token: ${{ github.token }}
+      - uses: actions/download-artifact@v4
+        with:
+          name: birim-testleri
+          path: birim
+          run-id: ${{ needs.denetle.outputs.calisma }}
+          github-token: ${{ github.token }}
+      - name: APK'yı denetle ve yayın dosyalarını hazırla
+        id: hazirla
+        env:
+          VERSION_NAME: ${{ needs.denetle.outputs.ad }}
+          VERSION_CODE: ${{ needs.denetle.outputs.kod }}
+          SOURCE: ${{ needs.denetle.outputs.kaynak }}
+          RUN_ID: ${{ needs.denetle.outputs.calisma }}
+        run: |
+          set -euo pipefail
+          bash tools/yayin-hazirla.sh apk birim kaynak yayin-dosyalari
+          echo "sha=$(cut -d' ' -f1 yayin-dosyalari/SHA256SUMS.txt)" >> "$GITHUB_OUTPUT"
+          { cat yayin-dosyalari/TEST_REPORT.md; echo; echo '## Sürüm notu'; cat yayin-dosyalari/notes.md; } >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: yayin-dosyalari
+          path: yayin-dosyalari/
+          retention-days: 14
+
+  # Depoya yazma izni olan tek iş; yalnızca "yayinla" kutusu işaretliyse çalışır.
+  yayinla:
+    needs: [denetle, hazirla]
+    if: ${{ !cancelled() && inputs.yayinla && needs.hazirla.result == 'success' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      V: ${{ needs.denetle.outputs.ad }}
+      KOD: ${{ needs.denetle.outputs.kod }}
+      SOURCE: ${{ needs.denetle.outputs.kaynak }}
+      SHA: ${{ needs.hazirla.outputs.sha }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: yayin-dosyalari
+          path: d
+      - name: Son denetim
+        run: |
+          set -euo pipefail
+          echo "$SHA  d/SkyView-$V-a9.apk" | sha256sum -c -
+          jq -e --arg s "$SHA" --argjson k "$KOD" '.sha256==$s and .sha256_a9==$s and .versionCode==$k' d/skyview.json
+          bash tools/yayin-denetle.sh "$V" "$KOD" "$SOURCE"
+      - name: Taslağı doldur
+        run: |
+          set -euo pipefail
+          baslik="SkyView $V – Android 9"
+          if [ "$(gh release view "v$V" --json isDraft --jq .isDraft 2>/dev/null)" = true ]; then
+            gh release edit "v$V" --draft --target "$SOURCE" --title "$baslik" --notes-file d/notes.md
+          else
+            gh release create "v$V" --draft --target "$SOURCE" --title "$baslik" --notes-file d/notes.md
+          fi
+          gh release upload "v$V" "d/SkyView-$V-a9.apk" d/skyview.json d/SHA256SUMS.txt d/TEST_REPORT.md --clobber
+          gh release view "v$V" --json assets | jq -e --arg a "SkyView-$V-a9.apk" --arg d "sha256:$SHA" \
+            '(.assets|length)==4 and all(.assets[]; .state=="uploaded") and any(.assets[]; .name==$a and .digest==$d)'
+      - name: Yayınla ve doğrula
+        run: |
+          set -euo pipefail
+          gh release edit "v$V" --draft=false --latest
+          gh api "repos/$GH_REPO/releases/latest" | jq -e --arg t "v$V" --arg a "SkyView-$V-a9.apk" --arg d "sha256:$SHA" \
+            '.tag_name==$t and any(.assets[]; .name==$a and .digest==$d)'
+          echo "Yayınlandı: https://github.com/$GH_REPO/releases/tag/v$V" >> "$GITHUB_STEP_SUMMARY"
