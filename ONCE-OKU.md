@@ -9,7 +9,7 @@ Bu ZIP, V39’a uygulanan yerel Yandex ve YouTube Music düzenlemeleriyle Androi
 1. Android Studio’da `settings.gradle.kts` dosyasının bulunduğu klasörü açın. Derleme araçları JDK 17, Android SDK 35, Build Tools 34.0.0, Gradle 8.11.1, Kotlin 2.1.0 ve AGP 8.7.3.
 2. **TELEFON-BAGLANTI-PLANI.md** eşleştirme, telefon düğmeleri, eksik sensörler ve araç başındaki kontrol adımlarını açıklar.
 3. **V39-DOGRULAMA.md** bu çalışmanın sınırlarını ve testlerini açıklar. Mevcut README, CHANGELOG, DERLEME ve TEST_REPORT dosyaları temel depodan kalan geçmiş belgelerdir.
-4. **degisiklikler/V39.patch** yalnız kaynak ve test değişikliklerini gösterir. Projedeki değişiklikler zaten uygulanmıştır. Yama bir daha uygulanmamalıdır.
+4. V39 yaması depodan kaldırıldı; içindeki değişiklikler kaynakta zaten uygulanmıştır.
 
 ## Yandex ve YouTube Music
 
