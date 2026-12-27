@@ -1,3 +1,9 @@
+# 0.9.52
+
+- Araç > Klima > Modlar: Uyku (ekran kararır, müzik durur), Parti (renkli ekran, müzik) ve Kamp (saat, batarya, müzik, klima). Araç hareket edince kapanır.
+- Modlar araca kendiliğinden komut göndermez ve aracı uyanık tutmaz. Köpek modu yok.
+- Gerçek araçta denenmedi.
+
 # 0.9.51
 
 - Multimedya: telefondan Bluetooth ile çalan şarkı için "Burada devam et" düğmesi. Aynı şarkıyı YouTube Music'te arar; aynı kayıtsa kaldığı yerden sürer (garanti değil).

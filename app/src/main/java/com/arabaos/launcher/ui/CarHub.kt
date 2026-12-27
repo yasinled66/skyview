@@ -29,7 +29,6 @@ import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -360,11 +359,18 @@ fun ClimateScreen() {
                 }
             }
         }
-        Section("Kamp modu · Köpek modu") {
-            Text("Tasarım aşamasında. Üretici desteği ve güvenli çalışma (12V akü, kapı kilidi, uzun süreli klima) doğrulanmadan etkinleştirilmez.",
+        Section("Modlar") {
+            CarMode.entries.forEach { mode ->
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Column(Modifier.weight(1f)) {
+                        Text(mode.title + " modu", fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
+                        Text(mode.about, fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                    FilledTonalButton(onClick = { Modes.active = mode }) { Text("Aç") }
+                }
+            }
+            Text("Modlar yalnızca araç dururken açık kalır. Köpek modu yok: klimanın çalışmayı sürdüreceği doğrulanmadan evcil hayvan araçta bırakılmamalı.",
                 fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            Row(verticalAlignment = Alignment.CenterVertically) { Text("Kamp modu", modifier = Modifier.weight(1f)); Switch(false, null, enabled = false) }
-            Row(verticalAlignment = Alignment.CenterVertically) { Text("Köpek modu", modifier = Modifier.weight(1f)); Switch(false, null, enabled = false) }
         }
     }
 }

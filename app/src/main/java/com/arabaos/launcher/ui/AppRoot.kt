@@ -239,6 +239,7 @@ fun AppRoot() {
             }
         }
 
+        ModeOverlay()
         if (welcome) SkyViewSplash { welcome = false }
     } }
     }
