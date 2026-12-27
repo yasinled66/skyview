@@ -51,7 +51,8 @@ class SpotifyBridge(context: Context) : SessionBridge(context, MediaSource.SPOTI
 
 /** YouTube Music: uygulama çalıyorsa onun oturumu, değilse SkyView içindeki oynatıcı */
 class YtMusicBridge(context: Context) : SessionBridge(context, MediaSource.YTMUSIC) {
-    private fun web() = MusicWeb.state.value.takeIf { it.ready && (it.playing || !super.getState().isPlaying) }
+    /** Oturum isteyen sayfa çalan bir oynatıcı sayılmaz */
+    private fun web() = MusicWeb.state.value.takeIf { it.ready && !it.blocked && (it.playing || !super.getState().isPlaying) }
     override fun getState(): MediaState {
         val w = web() ?: return super.getState()
         return MediaState(MediaSource.YTMUSIC, title = w.title, artist = w.artist,
