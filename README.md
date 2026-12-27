@@ -1,93 +1,100 @@
-# SkyView — Skywell ET5 için araç ekranı launcher'ı (v0.3)
+# SkyView: Skywell ET5 için araç ekranı
 
-Sıfırdan yazılmış, size ait bir Android launcher. Başka bir uygulamanın (SkyOS, VeltrixOS vb.)
-kodu, görseli, 3D modeli veya metni kullanılmadı.
+SkyView, Skywell ET5'in araç ekranı için yazılmış bir Android ana ekran uygulamasıdır (launcher).
+Bu belge **0.9.53** (sürüm kodu 63) içindir. Sürüm sürüm değişiklikler [CHANGELOG.md](CHANGELOG.md),
+test sonuçları [TEST_REPORT.md](TEST_REPORT.md) dosyasındadır.
 
-## Ekran düzeni (v0.3)
-- **Üst çubuk:** ana ekran, uygulamalar, saat ve tarih, hızlı düğmeler. Düğmeler: Bagaj Aç/Kapat, Radyo,
-  Android Auto, Mirror, Telefon, Müzik, Bluetooth, Wi-Fi, GPS, Gündüz/Gece, Ayarlar, 220 V.
-  - **Android Auto** ve **Mirror** düğmeleri, ilk basışta hangi uygulamayı açacaklarını sorar (ör. Headunit
-    Reloaded, AutoKit, Carlinkit). Değiştirmek için düğmeye uzun basın.
-- **Sol panel:** hava durumu ve bulunulan yer, büyük hız, yol sınırı tabelası, araç fotoğrafı (kendi
-  fotoğrafınızı seçmek için dokunun), Trip A (güncel), Trip B (biriken), aktif ve park süresi.
-  Bunlar GPS'ten hesaplanır.
-  Şarj, tüketim ve menzil araç verisi gerektirdiği için "—" görünür.
-- **Orta:** harita (gündüz ve gece görünümü, varış noktası arama). Radyo, Müzik, Uygulamalar ve Araç ekranları da
-  bu alanda açılır.
-- **Sağ düğmeler:** Araç, Uygulamalar, Müzik, Ayarlar, Sesli komut.
-- **Alt çubuk:** Klima, Fan, Cam, Sürücü ve Yolcu koltuğu, Rejen. Araç bağlantısı olmadığı için düğmeler
-  "bağlı değil" yazar. Basınca komutun gönderilmediğini söyler; sahte değer göstermez.
-- **İnternet radyosu:** Favoriler, Popüler, Haber, Pop ve isimle arama. İstasyonlar radio-browser.info'dan
-  gelir; bazı istasyonlar çalışmayabilir. Başka ekrana geçince de çalmaya devam eder.
+> **Gerçek araçta denenmedi.** 0.9.53, Android 9 emülatöründe denendi. Aşağıda "araçta denenmedi" yazan
+> özelliklerin araçta çalışacağı doğrulanmış değildir. Uygulamayı araç park hâlindeyken kurup deneyin.
 
-## Diğer özellikler
-- **Müzik:** YouTube Music, Spotify veya hangi uygulama çalıyorsa onu gösterir ve önceki/oynat/sonraki ile kontrol eder
-- **Uygulamalar:** yüklü tüm uygulamalar, arama kutusuyla
-- **Araç:** aracın sistemini tarayan teşhis ekranı (komut göndermez)
-- Dar ekranda sol panel gizlenir, hız haritanın üstünde görünür
-- **Hız göstergesi:** sol panelde (dar ekranda haritanın üstünde). Anlık hızı GPS'ten okur, yolun hız sınırını
-  OpenStreetMap'ten alır (en fazla 15 saniyede ve 150 metrede bir sorar). Sınır 5 km/sa'ten fazla aşılınca
-  kırmızıya döner ve bir kez bip çalar.
-  OSM verisi gönüllülerce girilir: bazı yollarda sınır yoktur (tabela "?" gösterir) ya da güncel olmayabilir.
-  Asıl kaynak her zaman yoldaki tabeladır.
-- **Sesli komut:** sağdaki mikrofon düğmesi. "radyo" komutu da eklendi. İlk basışta Türkçe ses modeli (~37 MB) bir kez
-  indirilir, sonra internetsiz çalışır. Komutlar:
-  - "sonraki" / "önceki" / "müziği durdur" / "devam et"
-  - "YouTube Music aç" / "Spotify aç"
-  - "haritayı aç" / "ana sayfa" / "uygulamalar" / "araç"
-  - "saat kaç" / "hızım kaç"
-  Cevaplar ekranda yazılır, araçta Türkçe ses paketi varsa sesli de okunur.
+## Ekran
 
-## Derleme (bilgisayarda)
-1. Android Studio'yu açın. İlk açılışta "SDK kur" sihirbazı çıkarsa varsayılanlarla bitirin.
-2. **File → Open** ile bu `arabaos` klasörünü seçin.
-3. Alttaki Gradle senkronizasyonu bitene kadar bekleyin (ilk sefer 5–15 dk sürebilir, internet gerekir).
-   "Gradle wrapper" ile ilgili bir soru gelirse **OK / Use Gradle wrapper** deyin.
-4. **Build → Build App Bundle(s) / APK(s) → Build APK(s)**.
-5. APK şurada oluşur: `app/build/outputs/apk/debug/app-debug.apk`
+- **Üst çubuk:** saat ve tarih, hava durumu, ekran modu seçimi, telefon, Android Auto, Mirror, yüzen çubuk,
+  Bluetooth, Wi-Fi, GPS, gece/gündüz. Android Auto ve Mirror düğmelerinin açacağı uygulamayı siz seçersiniz.
+- **Sağdaki menü:** Harita, Radyo, Medya, YT Music, Yandex, serbest düğme (Ekle), Araç, Uygulama, Ayarlar, Sesli komut.
+- **Alt şerit:** klima aç/kapat, sıcaklık, fan, cam ısıtma. Okunamayan değer "—" görünür.
 
-Hata çıkarsa alttaki **Build** penceresindeki kırmızı satırı kopyalayıp bana gönderin.
+Üç ekran modu vardır:
 
-**Komut satırından derleme (bu bilgisayarda kurulu):** Java 17, Gradle ve SDK
-`%LOCALAPPDATA%\Android\` altında duruyor. Avast HTTPS trafiğini kendi sertifikasıyla incelediği için
-Java'ya Windows sertifika deposunu kullanması söylenir:
+| Mod | Ne gösterir |
+|---|---|
+| Sürüş | Solda araç paneli (hız, vites, batarya, menzil), yanında harita, altta medya paneli |
+| Navigasyon | Geniş harita, dar araç sütunu, tam ekran düğmesi, yüzen medya paneli |
+| Multimedya | Harita solda kalır, medya paneli sağda açılır |
+
+Dört tema (Premium, Sport, Comfort, Light), otomatik gece/gündüz ve ekran boyutu ayarı (%50–%130) bulunur.
+
+## Özellikler
+
+### Harita ve rota
+- SkyView haritası (MapLibre, OpenStreetMap verisi). Anahtar gerektirmez, trafik göstermez.
+- Yandex haritası ve canlı trafik. Kendi Yandex MapKit anahtarınızı Ayarlar'dan girmeniz gerekir. Anahtar kodda
+  yoktur; cihazda Android Keystore ile şifrelenerek saklanır.
+- Kurulu Yandex uygulamasını harita alanının içinde açma. Yalnızca Android 9'da, onaylı ADB bağlantısı varken ve
+  araç yazılımı izin verirse çalışır. Araçta denenmedi.
+- Hız sınırı OpenStreetMap'ten alınır. Bazı yollarda yoktur ("?" görünür) ya da güncel olmayabilir. Asıl kaynak
+  yoldaki tabeladır.
+
+### Müzik ve radyo
+- YouTube ve YT Music için SkyView'un kendi listeleri: arama, hazır başlıklar, "Kaydettiklerim", "Son dinlenenler".
+  Son ikisi yalnızca cihazda durur; Google hesabınızdaki listeler değildir.
+- Listeler YouTube'un herkese açık arama sayfasından okunur. YouTube sayfayı değiştirirse liste gelmeyebilir.
+- **Bilinen risk:** test emülatöründe YouTube oturum isteyerek çalmayı engelledi. Listeden şarkı çalmak doğrulanmadı.
+- Çalan müziğin denetimi (bildirim erişimi izni gerekir), internet radyosu, Bluetooth ve USB kaynakları.
+- "Burada devam et": telefondan çalan şarkıyı YouTube Music'te arar. Kaldığı yerden sürmesi garanti değildir. Araçta denenmedi.
+
+### Araç verisi ve komutları
+- Batarya, menzil, vites, hız ve kilometre araç kütüphanesinden (`android.car`) ya da ADB ile okunur. Değerler,
+  siz aracın göstergesiyle karşılaştırıp onaylayana kadar "doğrulanmadı" sayılır.
+- Bagaj komutu ve koltuk ayarı ekranı yalnızca hız 0 ve vites P okunduğunda çalışır.
+- Klima, koltuk ısıtma/soğutma, rejen ve 220 V komutları aracın kendi uygulaması ya da ekranı üzerinden gider.
+  Bunların araçta çalıştığı doğrulanmadı.
+- Cam ve kapı kilidi komutu yoktur. T-Box bağlantısı doğrulanmamıştır; uygulama aracı uzaktan uyandırmaz.
+
+### Modlar (Araç > Klima)
+- Uyku (ekran kararır, müzik durur), Parti (renkli ekran, müzik), Kamp (saat, batarya, müzik, klima).
+- Araç hareket edince kapanırlar. Araca kendiliğinden komut göndermez, aracı uyanık tutmazlar. Köpek modu yoktur.
+- Araçta denenmedi.
+
+### Bağlantılar ve ayarlar
+- Ayarlar > Bağlantılar: Wi-Fi, Bluetooth, ses seviyeleri, hotspot ve yolcular için QR, sistem bilgisi.
+- Ayarlar > Genel: saat dilimi, elle tarih/saat, alt çubuğu gizleme, belleği temizleme, ADB'yi kalıcı yapma.
+  Saat ayarı ve kalıcı ADB için onaylı ADB bağlantısı gerekir. Kalıcı ADB, aynı Wi-Fi ağındaki birinin araca
+  bağlanmayı denemesine kapı açar; bu yüzden onay ister ve geri alınabilir.
+- SkyView Mobile telefon uygulamasıyla QR ve kodla eşleştirme.
+- Bu bölümdekiler araçta denenmedi.
+
+### Sürüş kilidi
+Hız 5 km/sa'i aşınca listeler, yazı alanları ve ayarlar kapanır; araç durduktan 3 saniye sonra açılır. Ayarlar'dan
+kapatılabilir. Bagaj komutunun ve koltuk ayarının park koşulu bu ayardan etkilenmez.
+
+### Sesli komut
+Türkçe ses modeli (~37 MB) ilk kullanımda indirilir, sonra internetsiz çalışır. "Hey SkyView" ile uyandırma isteğe
+bağlıdır. Örnekler: "sonraki", "radyo aç", "eve git", "şarjım kaç", "klimayı aç", "saat kaç".
+
+## Kurulum ve güncelleme
+
+- APK: [Son sürüm](https://github.com/yasinled66/skyview/releases/latest) sayfasındaki `SkyView-0.9.53-a9.apk`
+  (Android 9). USB bellekten dosya yöneticisiyle kurulabilir; araç bilinmeyen kaynaktan kuruluma izin vermelidir.
+- Uygulama yeni sürümü kendisi denetler. İndirilen dosyanın SHA-256 özetini ve imzasını doğrular, kurulumu Android'in
+  kendi ekranında siz onaylarsınız.
+- İlk açılışta konum iznini, müzik denetimi için bildirim erişimini verin. Ana ekran yapmak için Ev tuşuna basıp
+  SkyView'ı seçin ve **Her zaman** deyin.
+
+## Derleme
+
+JDK 17, Android SDK 35 ve Gradle 8.11.1 gerekir. İmza ve ayrıntılar [DERLEME.md](DERLEME.md) dosyasındadır.
+
 ```
-set JAVA_HOME=%LOCALAPPDATA%\Android\tools\jdk-17.0.21.1+2
-set JAVA_TOOL_OPTIONS=-Djavax.net.ssl.trustStoreType=Windows-ROOT
-%LOCALAPPDATA%\Android\tools\gradle-8.11.1\bin\gradle.bat --no-daemon assembleDebug
+./gradlew testDebugUnitTest -Ptarget28     # birim testleri
+./gradlew assembleRelease -Ptarget28       # Android 9 APK'sı
+./gradlew assembleDebug -Pemulator         # x86_64 emülatör için
 ```
 
-## Arabaya yükleme
-- Aracın sistemi bilinmeyen kaynaktan APK kurmaya izin veriyorsa: APK'yı USB belleğe atıp dosya yöneticisinden açın.
-- İzin vermiyorsa geliştirici modu + ADB gerekir. Bu, aracın yazılımına göre değişir, birlikte bakarız.
+GitHub'da **Actions > SkyView APK > Run workflow** ile de derlenir. Bu iş testleri çalıştırır ve APK üretir, sürüm yayınlamaz.
 
-## İlk açılışta
-1. **Müzik ekranı → İzin ver:** listede SkyView'ı açın. Müzik kontrolü bunun için gerekli.
-2. **Harita:** konum iznini verin.
-3. Ana ekran olarak seçmek için Ev tuşuna basın, SkyView'ı seçip **Her zaman** deyin.
+## Kaynaklar
 
-## YouTube Music notu
-YouTube Music'in herkese açık bir çalma API'si yok. Bu yüzden SkyView, YouTube Music'i açar ve
-Android'in standart medya sistemi üzerinden kontrol eder. Bu yöntem resmi ve sorunsuzdur.
-Araçta Google Play yoksa YouTube Music çalışmayabilir (Google hesabı/servisleri gerekir).
-
-## Araç kontrolü (bagaj, klima vb.) yol haritası
-1. **Araç → Araç sistemini tara**, sonucu kopyalayıp gönderin.
-2. Araç **Android Automotive** ise standart `android.car` API'si denenir. Ancak klima veya kapı gibi
-   kontroller genelde sadece üreticinin imzaladığı uygulamalara açıktır.
-3. Kapalıysa yasal yollar şunlardır:
-   - Üreticinin resmi telefon uygulaması veya bulut servisi (bazı markalar bagaj ve klimayı uzaktan açtırır)
-   - Üreticinin geliştirici veya partner programı
-   - OBD-II/CAN adaptörü ile kendi aracınızda okuma (yazma güvenlik riski taşır)
-4. Güvenlik kuralı: araç komutları sadece **P (park)** konumunda çalışacak şekilde yazılacak.
-
-## Bilgisayarda deneme (emülatör)
-
-Araca gitmeden önce uygulama bilgisayardaki Android emülatöründe denenebilir.
-
-1. Test APK'sını derleyin: `gradle assembleDebug -Pemulator`. Bu sürüm bilgisayar işlemcisinin kodunu da içerir. Bilgisayardaki Avast HTTPS taraması yüzünden emülatörün Avast'ın sertifikasına güvenmesi gerekir; bu ayar yalnızca test sürümüne girer, araç APK'sına girmez.
-2. Emülatör: `skyview_test` (1920×1080, yatay). Başlatma: `emulator -avd skyview_test`.
-3. Sahte GPS ile sürüş denemesi için konum `adb shell cmd location providers set-test-provider-location gps --location ENLEM,BOYLAM` komutuyla verilir.
-4. Ekran görüntüleri `ekran-goruntuleri/` klasöründe.
-
-Araca kurulacak APK: `SkyView-0.3.0.apk` (`-Pemulator` olmadan derlenir).
+- Başka bir launcher'ın (SkyOS, VeltrixOS vb.) kodu, görseli, 3D modeli veya metni kullanılmadı.
+- Araç görselleri yapay zekâ ile üretildi. Açılış filmi ve sesi Skywell'in kendi karşılama filmidir; SkyView'a ait değildir.
+- Harita verisi: OpenStreetMap katkıcıları. Radyo listesi: radio-browser.info.
