@@ -347,9 +347,11 @@ fun ClimateBar(modifier: Modifier = Modifier, onDetail: () -> Unit = {}) {
     val cl by ClimateRepo.state.collectAsStateWithLifecycle()
     fun t(v: Float?) = v?.let { String.format(java.util.Locale.US, "%.1f°", it) } ?: "—°"
     Row(modifier.fillMaxWidth().height(64.dp), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
-        // Klima aç/kapat: ayrı büyük düğme yerine durum kartının içinde küçük simge (karta dokununca aç/kapat)
-        Row(Modifier.weight(1.1f).fillMaxHeight().skyCard(30.dp, cl?.power == true).clickable { send(CarCommand.AcPower(cl?.power != true)) }.padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-            Icon(Icons.Filled.PowerSettingsNew, "Klima aç/kapat", tint = if (cl?.power == true) SkyCyan else MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(22.dp))
+        // Klima aç/kapat: durum kartının içinde yuvarlak düğme; açıkken dolu renkli (karta dokununca da aç/kapat)
+        Row(Modifier.weight(1.1f).fillMaxHeight().skyCard(30.dp, cl?.power == true).clickable { send(CarCommand.AcPower(cl?.power != true)) }.padding(horizontal = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.size(52.dp).clip(RoundedCornerShape(26.dp)).background(if (cl?.power == true) SkyCyan else MaterialTheme.colorScheme.surfaceVariant), contentAlignment = Alignment.Center) {
+                Icon(Icons.Filled.PowerSettingsNew, "Klima aç/kapat", tint = if (cl?.power == true) OnAccent else MaterialTheme.colorScheme.onSurface, modifier = Modifier.size(30.dp))
+            }
             Spacer(Modifier.width(10.dp))
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.Center) {
             Text(

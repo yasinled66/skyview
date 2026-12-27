@@ -73,12 +73,37 @@ object MusicWeb {
             (o.optDouble("c", 0.0) * 1000).toLong(), (o.optDouble("d", 0.0) * 1000).toLong())
     }.getOrDefault(State())
 
+    /** "Burada devam et": arama sayfasındaki ilk sonucu açar, aynı kayıtsa kaldığı saniyeye gider */
+    private class Pending(val positionMs: Long, val durationMs: Long, val until: Long) { var clicked = false }
+    private var pending: Pending? = null
+    private const val FIRST = "(function(){if(location.pathname!='/search')return false;" +
+        "var b=document.querySelector('ytmusic-card-shelf-renderer ytmusic-play-button-renderer,ytmusic-shelf-renderer ytmusic-responsive-list-item-renderer ytmusic-play-button-renderer');" +
+        "if(!b)return false;b.click();return true})()"
+
+    fun continueSong(activity: Context, query: String, positionMs: Long, durationMs: Long) {
+        start(activity)
+        val w = web ?: return
+        pending = Pending(positionMs, durationMs, android.os.SystemClock.elapsedRealtime() + 40_000)
+        w.loadUrl("$HOME/search?q=" + Uri.encode(query))
+    }
+
+    private fun follow(w: WebView, s: State) {
+        val p = pending ?: return
+        if (android.os.SystemClock.elapsedRealtime() > p.until) { pending = null; return }
+        if (!p.clicked) w.evaluateJavascript(FIRST) { if (it == "true") p.clicked = true }
+        else if (s.playing) ContinueHere.seekSeconds(p.positionMs, p.durationMs, s.durationMs)?.let {
+            pending = null
+            w.evaluateJavascript("(function(){var v=document.querySelector('video');if(v)v.currentTime=$it})()", null)
+        }
+    }
+
     private val poll: Runnable = object : Runnable {
         override fun run() {
             val w = web ?: return
             w.evaluateJavascript(READ) {
                 if (web === w) {
                     val s = parse(it); _state.value = s
+                    follow(w, s)
                     if (s.blocked) _notice.value = BLOCKED else if (_notice.value == BLOCKED) _notice.value = null
                 }
             }
@@ -152,7 +177,7 @@ object MusicWeb {
     fun stop() {
         main.removeCallbacks(poll); main.removeCallbacks(blankCheck)
         web?.let { (it.parent as? ViewGroup)?.removeView(it); it.destroy() }
-        web = null; holder = null; _started.value = false; _state.value = State(); _notice.value = null
+        web = null; holder = null; pending = null; _started.value = false; _state.value = State(); _notice.value = null
     }
 
     private fun run(js: String): Boolean {

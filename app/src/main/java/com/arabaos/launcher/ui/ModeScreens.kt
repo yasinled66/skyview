@@ -171,6 +171,13 @@ fun MultimediaScreen(onMap: () -> Unit) {
                 Text(mmss(pos), fontSize = 13.sp, modifier = Modifier.weight(1f)); Text(mmss(dur), fontSize = 13.sp)
             }
             Row(Modifier.padding(top = 16.dp), horizontalArrangement = Arrangement.spacedBy(18.dp)) { MediaButtons(m, 72) }
+            // Telefondaki şarkı (Bluetooth) araçta açılır; aynı saniyeden sürmesi kesin değildir
+            val query = com.arabaos.launcher.media.ContinueHere.query(m.state.title, m.state.artist)
+            if (query != null && (m.source == MediaSource.BLUETOOTH || m.source == MediaSource.OTHER)) FilledTonalButton(onClick = {
+                val position = m.state.positionMs ?: 0L; val duration = m.state.durationMs ?: 0L
+                if (m.state.isPlaying) m.hub.bridge(m.source)?.pause()
+                continueOnCar(ctx, query, position, duration)
+            }, modifier = Modifier.padding(top = 12.dp).height(56.dp)) { Text("Burada devam et", fontSize = 17.sp, maxLines = 1) }
             MediaPermissionChip(Modifier.padding(top = 12.dp))
         }
         Column(Modifier.weight(1.2f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(8.dp)) {

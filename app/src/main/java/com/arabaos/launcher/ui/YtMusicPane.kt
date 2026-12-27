@@ -26,12 +26,25 @@ import com.arabaos.launcher.settings.SkyUi
 
 /** Her "YT Music" dokunuşunda artar: oturumlu tarayıcı yeniden açılır */
 private var asked by mutableIntStateOf(0)
+/** "Burada devam et" hesaplı tarayıcı yerine içteki oynatıcıyı kullanır */
+private var inAppOnly = false
+
+/** Telefonda (Bluetooth) çalan şarkıyı araçtaki YouTube Music'te arar ve açar */
+internal fun continueOnCar(context: android.content.Context, query: String, positionMs: Long, durationMs: Long) {
+    cancelPendingSplit()
+    SkyUi.saveSource(MediaSource.YTMUSIC)
+    SkyUi.saveMode(DashboardMode.MULTIMEDIA)
+    inAppOnly = true
+    asked++
+    MusicWeb.continueSong(context, query, positionMs, durationMs)
+}
 
 /** YouTube Music'i Multimedya alanında açar; ekranın geri kalanı yerinde kalır */
 internal fun openMusicPane(context: android.content.Context) {
     cancelPendingSplit()
     SkyUi.saveSource(MediaSource.YTMUSIC)
     SkyUi.saveMode(DashboardMode.MULTIMEDIA)
+    inAppOnly = false
     asked++
     // Oturum açılmışsa doğrudan hesap açılır; ikinci bir oynatıcı belleği doldurmasın
     if (MusicBrowser.signedIn(context) != null) MusicWeb.stop() else MusicWeb.start(context)
@@ -51,7 +64,7 @@ internal fun YtMusicPane(modifier: Modifier) {
     if (picking) AppPickerDialog(onPick = { Shortcut.MUSIC.bind(ctx, it); picking = false }, onDismiss = { picking = false })
     val browser = remember(revision, started) { MusicBrowser.find(ctx) }
     var signed by remember(browser) { mutableStateOf(browser != null && MusicBrowser.usedBy(browser)) }
-    var web by remember(asked) { mutableStateOf(MusicBrowser.signedIn(ctx) != null) }
+    var web by remember(asked) { mutableStateOf(!inAppOnly && MusicBrowser.signedIn(ctx) != null) }
     LaunchedEffect(web, locked) { if (web) { if (locked) MusicWeb.start(ctx) else MusicWeb.stop() } }
     if (web && browser != null && !locked) {
         EmbedPane(com.arabaos.launcher.embed.Embed.MUSIC, com.arabaos.launcher.embed.Embed.WEB + browser, modifier) { web = false }

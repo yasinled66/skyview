@@ -1,3 +1,9 @@
+# 0.9.51
+
+- Multimedya: telefondan Bluetooth ile çalan şarkı için "Burada devam et" düğmesi. Aynı şarkıyı YouTube Music'te arar; aynı kayıtsa kaldığı yerden sürer (garanti değil).
+- Alt klima şeridinde aç/kapat düğmesi büyütüldü.
+- Gerçek araçta denenmedi.
+
 # 0.9.50
 
 - Ayarlar > Genel > Saat ve tarih: saat dilimi (Türkiye ya da UTC farkı) ve elle tarih/saat. ADB gerekir.
