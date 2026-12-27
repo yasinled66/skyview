@@ -91,7 +91,7 @@ JDK 17, Android SDK 35 ve Gradle 8.11.1 gerekir. İmza ve ayrıntılar [DERLEME.
 ./gradlew assembleDebug -Pemulator         # x86_64 emülatör için
 ```
 
-GitHub'da **Actions > SkyView APK > Run workflow** ile de derlenir. Bu iş testleri çalıştırır ve APK üretir, sürüm yayınlamaz.
+GitHub'da **Actions > SkyView APK > Run workflow** ile de derlenir. Bu iş testleri çalıştırır ve APK üretir; yalnızca "yayinla" kutusu işaretliyse sürüm yayınlar. Ayrıntı: `DERLEME.md`.
 
 ## Kaynaklar
 
