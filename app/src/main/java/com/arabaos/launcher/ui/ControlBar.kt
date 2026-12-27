@@ -74,7 +74,7 @@ fun ControlBar(modifier: Modifier = Modifier) {
                 Pill("Tümünü kapat", compact = true, tint = androidx.compose.ui.graphics.Color(0xFF757575)) { send(CarCommand.ClimateAllOff) }
             }
         }
-        SeatAdjustSection(Modifier.weight(1.5f), ::send)
+        SeatAdjustSection(Modifier.weight(1.5f))
         Section("CAMLAR", Icons.Filled.Window, Modifier.weight(1.3f)) {
             Pills {
                 Pill("Dış hava") { send(CarCommand.FreshAir) }
@@ -178,28 +178,12 @@ private fun Pill(label: String, on: Boolean = false, compact: Boolean = false, t
     )
 }
 
-/** Koltuk konumu: ileri/geri, yükseklik, sırt açısı (Sürücü/Yolcu seçilir) */
+/** Koltuk konumu: aracın kendi koltuk düğmeleri SkyView'un içinde açılır */
 @Composable
-private fun SeatAdjustSection(modifier: Modifier, send: (CarCommand) -> Unit) {
-    var driver by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf(true) }
+private fun SeatAdjustSection(modifier: Modifier) {
+    val ctx = LocalContext.current
     Section("KOLTUK AYARI", Icons.Filled.EventSeat, modifier) {
-        Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-        Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
-            Pill("Sürücü", on = driver, compact = true) { driver = true }
-            Pill("Yolcu", on = !driver, compact = true) { driver = false }
-        }
-        Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
-        listOf(
-            Triple(0, "Geri", "İleri"),
-            Triple(1, "Aşağı", "Yukarı"),
-            Triple(2, "Sırt geri", "Sırt öne"),
-        ).forEach { (axis, a, b) ->
-            Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                Pill("◀ $a", compact = true) { send(CarCommand.SeatMove(driver, axis, false)) }
-                Pill("$b ▶", compact = true) { send(CarCommand.SeatMove(driver, axis, true)) }
-            }
-        }
-        }
-        }
+        Pill("Koltuk ayarını aç") { CarBridge.openSeat(ctx) }
+        Text("İleri-geri, yükseklik, sırt. Yalnızca vites P'de.", fontSize = 11.sp, lineHeight = 13.sp, color = Muted, maxLines = 2)
     }
 }

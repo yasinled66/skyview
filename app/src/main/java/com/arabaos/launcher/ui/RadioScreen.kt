@@ -106,7 +106,7 @@ fun RadioScreen(onBack: () -> Unit) {
         }
         if (tab == RadioTab.Search) {
             OutlinedTextField(
-                value = query, onValueChange = { query = it }, singleLine = true,
+                value = query, onValueChange = { query = it }, enabled = !LocalDriveLock.current, singleLine = true,
                 placeholder = { Text("İstasyon adı") }, modifier = Modifier.fillMaxWidth(),
             )
         }

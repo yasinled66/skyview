@@ -73,6 +73,8 @@ object Navigator {
         }
         return "Yandex Navigasyon veya Google Haritalar kurulu değil"
     }
+    /** Sesli tarif Ayarlar > Navigasyon'dan kapatılabilir; yazılı tarif hep görünür */
+    private fun guide(text: String) { if (com.arabaos.launcher.ui.SkyPrefs.voiceGuide) Speaker.say(text) }
     private var follow: Job? = null
     private var offCount = 0
     private val announced = HashSet<String>()
@@ -116,7 +118,7 @@ object Navigator {
         announced.clear(); offCount = 0
         _nav.value = Nav(d.first, r, 1.coerceAtMost(r.steps.lastIndex), 0.0, r.distanceM, r.durationS)
         _preview.value = null; _options.value = emptyList()
-        Speaker.say("Rota başladı. ${d.first.substringBefore(',')}. ${km(r.distanceM)}.")
+        guide("Rota başladı. ${d.first.substringBefore(',')}. ${km(r.distanceM)}.")
         follow?.cancel()
         follow = scope.launch { SpeedRepo.position.collect { it?.let(::onLocation) } }
     }
@@ -157,13 +159,13 @@ object Navigator {
         val speed = r.distanceM / r.durationS.coerceAtLeast(1.0)
         _nav.value = n.copy(stepIndex = idx, toNextM = toNext, remainingM = remaining,
             remainingS = remaining / speed, arrived = arrived)
-        if (arrived) { Speaker.say("Hedefe ulaştınız."); return }
+        if (arrived) { guide("Hedefe ulaştınız."); return }
         // Sesli uyarılar: 500 m, 150 m ve dönüş anında
         listOf(500 to "500 metre sonra", 150 to "150 metre sonra", 30 to "").forEach { (m, pre) ->
             val key = "$idx-$m"
             if (toNext <= m && key !in announced) {
                 announced.add(key)
-                if (m != 500 || toNext > 300) Speaker.say(if (pre.isEmpty()) step.text else "$pre ${step.text.replaceFirstChar { it.lowercase() }}")
+                if (m != 500 || toNext > 300) guide(if (pre.isEmpty()) step.text else "$pre ${step.text.replaceFirstChar { it.lowercase() }}")
                 return
             }
         }
@@ -175,7 +177,7 @@ object Navigator {
             runCatching { fetch(loc.latitude, loc.longitude, d.second, d.third) }.onSuccess { r ->
                 announced.clear()
                 _nav.value = Nav(d.first, r, 1.coerceAtMost(r.steps.lastIndex), 0.0, r.distanceM, r.durationS)
-                Speaker.say("Rota yeniden hesaplandı.")
+                guide("Rota yeniden hesaplandı.")
             }
         }
     }

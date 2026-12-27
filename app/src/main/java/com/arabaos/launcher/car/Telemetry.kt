@@ -60,6 +60,7 @@ object Telemetry {
     fun find(context: Context, target: Float): Pair<String, List<Match>> {
         val text = when (val r = Adb.shell(context, "dumpsys car_service 2>/dev/null")) {
             is Adb.R.Out -> r.text
+            Adb.R.Slow -> return Adb.SLOW to emptyList()
             Adb.R.Approval -> return "ADB onayı bekleniyor: araç ekranındaki onayı kabul edin." to emptyList()
             Adb.R.Unreachable -> return "ADB kapalı: karşılaştırma yapılamadı (Ayarlar > Geliştirici > ADB, 5555)." to emptyList()
         }

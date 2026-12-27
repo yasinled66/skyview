@@ -29,7 +29,6 @@ import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -141,7 +140,7 @@ fun TelemetryScreen() {
     val age = remember(tick, v) { VehicleRepo.ageSec(v) }
     val stale = remember(tick, v) { VehicleRepo.stale(v) }
     val st = remember(tick, v) { VehicleRepo.dataStatus(v) }
-    fun d(x: String?) = x?.takeIf { Layout.showsValue(st) }?.let { Layout.displayValue(it, st) }
+    fun d(x: String?, field: String = "") = VehicleRepo.statusOf(v, field, st).let { s -> x?.takeIf { Layout.showsValue(s) }?.let { Layout.displayValue(it, s) } }
     val src = when {
         v.status != "ok" -> "veri yok"
         v.source == "adb" -> "ADB (salt okunur)"
@@ -155,21 +154,22 @@ fun TelemetryScreen() {
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Text(
             "Kaynak: $src · ADB: ${VehicleRepo.adbStatus} · son güncelleme ${age} sn önce" + if (stale && v.status == "ok") "  ·  ESKİ VERİ (canlı değil)" else "",
-            fontSize = 14.sp, color = if (stale) Color(0xFFFFB300) else MaterialTheme.colorScheme.onSurfaceVariant,
+            fontSize = 14.sp, color = if (stale) SkyWarn else MaterialTheme.colorScheme.onSurfaceVariant,
         )
         SourceCheckCard(v, st)
         Section("Batarya ve sürüş") {
-            ValueRow("Batarya yüzdesi", d(v.socPct?.let { "%$it" }), src)
-            ValueRow("Menzil (araçtan)", d(v.rangeKm?.takeIf { !v.rangeEstimated }?.let { "$it km" }),
+            ValueRow("Batarya yüzdesi", d(v.socPct?.let { "%$it" }, "soc"), src)
+            ValueRow("Menzil (araçtan)", d(v.rangeKm?.takeIf { !v.rangeEstimated }?.let { "$it km" }, "range"),
                 if (v.rangeEstimated) "araç menzili okunamadı; tahmini ≈${v.rangeKm} km yalnızca ana ekranda" else src)
             ValueRow("Anlık batarya gücü", d(v.chargeKw?.let { String.format(TR, "%.1f kW", it) }), "EV_BATTERY_INSTANTANEOUS_CHARGE_RATE")
             ValueRow("Şarj durumu", d(when { (v.chargeKw ?: 0f) > 0.1f -> "şarj oluyor"; v.chargePortConnected == true -> "kablo takılı"; v.chargePortConnected == false -> "kablo takılı değil"; else -> null }), src)
-            ValueRow("Vites", d(v.gear), "ham: ${VehicleRepo.lastGearRaw}")
+            ValueRow("Vites", Layout.displayGear(v.gear, VehicleRepo.statusOf(v, "gear", st), v.speedKmh), "ham: ${VehicleRepo.lastGearRaw}")
             ValueRow("Hız (araç)", d(v.speedKmh?.let { "$it km/sa" }), src)
-            ValueRow("Toplam km", d(v.odometerKm?.let { "$it km" }), src)
+            ValueRow("Toplam km", d(v.odometerKm?.let { "$it km" }, "km"), src)
             ValueRow("Dış sıcaklık", d(v.outsideC?.let { String.format(TR, "%.1f °C", it) }), src)
         }
-        GearCalibration(v.gear)
+        if (st == com.arabaos.launcher.telemetry.DataStatus.LIVE || "gear" in v.real) GearCalibration(v.gear)
+        else Text("Vites kalibrasyonu için doğrulanmış canlı araç verisi gerekli.")
         SensorTable()
         Section("Ayrıntılı değerler") {
             Text("Android 9'un standart araç arayüzü bunları vermez. Aracın kendi ekranında gördüğünüz değeri yazın; SkyView aracın verilerinde (ADB ile, yalnızca okuyarak) eşleşeni arar, siz seçerseniz gösterir. Değer uydurulmaz.",
@@ -187,7 +187,7 @@ fun TelemetryScreen() {
                 if (editing == item.key) Column(Modifier.padding(start = 12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         OutlinedTextField(input, { input = it.replace(',', '.').filter { c -> c.isDigit() || c == '.' || c == '-' }.take(8) },
-                            label = { Text("Araç ekranındaki ${item.unit}") }, singleLine = true,
+                            label = { Text("Araç ekranındaki ${item.unit}") }, enabled = !LocalDriveLock.current, singleLine = true,
                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), modifier = Modifier.width(220.dp))
                         OutlinedButton(enabled = !busy && input.toFloatOrNull() != null, onClick = {
                             busy = true
@@ -305,7 +305,7 @@ fun ClimateScreen() {
 
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         if (cl == null) Text("Klima verisi okunamadı (aracın klima sağlayıcısına erişilemiyor). Komutlar yine gönderilebilir; sonuç okunamaz.",
-            color = Color(0xFFFFB300))
+            color = SkyWarn)
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Section("Sıcaklık") {
@@ -359,11 +359,18 @@ fun ClimateScreen() {
                 }
             }
         }
-        Section("Kamp modu · Köpek modu") {
-            Text("Tasarım aşamasında. Üretici desteği ve güvenli çalışma (12V akü, kapı kilidi, uzun süreli klima) doğrulanmadan etkinleştirilmez.",
+        Section("Modlar") {
+            CarMode.entries.forEach { mode ->
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Column(Modifier.weight(1f)) {
+                        Text(mode.title + " modu", fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
+                        Text(mode.about, fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                    FilledTonalButton(onClick = { Modes.active = mode }) { Text("Aç") }
+                }
+            }
+            Text("Modlar yalnızca araç dururken açık kalır. Köpek modu yok: klimanın çalışmayı sürdüreceği doğrulanmadan evcil hayvan araçta bırakılmamalı.",
                 fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            Row(verticalAlignment = Alignment.CenterVertically) { Text("Kamp modu", modifier = Modifier.weight(1f)); Switch(false, null, enabled = false) }
-            Row(verticalAlignment = Alignment.CenterVertically) { Text("Köpek modu", modifier = Modifier.weight(1f)); Switch(false, null, enabled = false) }
         }
     }
 }
@@ -399,15 +406,16 @@ fun VehicleViewScreen() {
     val tick = rememberTick()
     val st = remember(tick, v) { VehicleRepo.dataStatus(v) }
     val shows = Layout.showsValue(st)
-    fun d(x: String?) = x?.takeIf { shows }?.let { Layout.displayValue(it, st) } ?: "okunamıyor"
+    fun d(x: String?, field: String = "") = x?.takeIf { shows }?.let { Layout.displayValue(it, VehicleRepo.statusOf(v, field, st)) } ?: "okunamıyor"
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp), horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Image(painterResource(R.drawable.car_side), "Araç", Modifier.fillMaxWidth(0.7f).height(300.dp))
+        Text("Skywell ET5", fontSize = 22.sp)
+        Image(painterResource(R.drawable.car_side), "Skywell ET5", Modifier.fillMaxWidth(0.7f).height(300.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(24.dp), verticalAlignment = Alignment.CenterVertically) {
-            SocRing(v.socPct.takeIf { shows }, shows && (v.chargeKw ?: 0f) > 0.1f, Modifier.size(170.dp), shows && v.chargePortConnected == true, st)
+            SocRing(v.socPct.takeIf { shows }, shows && (v.chargeKw ?: 0f) > 0.1f, Modifier.size(170.dp), shows && v.chargePortConnected == true, VehicleRepo.statusOf(v, "soc", st))
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text("Menzil: " + d(v.rangeKm?.let { if (v.rangeEstimated) "≈$it km (tahmini)" else "$it km" }), fontSize = 20.sp)
-                Text("Toplam: " + d(v.odometerKm?.let { "$it km" }), fontSize = 20.sp)
+                Text("Menzil: " + d(v.rangeKm?.let { if (v.rangeEstimated) "≈$it km (tahmini)" else "$it km" }, "range"), fontSize = 20.sp)
+                Text("Toplam: " + d(v.odometerKm?.let { "$it km" }, "km"), fontSize = 20.sp)
                 Text("Dış sıcaklık: " + d(v.outsideC?.let { String.format(TR, "%.1f °C", it) }), fontSize = 20.sp)
                 Text("Kapı / cam / bagaj durumu: okunamıyor (araç standart arayüzden vermiyor)", fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
@@ -433,18 +441,18 @@ private fun GearCalibration(shown: String?) {
     val tickNow = tick; if (tickNow < 0) return
     Section("Vites (PRND) eşleştirme") {
         Text("Ekranda: ${shown ?: "—"} · ${gm.lastReason}", fontSize = 14.sp, fontWeight = FontWeight.Bold)
-        listOf(gm.CURRENT to "Gerçek vites 0x11400401" to gm.cur, gm.SELECTION to "Seçilen vites 0x11400400" to gm.sel).forEach { (p, raw) ->
+        listOf(gm.LEVEL to "Üretici vites 0x11400460" to gm.lvl, gm.CURRENT to "Gerçek vites 0x11400401" to gm.cur, gm.SELECTION to "Seçilen vites 0x11400400" to gm.sel).forEach { (p, raw) ->
             val (id, title) = p
             val c = gm.custom(id)
             Text("$title: ham ${raw.value ?: "yok"} (${raw.via}${raw.ageSec()?.let { ", $it sn önce" } ?: ""}) → ${gm.letter(id, raw.value) ?: "?"}" +
-                if (c.isNotEmpty()) "  · eşleştirme: " + c.entries.joinToString { "${it.key}=${it.value}" } else "  · Android standardı",
+                if (c.isNotEmpty()) "  · eşleştirme: " + c.entries.joinToString { "${it.key}=${it.value}" } else if (id == gm.LEVEL) "  · 1=R 2=N 3=D 4=S 5=P" else "  · Android standardı",
                 fontSize = 13.sp)
         }
-        Text("PRND göstergesi seçilen vitesi (0x11400400) esas alır; gerçek vites teşhis içindir. Harf vites değişince değişmiyorsa üstteki ham değerin değişip değişmediğine bakın.",
+        Text("PRND göstergesi üreticinin vites verisini (0x11400460) esas alır; diğer ikisi bu araçta hep P gösterebilir. Harf vites değişince değişmiyorsa üstteki ham değerin değişip değişmediğine bakın.",
             fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
         Text("Hangi kaynak kullanılsın:", fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            listOf("sel" to "Seçilen vites", "cur" to "Gerçek vites", "auto" to "İkisi aynıysa").forEach { (k, t) ->
+            listOf("lvl" to "Üretici", "sel" to "Seçilen vites", "cur" to "Gerçek vites", "auto" to "İkisi aynıysa").forEach { (k, t) ->
                 if (src == k) FilledTonalButton(onClick = {}) { Text(t) } else OutlinedButton(onClick = { src = k; gm.source = k }) { Text(t) }
             }
         }
@@ -453,12 +461,12 @@ private fun GearCalibration(shown: String?) {
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
             listOf("P", "R", "N", "D").forEach { g ->
                 OutlinedButton(onClick = {
-                    val ids = when (src) { "cur" -> listOf(gm.CURRENT to gm.cur); "sel" -> listOf(gm.SELECTION to gm.sel); else -> listOf(gm.CURRENT to gm.cur, gm.SELECTION to gm.sel) }
+                    val ids = when (src) { "lvl" -> listOf(gm.LEVEL to gm.lvl); "cur" -> listOf(gm.CURRENT to gm.cur); "sel" -> listOf(gm.SELECTION to gm.sel); else -> listOf(gm.CURRENT to gm.cur, gm.SELECTION to gm.sel) }
                     val done = ids.mapNotNull { (id, r) -> r.value?.takeIf { (r.ageSec() ?: 99) <= 10 }?.let { gm.assign(id, it, g); "0x%08X=%d".format(id, it) } }
                     note = if (done.isEmpty()) "Son 10 sn içinde ham değer okunmadı; kaydedilmedi." else "$g kaydedildi: " + done.joinToString()
                 }) { Text("Bu $g") }
             }
-            TextButton(onClick = { gm.reset(); src = gm.source; note = "Eşleştirme silindi, Android standardına dönüldü." }) { Text("Sıfırla") }
+            TextButton(onClick = { gm.reset(); src = gm.source; note = "Eşleştirme silindi, üretici vites verisine dönüldü." }) { Text("Sıfırla") }
         }
         note?.let { Text(it, fontSize = 13.sp, color = SkyCyan) }
     }

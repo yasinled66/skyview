@@ -11,12 +11,13 @@ android {
     compileSdk = 35
 
     defaultConfig {
+        testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         applicationId = "com.arabaos.launcher"
         minSdk = 28
         // -Ptarget28: Android 9 (API 28) için alternatif teşhis derlemesi; paket adı ve imza aynı
         targetSdk = if (project.hasProperty("target28")) 28 else 35
-        versionCode = (project.findProperty("otaTestCode") as String?)?.toInt() ?: 40 // otaTestCode: yalnızca güncelleme testi
-        versionName = "0.9.30" + if (project.hasProperty("target28")) "-a9" else ""
+        versionCode = (project.findProperty("otaTestCode") as String?)?.toInt() ?: 63 // otaTestCode: yalnızca güncelleme testi
+        versionName = "0.9.53" + if (project.hasProperty("target28")) "-a9" else ""
         // Araç ekranları ARM işlemcili: diğer işlemci türlerinin kodunu koymayarak APK küçülür
         // Bilgisayardaki emülatörde denemek için: gradle assembleDebug -Pemulator
         ndk {
@@ -82,6 +83,8 @@ android {
 }
 
 dependencies {
+    androidTestImplementation("androidx.test:runner:1.6.2")
+    androidTestImplementation("androidx.test.ext:junit:1.2.1")
     val composeBom = platform("androidx.compose:compose-bom:2024.12.01")
     implementation(composeBom)
     implementation("org.conscrypt:conscrypt-android:2.5.3")
@@ -110,4 +113,5 @@ dependencies {
 
     // Yalnızca testler: APK'ya girmez
     testImplementation("junit:junit:4.13.2")
+    testImplementation("org.json:json:20240303") // Android'in org.json sınıfları birim testinde boştur
 }

@@ -1,5 +1,8 @@
 package com.arabaos.launcher.car
 
+import com.arabaos.launcher.data.Prefs
+import com.arabaos.launcher.ui.SkyPrefs
+import com.arabaos.launcher.data.MapKeyInput
 import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
@@ -34,8 +37,8 @@ import java.net.NetworkInterface
 
 /**
  * SKYAyça telefon uygulamasına araç verisi: aynı Wi-Fi, Bluetooth ve (ayarlıysa) Firebase.
- * Yalnızca OKUR: VehicleRepo'nun okuduğu değerler, konum ve saat teşhisi gider. Telefondan gelen tek şey
- * rota isteğidir; o da ekranda sorulur, kendiliğinden açılmaz. Araca hiçbir komut gönderilmez.
+ * Yalnızca OKUR: VehicleRepo'nun okuduğu değerler, konum ve saat teşhisi gider. Yerel eşleşme üzerinden MapKit anahtarı alınabilir.
+ * Rota istekleri ekranda sorulur, kendiliğinden açılmaz. Araca hiçbir komut gönderilmez.
  */
 object PhoneLink : Host.Source {
     data class RouteRequest(val from: String, val name: String, val lat: Double, val lon: Double)
@@ -55,6 +58,9 @@ object PhoneLink : Host.Source {
     fun init(context: Context) {
         if (::app.isInitialized) return
         app = context.applicationContext
+        Prefs.init(app)
+        com.arabaos.launcher.settings.SkyUi.ensure(app)
+        com.arabaos.launcher.net.ClockFix.init(app)
         kv = Store(app, "telefon")
         devices = Devices(kv)
         trips = Trips(app)
@@ -115,6 +121,7 @@ object PhoneLink : Host.Source {
         val v = if (fresh) snapshot else VehicleRepo.Vehicle(status = if (sim) "test" else if (age > 30_000L) "veri-yok" else snapshot.status)
         val o = JSONObject().put("telemetriGuncel", fresh).put("veriDurumu", VehicleRepo.dataStatus(snapshot).name)
         o.put("zaman", SafeTime.now()).put("sistemZaman", System.currentTimeMillis()).put("saatYanlis", SafeTime.systemWrong())
+        o.put("ozellikler", JSONArray().put("anahtarlar"))
         o.put("uygulama", "SkyView").put("surum", BuildConfig.VERSION_NAME)
         // İsteğe bağlı teşhis bilgisi (protokol v4 ile uyumlu). T-Box'a komut gönderilmez.
         o.put("iletisim", JSONObject().put("protokol", Proto.VERSION).put("tboxDogrulandi", false).put("uykuDurumu", "UNKNOWN"))
@@ -160,9 +167,36 @@ object PhoneLink : Host.Source {
         }
     }
 
-    override fun extra(command: String): String? = when (command.trim()) {
-        "rota" -> (routeJson() ?: JSONObject().put("yok", true)).toString()
-        else -> null
+    private val transfer = MutableStateFlow<String?>(null)
+    val mapKeyStatus: StateFlow<String?> = transfer
+
+    // Only a paired local Host session can call extra. Never echo the supplied key or payload.
+    override fun extra(command: String): String? {
+        if (command.trim() == "rota") return (routeJson() ?: JSONObject().put("yok", true)).toString()
+        if (!command.startsWith("anahtarlar ")) return null
+        fun reply(error: String?, message: String): String {
+            transfer.value = message
+            android.os.Handler(android.os.Looper.getMainLooper()).post {
+                android.widget.Toast.makeText(app, message, android.widget.Toast.LENGTH_LONG).show()
+            }
+            return JSONObject().put("ok", error == null).put("hata", error).toString()
+        }
+        if (!enabled) return reply("disabled", "Telefonla paylaşım kapalı.")
+        if (command.length > 8192) return reply("size", "Aktarım çok uzun. Yalnızca MapKit anahtarını girin.")
+        val json = runCatching { JSONObject(command.substringAfter(' ')) }.getOrNull()
+            ?: return reply("payload", "Telefonun gönderdiği veri okunamadı.")
+        val raw = json.opt("yandex") as? String
+            ?: return reply("missing", "Telefon Yandex anahtarı göndermedi. Servis anahtarlarını kontrol edin.")
+        val key = MapKeyInput.parse(raw)
+            ?: return reply("format", "MapKit anahtarının biçimi uygun değil. Yalnızca anahtarı kopyalayın.")
+        if (!Prefs.storeMapKey(key))
+            return reply("storage", "MapKit anahtarı aracın güvenli deposuna kaydedilemedi.")
+        if (Prefs.readMapKey() != key)
+            return reply("readback", "Kaydedilen MapKit anahtarı geri okunamadı.")
+        android.os.Handler(android.os.Looper.getMainLooper()).post {
+            if (Prefs.readMapKey() == key) SkyPrefs.applyMapKey(key)
+        }
+        return reply(null, "MapKit anahtarı kaydedildi. Anahtar değiştiyse SkyView’u yeniden başlatın.")
     }
 
     /** Klima: yalnızca klima sağlayıcısından okunabilen alanlar. İç hava ve koltuk durumu okunamadığı için gönderilmez. */
@@ -247,6 +281,7 @@ object TimeDiag {
 
     fun init(context: Context) {
         app = context.applicationContext
+        Prefs.init(app)
         kv = Store(app, "saat")
         mark()
         // Açılışta sistem tarihi yanlışsa bir kez kaydet

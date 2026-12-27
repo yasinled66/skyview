@@ -8,53 +8,70 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.Color
+import androidx.compose.material3.ColorScheme
 import com.arabaos.launcher.data.Prefs
+import com.arabaos.launcher.settings.SkyTheme
+import com.arabaos.launcher.settings.SkyUi
+import com.arabaos.launcher.settings.ThemeManager
 
-val Accent = Color(0xFF006C78)
-val Muted = Color(0xFF8198AC)
+val Muted: Color get() = Color(ThemeState.colors.let { ThemeManager.mix(it.text, it.panel, 0.35f) })
+/** Tehlike: hız aşımı, düşük batarya, hata. Temanın vurgu renginden her zaman farklıdır. */
+val SkyDanger: Color get() = Color(ThemeManager.danger(ThemeState.theme))
+/** Uyarı: doğrulanmamış, eski ya da test verisi */
+val SkyWarn: Color get() = Color(ThemeManager.warn(ThemeState.theme))
+/** Vurgu renginin üstündeki yazı */
+val OnAccent: Color get() = Color(ThemeManager.onColor(ThemeState.colors.accent))
 
-private val Light = lightColorScheme(
-    primary = Accent,
-    onPrimary = Color.White,
-    primaryContainer = Color(0xFFDCE8FB),
-    onPrimaryContainer = Color(0xFF0B3B82),
-    background = Color(0xFFE9EDF2),
-    onBackground = Color(0xFF15202B),
-    surface = Color.White,
-    onSurface = Color(0xFF15202B),
-    surfaceVariant = Color(0xFFF2F5F9),
-    onSurfaceVariant = Color(0xFF5E6978),
-    outline = Color(0xFFD3DAE3),
-)
+private fun scheme(theme: SkyTheme): ColorScheme {
+    val p = ThemeManager.palette(theme)
+    fun m(a: Long, b: Long, t: Float) = Color(ThemeManager.mix(a, b, t))
+    val base = if (theme == SkyTheme.LIGHT) lightColorScheme() else darkColorScheme()
+    val soft = m(p.panel, p.accent, 0.20f)
+    val variant = if (theme == SkyTheme.LIGHT) Color(p.background) else m(p.panel, p.text, 0.07f)
+    val text = Color(p.text)
+    return base.copy(
+        primary = Color(p.accent), onPrimary = Color(ThemeManager.onColor(p.accent)),
+        primaryContainer = soft, onPrimaryContainer = text,
+        secondary = Color(p.accent), onSecondary = Color(ThemeManager.onColor(p.accent)),
+        secondaryContainer = soft, onSecondaryContainer = text,
+        background = Color(p.background), onBackground = text,
+        surface = Color(p.panel), onSurface = text,
+        surfaceVariant = variant, onSurfaceVariant = m(p.text, p.panel, 0.30f),
+        surfaceContainerLowest = Color(p.panel), surfaceContainerLow = Color(p.panel), surfaceContainer = variant,
+        surfaceContainerHigh = variant, surfaceContainerHighest = m(p.panel, p.text, 0.12f),
+        outline = m(p.panel, p.text, 0.22f), outlineVariant = m(p.panel, p.text, 0.14f),
+        error = Color(ThemeManager.danger(theme)),
+    )
+}
 
-// Gece: koyu antrasit zemin, lacivert vurgular (mavi kutular azaltıldı)
-private val Dark = darkColorScheme(
-    primary = Color(0xFF40E6D8),
-    onPrimary = Color(0xFF00213A),
-    primaryContainer = Color(0xFF103D48),
-    onPrimaryContainer = Color(0xFFD6E6FA),
-    background = Color(0xFF040C17),
-    onBackground = Color(0xFFECEFF3),
-    surface = Color(0xFF0B1B2B),
-    onSurface = Color(0xFFECEFF3),
-    surfaceVariant = Color(0xFF11293B),
-    onSurfaceVariant = Color(0xFFA5BDCE),
-    outline = Color(0xFF244052),
-    outlineVariant = Color(0xFF232832),
-)
-
-/** Gündüz/Gece seçimi; üst çubuktaki düğme değiştirir, kalıcı olarak saklanır. */
+/** Etkin tema. Seçim SkyPreferences'ta saklanır; otomatik gece açıksa gündüz LIGHT, gece seçilen koyu tema. */
 object ThemeState {
-    var night by mutableStateOf(false)
+    var theme by mutableStateOf(SkyTheme.PREMIUM)
         private set
+    val night: Boolean get() = theme != SkyTheme.LIGHT
+    val colors get() = ThemeManager.palette(theme)
 
-    fun load() { night = Prefs.getBool("night", true) }
-    fun toggle() {
-        night = !night
-        Prefs.putBool("night", night)
-        // Elle değiştirildi: otomatik kapanır (Ayarlar'dan yeniden açılır)
-        if (SkyPrefs.autoNight) SkyPrefs.saveAutoNight(false)
+    fun load() {
+        val p = SkyUi.prefs
+        // 0.9.34 ve öncesinin ayarları bir kez taşınır
+        if (!p.has(com.arabaos.launcher.settings.SkyPreferences.THEME)) p.theme = if (Prefs.getBool("night", true)) SkyTheme.PREMIUM else SkyTheme.LIGHT
+        if (!p.has(com.arabaos.launcher.settings.SkyPreferences.AUTO_NIGHT)) p.automaticNightMode = Prefs.getString("auto_night") != "0"
+        theme = p.theme
     }
+
+    private fun apply(t: SkyTheme) { if (t != theme) theme = t; SkyUi.prefs.theme = t }
+
+    /** Elle seçim. O anki otomatik duruma uymuyorsa (gündüz koyu / gece açık) otomatik kapanır; true: kapandı */
+    fun choose(t: SkyTheme): Boolean {
+        val wasDark = night
+        if (t != SkyTheme.LIGHT) SkyUi.prefs.nightTheme = t
+        apply(t)
+        val conflict = SkyPrefs.autoNight && (t != SkyTheme.LIGHT) != wasDark
+        if (conflict) SkyPrefs.saveAutoNight(false)
+        return conflict
+    }
+
+    fun toggle() { choose(if (night) SkyTheme.LIGHT else SkyUi.prefs.nightTheme) }
 
     /** Otomatik tema: konum varsa güneşin doğuş/batışına, yoksa 07:00–19:00'a göre. Araç saati yanlışsa dokunmaz. */
     fun auto(lat: Double?, lon: Double?) {
@@ -62,8 +79,7 @@ object ThemeState {
         val cal = java.util.Calendar.getInstance()
         val h = cal.get(java.util.Calendar.HOUR_OF_DAY) + cal.get(java.util.Calendar.MINUTE) / 60.0
         val (rise, set) = if (lat != null && lon != null) sun(lat, lon, cal) else 7.0 to 19.0
-        val n = h < rise || h >= set
-        if (n != night) { night = n; Prefs.putBool("night", n) }
+        apply(ThemeManager.effective(theme, SkyUi.prefs.nightTheme, true, h < rise || h >= set))
     }
 
     /** Yaklaşık güneş doğuş/batış (yerel saat, NOAA basit formülü); kutup durumunda 7–19 */
@@ -83,7 +99,7 @@ object ThemeState {
 
 @Composable
 fun ArabaTheme(content: @Composable () -> Unit) {
-    val scheme = if (ThemeState.night) Dark else Light
+    val scheme = androidx.compose.runtime.remember(ThemeState.theme) { scheme(ThemeState.theme) }
     MaterialTheme(colorScheme = scheme) {
         // Yüzey dışında da yazılar temaya uygun renkte olsun (koyu temada siyah yazı kalmasın)
         androidx.compose.runtime.CompositionLocalProvider(androidx.compose.material3.LocalContentColor provides scheme.onBackground, content = content)

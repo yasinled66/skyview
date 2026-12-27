@@ -61,8 +61,18 @@ object YandexNav {
         return inited
     }
 
+    private fun failure(error: com.yandex.runtime.Error): String = when (error) {
+        is com.yandex.runtime.network.UnauthorizedError, is com.yandex.runtime.network.ForbiddenError ->
+            "Yandex erişimi reddetti. MapKit Mobile SDK hizmetini, paket iznini ve kotayı kontrol edin."
+        is com.yandex.runtime.network.NetworkError ->
+            if (com.arabaos.launcher.net.SafeTime.systemWrong()) "Android tarihi yanlış. Tarihi düzeltip yeniden deneyin."
+            else "Yandex bağlantısı kurulamadı. Aracın internetini kontrol edin."
+        else -> "Yandex isteği başarısız oldu (${error.javaClass.simpleName.removeSuffix("Impl")})."
+    }
+
     fun route(context: Context, from: Point, to: Point, name: String) {
         if (!init(context)) { status.value = "Yandex rota servisi açılamadı"; return }
+        clear()
         destName.value = name; destPoint = to; status.value = "Rota hesaplanıyor…"
         val router = DirectionsFactory.getInstance().createDrivingRouter(DrivingRouterType.COMBINED)
         val points = listOf(
@@ -75,22 +85,23 @@ object YandexNav {
                 _routes.value = list.map { r ->
                     val w = r.metadata.weight
                     RouteInfo(r, w.distance.text, Math.round(w.time.value / 60).toInt(), Math.round(w.timeWithTraffic.value / 60).toInt())
-                }
+                }.sortedBy { it.route.metadata.weight.timeWithTraffic.value }
                 selected.value = 0
                 status.value = if (list.isEmpty()) "Rota bulunamadı" else null
             }
             override fun onDrivingRoutesError(error: com.yandex.runtime.Error) {
-                status.value = "Rota alınamadı (" + error.javaClass.simpleName.removeSuffix("Impl") + ")"
+                status.value = failure(error)
             }
         })
     }
 
-    fun clear() { drivingSession?.cancel(); _routes.value = emptyList(); destName.value = null; status.value = null }
+    fun clear() { drivingSession?.cancel(); drivingSession = null; destPoint = null; _routes.value = emptyList(); destName.value = null; status.value = null }
 
     /** Metinle yer arar (görünen bölgede ve çevresinde) */
     fun search(context: Context, text: String, area: Geometry, done: (List<Place>) -> Unit) {
         if (!init(context)) { done(emptyList()); return }
         val sm = SearchFactory.getInstance().createSearchManager(SearchManagerType.COMBINED)
+        status.value = null
         searchSession = sm.submit(text, area, SearchOptions().apply { resultPageSize = 6 }, listener(done))
     }
 
@@ -109,7 +120,7 @@ object YandexNav {
                 Place(listOfNotNull(o.name, o.descriptionText).joinToString(", "), p)
             })
         }
-        override fun onSearchError(error: com.yandex.runtime.Error) { status.value = "Arama yapılamadı"; done(emptyList()) }
+        override fun onSearchError(error: com.yandex.runtime.Error) { status.value = failure(error); done(emptyList()) }
     }
 
     /** "Trafik durumunu söyle" sesli komutu */
