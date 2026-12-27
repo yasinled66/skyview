@@ -1,36 +1,50 @@
-# SkyAyça 0.9.19 – Test raporu
+# SkyView 0.9.53: test raporu
 
-## 0.9.19
+Sürüm kodu 63, Android 9 (targetSdk 28). Kaynak: `v0.9.53` etiketi, commit `c25e6121c0425fbba8e5910dce768179452f6b8f`.
+
+Sonuçlar bu commit için 27 Aralık 2026'da yapılan
+[GitHub Actions çalıştırmasından](https://github.com/yasinled66/skyview/actions/runs/52120476524) alınmıştır.
+
+## Geçenler
+
 | Kontrol | Sonuç |
 |---|---|
-| İki APK derlemesi (targetSdk 35 ve 28) | Başarılı |
-| Emülatör: açılış, Canlı teşhis, çökme yok | Geçti |
-| Emülatör: uygulama içinden güncelleme (versionCode 20 → GitHub 0.9.18, code 27): denetim, indirme, imza denetimi, Android kurulum ekranı, kurulum | Geçti |
-| Güncelleme sonrası ayarlar/veriler (Trip B, İş 1 favorisi) korundu | Geçti |
-| Araçta: %32 / 205 km / 127031 km ile karşılaştırma | Denenmedi |
-| Araçta: abonelik (registerCallback) izni | Denenmedi |
-| Araçta: 0.9.16 → yeni sürüm uygulama içinden | 0.9.16 kendi sertifika hatası yüzünden yapamaz; bir kez elle kurulum gerekir |
+| Birim testleri (`testDebugUnitTest -Ptarget28`; kaynakta 23 dosyada 111 test) | Geçti |
+| İmzalı Android 9 APK derlemesi, paket adı ve imza sertifikası denetimi | Geçti |
+| Emülatör (Android 9): 0.9.36 üzerine güncelleme, açılış, açılış filmi, sahte GPS ile konum, çökme yok | Geçti |
+| Emülatör (Android 9): cihaz testleri, 13 test | Geçti |
+| Emülatör (Android 9): içeride uygulama açma ve müzik testleri, art arda 4 kez 4 test | Geçti |
+| Araç "ikinci ekran" özelliğini vermediğinde nedenin gösterilmesi, 1 test | Geçti |
+| Firefox ve Opera paketlerinin adres, özet ve yayıncı imzası denetimi | Geçti |
 
-# 0.9.18
+Emülatör araç değildir. Bu testler araç verisini, araç komutlarını ve Skywell yazılımının davranışını doğrulamaz.
 
-0.9.18: iki APK (targetSdk 35 ve 28) derlendi; emülatörde (Android 14, araç değil) açılıyor, Canlı teşhis çalışıyor, çökme yok. Araçta doğrulanmadı: getChargeActualSoc / getEvRangeMeter sonuçları, şarj yüzdesinin araç göstergesiyle uyumu, sertifika düzeltmesi (araç tarihi doğruysa).
+## Gerçek araçta denenmeyenler
 
-## 0.9.17
+0.9.53 gerçek araçta hiç denenmedi. Sürüm notlarına göre aşağıdakiler de araçta denenmemiştir:
 
-## Yapılanlar
-| Kontrol | Sonuç |
+| Sürüm | Denenmeyen |
 |---|---|
-| `assembleRelease` | Başarılı |
-| Emülatör (Android 14, araç değil): uygulama açılıyor, çökme yok | Geçti |
-| Emülatör: HTTPS bağlantısı (adres araması) Conscrypt + ağ ayarı ile | Geçti (uygulamaya eklenen sertifikalar dikkate alınıyor) |
-| Emülatör: Canlı teşhis çalışıyor, `teshis.txt/json` yazılıyor | Geçti (araç olmadığı için tüm satırlar "HAYIR") |
-| Emülatör: Bagaj Aç komutu gönderilmiyor | Geçti |
+| 0.9.53 | Harita yanında medya paneli, YouTube ve YT Music listeleri |
+| 0.9.52 | Uyku, Parti ve Kamp modları |
+| 0.9.51 | "Burada devam et", büyütülen klima aç/kapat düğmesi |
+| 0.9.50 | Saat dilimi ve elle saat, alt çubuğu gizleme, hotspot QR, sürüşte Wi-Fi simgesi |
+| 0.9.49 | Bağlantılar sayfası: Wi-Fi, Bluetooth, ses, sistem bilgisi |
+| 0.9.48 | ADB'yi kalıcı yapma |
+| 0.9.47 | Batarya gerilimi ve akımından hesaplanan park gücü |
+| 0.9.46 | Vites kopması düzeltmesi, sürüşte Yandex, Opera kurulumu, "Hızlandır" |
+| 0.9.45 | Üreticinin vites verisi, bagaj, koltuk ekranı, YouTube Music oturumu |
+| 0.9.38–0.9.44 | Ekran modları ve temalar, saat düzeltme, gerçek uygulamaları içeride açma, doğrudan bagaj ve koltuk komutu |
 
-## Denenmedi (gerçek araç gerekiyor)
-- Araçta şarj yüzdesinin doğru görünmesi (%30 beklenen).
-- Araçta rota ve güncellemenin sertifika hatası vermemesi.
-- Canlı teşhisin araçtaki sonuçları (bağlantı, izinler, özellik değerleri).
-- Kullanıcının istediği `getChargeActualSoc`, `getSocCrnt`, `getEvRangeMeter` vb. metotların varlığı: teşhis ekranı bunları aracın yöneticilerinde çalışma anında arar ve raporlar.
+## Bilinen risk
 
-## Eksik
-- `android.car.jar`, `framework.jar`, `car-frameworks-service.jar`, `CarService.apk` bu bilgisayarda bulunamadı; incelenemedi. Metot imzaları bunun yerine araçta çalışma anında okunup rapora yazılıyor.
+Test emülatöründe YouTube "oturum açın" diyerek çalmayı engelledi. Listeden seçilen şarkının araçta çalacağı doğrulanmadı.
+
+## Araçtan gelen tek doğrulama
+
+0.9.19 notlarına göre üreticinin batarya yüzdesi (`0x1160031B`) araç göstergesiyle aynı çıktı: 32.0 = %32.
+Bu, okunan değerin karşılaştırmasıdır; 0.9.53'ün araçta denendiği anlamına gelmez.
+
+## Eski sürümler
+
+0.9.17–0.9.19 raporları bu dosyanın git geçmişinde, 0.9.39 doğrulaması [V39-DOGRULAMA.md](V39-DOGRULAMA.md) dosyasındadır.
