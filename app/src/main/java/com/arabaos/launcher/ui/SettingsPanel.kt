@@ -142,10 +142,14 @@ private fun open(ctx: Context, action: String) {
         .onFailure { Toast.makeText(ctx, "Bu ayar ekranı araçta yok", Toast.LENGTH_SHORT).show() }
 }
 
+/** Üst çubuktan belirli bir kategoriyle açmak için tek kullanımlık istek */
+internal object SettingsNav { var request by mutableStateOf<String?>(null) }
+
 /** Kategorili ayarlar. Araç hareket ederken içerik kapanır. */
 @Composable
 fun SettingsPanel(onClose: () -> Unit, onOpenCar: (String) -> Unit, onMode: (DashboardMode) -> Unit, modifier: Modifier = Modifier) {
     var cat by rememberSaveable { mutableStateOf("genel") }
+    LaunchedEffect(SettingsNav.request) { SettingsNav.request?.let { cat = it; SettingsNav.request = null } }
     Column(modifier.skyCard(20.dp).padding(12.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Icon(Icons.Filled.Settings, null, tint = SkyCyan, modifier = Modifier.size(24.dp))
@@ -403,6 +407,7 @@ private fun Connections(onOpenCar: (String) -> Unit) {
         InfoLine("T-Box", "DOĞRULANMADI")
         Note("İnternetin çalışması T-Box'a bağlanıldığını göstermez; doğrulanmış bir okuma yolu olmadığı için T-Box bağlı yazılmaz.")
     }
+    ConnectSections()
     Choices {
         FilledTonalButton(onClick = { open(ctx, Settings.ACTION_WIFI_SETTINGS) }) { Text("Wi-Fi") }
         FilledTonalButton(onClick = { open(ctx, Settings.ACTION_BLUETOOTH_SETTINGS) }) { Text("Bluetooth") }

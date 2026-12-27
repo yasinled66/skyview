@@ -112,7 +112,7 @@ private fun Context.open(action: String) {
 }
 
 @Composable
-fun TopBar(tab: Tab, onTab: (Tab) -> Unit, showGear: Boolean = true, onMode: (com.arabaos.launcher.settings.DashboardMode) -> Unit = {}) {
+fun TopBar(tab: Tab, onTab: (Tab) -> Unit, showGear: Boolean = true, onMode: (com.arabaos.launcher.settings.DashboardMode) -> Unit = {}, onConnect: () -> Unit = {}) {
     val context = LocalContext.current
     val now = rememberNow()
     var pickerFor by remember { mutableStateOf<String?>(null) }
@@ -164,7 +164,7 @@ fun TopBar(tab: Tab, onTab: (Tab) -> Unit, showGear: Boolean = true, onMode: (co
                 com.arabaos.launcher.overlay.FloatingBarService.toggle(context)
             }
             IconBtn(Icons.Filled.Bluetooth, "Bluetooth") { openBluetooth(context) }
-            IconBtn(Icons.Filled.Wifi, "Wi-Fi") { context.open(Settings.ACTION_WIFI_SETTINGS) }
+            IconBtn(Icons.Filled.Wifi, "Wi-Fi") { onConnect() }
             IconBtn(Icons.Filled.GpsFixed, "GPS") { context.open(Settings.ACTION_LOCATION_SOURCE_SETTINGS) }
             IconBtn(if (ThemeState.night) Icons.Filled.DarkMode else Icons.Filled.LightMode, if (ThemeState.night) "Gece" else "Gündüz") {
                 if (SkyPrefs.autoNight) Toast.makeText(context, "Otomatik gece/gündüz kapatıldı; Ayarlar > Görünüm'den açılır", Toast.LENGTH_LONG).show()

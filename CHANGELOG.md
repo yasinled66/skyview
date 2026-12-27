@@ -1,3 +1,9 @@
+# 0.9.49
+
+- Ayarlar > Bağlantılar: Wi-Fi (tara, parola ile bağlan, unut), Bluetooth (ara, eşleştir, unut), ses seviyeleri, sistem bilgisi.
+- Üst çubuktaki Wi-Fi simgesi artık bu sayfayı açar.
+- Gerçek araçta denenmedi.
+
 # 0.9.30 - 2026-12-21
 
 - Premium ekran ve T-Box baglanti teshisi entegrasyonu, Android 9 hedefi (API 28).

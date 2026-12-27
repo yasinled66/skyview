@@ -171,7 +171,8 @@ fun AppRoot() {
         val openMedia = { setMode(DashboardMode.MULTIMEDIA) }
 
         Column(Modifier.fillMaxSize()) {
-            if (!full) TopBar(tab = tab, onTab = openTab, showGear = !panelShown && !(tab == Tab.Map && mode == DashboardMode.NAVIGATION && !side), onMode = setMode)
+            if (!full) TopBar(tab = tab, onTab = openTab, showGear = !panelShown && !(tab == Tab.Map && mode == DashboardMode.NAVIGATION && !side), onMode = setMode,
+                onConnect = { SettingsNav.request = "bag"; settingsOpen = true; radioOpen = false })
 
             Row(
                 Modifier.weight(1f).padding(horizontal = if (full) 0.dp else 8.dp),
