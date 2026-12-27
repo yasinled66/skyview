@@ -19,6 +19,7 @@
 - Anahtar dosyasının yedeğini USB belleğe alın. Kaybolursa araçtaki uygulama güncellenemez.
 
 ## Komutlar
+- Birim testleri: `gradle testDebugUnitTest -Ptarget28`
 - Normal APK: `gradle assembleRelease`
 - Android 9 APK: `gradle assembleRelease -Ptarget28`. Sürüm adının sonuna `-a9` eklenir.
 - Emülatör için x86_64 eklemek: `-Pemulator`
@@ -31,10 +32,12 @@ Workflow dosyası: `.github/workflows/build.yml`.
 Adımlar:
 1. GitHub'da Actions sekmesine girin.
 2. "SkyView APK" işini seçin ve "Run workflow"a basın.
-3. "ikisi", "normal" ya da "android9" seçin.
-4. Derleme bitince APK'lar ve SHA256SUMS dosyası çalıştırma sayfasının "Artifacts" bölümünde olur. Orada 14 gün kalır.
+3. "Run workflow" ile onaylayın. Listede "ikisi", "normal" ve "android9" görünür, ancak iş şu an hangisi seçilirse seçilsin yalnızca Android 9 APK'sını (`-Ptarget28`) derler.
+4. Derleme bitince APK ve SHA256SUMS dosyası çalıştırma sayfasının "Artifacts" bölümünde olur. Orada 14 gün kalır.
 
 Bu iş:
+- Birim testlerini ve Android 9 emülatör denemelerini de çalıştırır.
+- Sürüm numarasını `tools/verify-rc.sh`, `tools/smoke-rc.sh` ve `build.yml` içinde sabit bekler; yeni sürümde bunlar da güncellenmelidir.
 - Paket adı ya da imza parmak izi farklıysa durur.
 - Secrets eksikse imzasız APK üretmez.
 - Sürüm yayınlamaz.

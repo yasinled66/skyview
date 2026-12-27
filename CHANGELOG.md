@@ -1,4 +1,6 @@
-# 0.9.53
+# SkyView – Değişiklikler
+
+## 0.9.53
 
 - Multimedya: harita solda kalır, medya paneli sağda açılır. Üstte YouTube, YT Music ve diğer kaynak sekmeleri.
 - YT Music ve YouTube sekmelerinde SkyView'un kendi listeleri: arama, hazır başlıklar, kapak resimli sonuçlar.
@@ -6,19 +8,19 @@
 - "Kaydettiklerim" ve "Son dinlenenler" yalnızca cihazda durur; Google hesabınızdaki listeler değildir.
 - Listeler YouTube'un herkese açık arama sayfasından okunur. Gerçek araçta denenmedi.
 
-# 0.9.52
+## 0.9.52
 
 - Araç > Klima > Modlar: Uyku (ekran kararır, müzik durur), Parti (renkli ekran, müzik) ve Kamp (saat, batarya, müzik, klima). Araç hareket edince kapanır.
 - Modlar araca kendiliğinden komut göndermez ve aracı uyanık tutmaz. Köpek modu yok.
 - Gerçek araçta denenmedi.
 
-# 0.9.51
+## 0.9.51
 
 - Multimedya: telefondan Bluetooth ile çalan şarkı için "Burada devam et" düğmesi. Aynı şarkıyı YouTube Music'te arar; aynı kayıtsa kaldığı yerden sürer (garanti değil).
 - Alt klima şeridinde aç/kapat düğmesi büyütüldü.
 - Gerçek araçta denenmedi.
 
-# 0.9.50
+## 0.9.50
 
 - Ayarlar > Genel > Saat ve tarih: saat dilimi (Türkiye ya da UTC farkı) ve elle tarih/saat. ADB gerekir.
 - Ayarlar > Genel > Sistem çubukları: alt çubuğu da gizleme (kapalı gelir).
@@ -26,17 +28,28 @@
 - Üstteki Wi-Fi simgesi araç hareket ederken aracın kendi Wi-Fi ekranını açar.
 - Gerçek araçta denenmedi.
 
-# 0.9.49
+## 0.9.49
 
 - Ayarlar > Bağlantılar: Wi-Fi (tara, parola ile bağlan, unut), Bluetooth (ara, eşleştir, unut), ses seviyeleri, sistem bilgisi.
 - Üst çubuktaki Wi-Fi simgesi artık bu sayfayı açar.
 - Gerçek araçta denenmedi.
 
-# 0.9.30 - 2026-12-21
+## 0.9.48 (build 58) – ADB kalıcı
+- Ayarlar → Genel → ADB: "ADB'yi kalıcı yap" düğmesi (onaylı, geri alınabilir). `persist.adb.tcp.port` değerini yazar; araçta doğrulanmadı.
 
-- Premium ekran ve T-Box baglanti teshisi entegrasyonu, Android 9 hedefi (API 28).
-- Genel kaynak paketinde kisisel acilis fotografi yerine SkyView logosu ve standart emulator sertifika ayarlari kullanilir.
-- Fiziksel ET5 testi ve yayin APK dogrulamasi bekliyor.
+## 0.9.47 (build 57) – şarj gücü ve akıcılık
+- Park hâlinde güç, üreticinin batarya gerilimi ve akımından hesaplanır (aracın standart alanı hep 0 döndürüyor). Ham değerler altında yazılır; araçta doğrulanmadı.
+- İçerideki Yandex ve müzik %75 çözünürlükte çizilir (Ayarlar → Genel'den kapatılır).
+- Araç verisi 1,5 saniye yerine 3 saniyede bir okunur.
+
+## 0.9.46 (build 56) – vites kopması, sürüşte Yandex, Opera, hız
+- Vites: gecikmeli tek bir ADB yanıtı "onay bekleniyor" sayılıp 5 dakika beklenmiyor. Araç verisi tek açık bağlantıdan akar.
+- Sürüş ekranında kurulu Yandex uygulaması harita alanında kendiliğinden açılır (Ayarlar → Navigasyon'dan kapatılır). SkyView'da seçilen hedef içerideki Yandex'e gönderilir.
+- SkyView'un Yandex haritasında rota bütün olarak gösterilir.
+- Sürüş paneli %85 boyutunda ve kaydırmasız.
+- Opera (Android 9'da kurulabilen 90.7) uygulama içinden Opera'nın sunucusundan kurulur; oturum açıldıysa YT Music doğrudan onunla açılır.
+- "Hızlandır": arka planda boşta bekleyen kullanıcı uygulamaları kapatılır.
+- Gerçek araçta denenmedi.
 
 ## 0.9.45 (build 55) – vites, bagaj, koltuk ve içeride açılan uygulamalar
 - Vites, batarya, menzil ve kilometre: araç kendini "Toy Vehicle" diye tanıtsa da üreticinin kendi verisi (0x11400460, 0x1160031B, 0x11600333, km sayacı) gerçek sayılır ve gösterilir. Standart sabit değerler TEST olarak kalır. Vites ADB üzerinden yaklaşık 1,5 saniyede bir okunur.
@@ -113,6 +126,19 @@
 - Performans: harita önbelleği 80 MB ile sınırlı, kapak resimleri önbellekte, ekran kapalıyken GPS ve araç okuması azalır, şarj olmazken batarya halkası sürekli çizilmez.
 - Yeni araç komutu yok. Telefon uygulaması değişmedi.
 
+## 0.9.37 (build 47) – doğrudan kısayollar ve açılış
+- Kısayollar seçilen uygulamaya doğrudan bağlanır; araç paneli inceltildi, arka plan çizimi azaltıldı.
+- Özgün açılış filmi geri geldi; Skywell sesli karşılaması ve ses tercihi eklendi.
+- GitHub'da yayınlanmadı.
+
+## 0.9.36 (build 46) – uygulama kurulumu ve Yandex rota
+- Yandex Haritalar, Yandex Navigasyon ve YouTube Music uygulama içinden kurulabilir; imzaları denetlenir.
+- Açılış videosu, beyaz SUV ve sedan simgeleri, 3B GPS takibi. Vites verisi doğrulanamıyorsa gösterge boş kalır.
+
+## 0.9.35 (build 45) – YouTube Music ve Yandex için yedek yol
+- YouTube Music uygulaması veya tarayıcı açılamazsa SkyView'un web oynatıcısı denenir.
+- Yandex haritası gecikirse tarih ayarları açılabilir veya SkyView haritasına geçilebilir.
+
 ## 0.9.34 (build 44) – uygulama içi haritalar, medya ve gösterge düzeltmesi
 - Ana araç panelinde ET5 görseli varsayılan; kullanıcı kendi fotoğrafını seçmeye devam edebilir.
 - Google Haritalar ve Yandex Haritalar rota sayfaları SkyView içinde açılır. Google Maps URL kullanımı için API anahtarı gerekmez.
@@ -130,7 +156,14 @@
 - Araç ve batarya göstergeleri daha belirgin; veri doğrulama durumu daha kolay fark edilir.
 - Harita motoru açılamayan cihazlarda boş ekran yerine OpenGL gereksinimini ve alternatif sağlayıcı ayarını açıklayan bir kart gösterilir.
 - Araçtan okunan veriler ve kontrol izinleri değiştirilmedi; harita desteklenmiyorsa sahte yol veya konum çizilmez.
-# SkyView – Değişiklikler
+## 0.9.31 (build 41) – vites, menzil ve Yandex ayarları
+- Vites ve menzil okuma düzenlemeleri, Yandex ayarları ve Android 9 uyumluluk paketi.
+
+## 0.9.30 – Android 9 kaynak paketi (2026-12-21)
+
+- Premium ekran ve T-Box baglanti teshisi entegrasyonu, Android 9 hedefi (API 28).
+- Genel kaynak paketinde kisisel acilis fotografi yerine SkyView logosu ve standart emulator sertifika ayarlari kullanilir.
+- Fiziksel ET5 testi ve yayin APK dogrulamasi bekliyor.
 
 ## 0.9.30 (build 40) – veri durumu etiketleri, sensör teşhisi, geniş araç paneli
 ChatGPT'nin entegrasyon metni Claude tarafından uygulandı. GitHub'da yayınlanmadı.
@@ -144,7 +177,6 @@ ChatGPT'nin entegrasyon metni Claude tarafından uygulandı. GitHub'da yayınlan
 - Üst çubukta Wi-Fi, internet, Bluetooth, araç verisi ve T-Box durumu. T-Box "DOĞRULANMADI" yazar.
 - Gündüz temasında seçili Araç sekmesinin yazısı okunur oldu.
 - Yeni izin ve yeni araç komutu yok. Telefon uygulaması değişmedi.
-- Ayrıntı ve testler: RAPOR-0.9.30.md.
 
 ## 0.9.29 (build 39) – yeni tasarım, bağlantı teşhisi ve veri düzeltmeleri
 Codex ile yapıldı; Claude inceledi, iki sorunu düzeltti. GitHub'da yayınlanmadı.
@@ -290,20 +322,3 @@ Codex ile yapıldı; Claude inceledi, iki sorunu düzeltti. GitHub'da yayınlanm
 - **Araç komutları kapalı:** Bagaj, koltuk, klima, rejen ve priz komutları bu sürümde gönderilmez (yalnızca okuma).
 - CAR_SPEED / CAR_ENERGY izni artık araç "automotive" bildirmese de isteniyor.
 - Ana ekranda sürüm (V0.9.17) ve veri kaynağı (araç kütüphanesi / ADB yedek) görünüyor.
-
-## 0.9.46 (build 56) – vites kopması, sürüşte Yandex, Opera, hız
-- Vites: gecikmeli tek bir ADB yanıtı "onay bekleniyor" sayılıp 5 dakika beklenmiyor. Araç verisi tek açık bağlantıdan akar.
-- Sürüş ekranında kurulu Yandex uygulaması harita alanında kendiliğinden açılır (Ayarlar → Navigasyon'dan kapatılır). SkyView'da seçilen hedef içerideki Yandex'e gönderilir.
-- SkyView'un Yandex haritasında rota bütün olarak gösterilir.
-- Sürüş paneli %85 boyutunda ve kaydırmasız.
-- Opera (Android 9'da kurulabilen 90.7) uygulama içinden Opera'nın sunucusundan kurulur; oturum açıldıysa YT Music doğrudan onunla açılır.
-- "Hızlandır": arka planda boşta bekleyen kullanıcı uygulamaları kapatılır.
-- Gerçek araçta denenmedi.
-
-## 0.9.47 (build 57) – şarj gücü ve akıcılık
-- Park hâlinde güç, üreticinin batarya gerilimi ve akımından hesaplanır (aracın standart alanı hep 0 döndürüyor). Ham değerler altında yazılır; araçta doğrulanmadı.
-- İçerideki Yandex ve müzik %75 çözünürlükte çizilir (Ayarlar → Genel'den kapatılır).
-- Araç verisi 1,5 saniye yerine 3 saniyede bir okunur.
-
-## 0.9.48 (build 58) – ADB kalıcı
-- Ayarlar → Genel → ADB: "ADB'yi kalıcı yap" düğmesi (onaylı, geri alınabilir). `persist.adb.tcp.port` değerini yazar; araçta doğrulanmadı.
