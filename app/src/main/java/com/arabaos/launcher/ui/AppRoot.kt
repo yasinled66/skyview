@@ -172,7 +172,11 @@ fun AppRoot() {
 
         Column(Modifier.fillMaxSize()) {
             if (!full) TopBar(tab = tab, onTab = openTab, showGear = !panelShown && !(tab == Tab.Map && mode == DashboardMode.NAVIGATION && !side), onMode = setMode,
-                onConnect = { SettingsNav.request = "bag"; settingsOpen = true; radioOpen = false })
+                // Sürüşte SkyView ayarları kilitli olduğu için aracın kendi Wi-Fi ekranı açılır
+                onConnect = {
+                    if (!locked) { SettingsNav.request = "bag"; settingsOpen = true; radioOpen = false }
+                    else runCatching { context.startActivity(android.content.Intent(android.provider.Settings.ACTION_WIFI_SETTINGS).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)) }
+                })
 
             Row(
                 Modifier.weight(1f).padding(horizontal = if (full) 0.dp else 8.dp),

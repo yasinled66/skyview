@@ -38,6 +38,22 @@ class MainActivity : ComponentActivity() {
         if (requestCode == 41) com.arabaos.launcher.car.VehicleRepo.permissionsChanged()
     }
 
+    /** Üst çubuk hep, alt çubuk yalnızca kullanıcı isterse gizlenir */
+    private fun applyBars() {
+        WindowCompat.getInsetsController(window, window.decorView).apply {
+            systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+            hide(WindowInsetsCompat.Type.statusBars())
+            if (com.arabaos.launcher.ui.SkyPrefs.hideNav) hide(WindowInsetsCompat.Type.navigationBars())
+            else show(WindowInsetsCompat.Type.navigationBars())
+        }
+    }
+
+    // Pencere odağı geri gelince (ör. bir iletişim kutusundan sonra) çubuklar yeniden gizlenir
+    override fun onWindowFocusChanged(hasFocus: Boolean) {
+        super.onWindowFocusChanged(hasFocus)
+        if (hasFocus) applyBars()
+    }
+
     override fun onDestroy() { runCatching { unregisterReceiver(screenReceiver) }; super.onDestroy() }
 
     override fun onTrimMemory(level: Int) {
@@ -83,11 +99,9 @@ class MainActivity : ComponentActivity() {
         com.arabaos.launcher.overlay.FloatingBarService.restoreIfEnabled(this)
         enableEdgeToEdge()
         // Üstteki sistem saat çubuğunu gizle (saat zaten bizim üst çubukta var); aracın alt klima çubuğu kalır.
-        WindowCompat.getInsetsController(window, window.decorView).apply {
-            hide(WindowInsetsCompat.Type.statusBars())
-            systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
-        }
+        applyBars()
         setContent {
+            androidx.compose.runtime.LaunchedEffect(com.arabaos.launcher.ui.SkyPrefs.hideNav) { applyBars() }
             ArabaTheme {
                 // Kullanılabilir alanı ölç, arayüzü taşmadan tam oturacak şekilde ölçekle
                 BoxWithConstraints(Modifier.fillMaxSize().safeDrawingPadding()) {

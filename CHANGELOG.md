@@ -1,3 +1,11 @@
+# 0.9.50
+
+- Ayarlar > Genel > Saat ve tarih: saat dilimi (Türkiye ya da UTC farkı) ve elle tarih/saat. ADB gerekir.
+- Ayarlar > Genel > Sistem çubukları: alt çubuğu da gizleme (kapalı gelir).
+- Ayarlar > Bağlantılar > Hotspot: aracın hotspot ekranını açar ve yolcular için QR gösterir.
+- Üstteki Wi-Fi simgesi araç hareket ederken aracın kendi Wi-Fi ekranını açar.
+- Gerçek araçta denenmedi.
+
 # 0.9.49
 
 - Ayarlar > Bağlantılar: Wi-Fi (tara, parola ile bağlan, unut), Bluetooth (ara, eşleştir, unut), ses seviyeleri, sistem bilgisi.

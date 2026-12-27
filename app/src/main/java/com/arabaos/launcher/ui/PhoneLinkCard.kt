@@ -47,7 +47,7 @@ import com.yasin.skywell.Devices
 import com.yasin.skywell.Host
 import kotlinx.coroutines.delay
 
-private fun qrBitmap(text: String): ImageBitmap {
+internal fun qrBitmap(text: String): ImageBitmap {
     val m = QRCodeWriter().encode(text, BarcodeFormat.QR_CODE, 520, 520)
     val bm = Bitmap.createBitmap(520, 520, Bitmap.Config.RGB_565)
     for (x in 0 until 520) for (y in 0 until 520) bm.setPixel(x, y, if (m.get(x, y)) 0xff000000.toInt() else 0xffffffff.toInt())

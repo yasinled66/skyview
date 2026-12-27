@@ -102,6 +102,9 @@ object SkyPrefs {
     /** Sürüş ekranında kurulu Yandex uygulaması harita alanında kendiliğinden açılır */
     var yandexDrive by mutableStateOf(true)
     /** İçerideki uygulama daha düşük çözünürlükte çizilir: daha az kasma, biraz daha yumuşak görüntü */
+    /** Alt (klima) çubuğunu SkyView ekrandayken gizle */
+    var hideNav by mutableStateOf(false)
+    fun saveHideNav(v: Boolean) { hideNav = v; Prefs.putString("hide_nav", if (v) "1" else "0") }
     var smooth by mutableStateOf(true)
     fun saveSmooth(v: Boolean) { smooth = v; Prefs.putString("embed_smooth", if (v) "1" else "0") }
     fun saveYandexDrive(v: Boolean) { yandexDrive = v; Prefs.putString("yandex_drive", if (v) "1" else "0") }
@@ -171,6 +174,7 @@ object SkyPrefs {
             hiddenQuick = Prefs.getString("hidden_quick")?.split(',')?.filter { it.isNotBlank() }?.toSet() ?: emptySet()
             hiddenPanel = Prefs.getString("hidden_panel")?.split(',')?.filter { it.isNotBlank() }?.toSet() ?: emptySet()
             profile = Prefs.getString("profile") ?: ""
+            hideNav = Prefs.getString("hide_nav") == "1"
         }
     }
     fun saveScale(v: Float) { scale = v; Prefs.putString("ui_scale2", v.toString()) }

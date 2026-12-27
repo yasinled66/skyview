@@ -194,6 +194,8 @@ fun SettingsPanel(onClose: () -> Unit, onOpenCar: (String) -> Unit, onMode: (Das
 @Composable
 private fun General(onMode: (DashboardMode) -> Unit) {
     Speed()
+    ClockSection()
+    BarsSection()
     SetSection("Uygulama kısayolları") { ShortcutSettings() }
     SetSection("Kullanıcı adı") {
         var name by remember { mutableStateOf(SkyPrefs.brandName) }
@@ -408,6 +410,7 @@ private fun Connections(onOpenCar: (String) -> Unit) {
         Note("İnternetin çalışması T-Box'a bağlanıldığını göstermez; doğrulanmış bir okuma yolu olmadığı için T-Box bağlı yazılmaz.")
     }
     ConnectSections()
+    HotspotSection()
     Choices {
         FilledTonalButton(onClick = { open(ctx, Settings.ACTION_WIFI_SETTINGS) }) { Text("Wi-Fi") }
         FilledTonalButton(onClick = { open(ctx, Settings.ACTION_BLUETOOTH_SETTINGS) }) { Text("Bluetooth") }
