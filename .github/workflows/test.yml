@@ -1,0 +1,39 @@
+# Pull request açılınca ve güncellenince birim testlerini çalıştırır. İmza anahtarı kullanmaz, APK yayınlamaz.
+name: Birim testleri
+
+on: pull_request
+
+permissions:
+  contents: read
+
+concurrency:
+  group: birim-testleri-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  birim-testleri:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.11.1"
+
+      - name: Birim testleri
+        run: gradle --no-daemon testDebugUnitTest -Ptarget28
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: birim-testleri
+          path: app/build/test-results/testDebugUnitTest/
+          retention-days: 14
