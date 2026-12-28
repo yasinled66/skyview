@@ -34,7 +34,7 @@ public final class EmbedServer extends Binder {
 
     static final String REFUSED = "Araç, uygulamayı içeride açmaya izin vermedi";
 
-    private static final class Slot { VirtualDisplay display; Object forwarder; String pkg; boolean web; }
+    private static final class Slot { VirtualDisplay display; Object forwarder; String pkg, component; boolean web; }
 
     private final int client;
     private final DisplayManager displays;
@@ -134,7 +134,7 @@ public final class EmbedServer extends Binder {
                     Slot x; synchronized (slots) { x = slots.get(name); }
                     if (x != null && EmbedText.routeOk(x.pkg, uri, x.web)) {
                         int display = x.display.getDisplay().getDisplayId();
-                        if (stackOf(x.pkg, display) >= 0) answer = sh(EmbedText.route(client / 100000, display, x.pkg, uri)).trim();
+                        if (stackOf(x.pkg, display) >= 0) answer = sh(x.web ? EmbedText.song(client / 100000, display, x.component, uri) : EmbedText.route(client / 100000, display, x.pkg, uri)).trim();
                     }
                     boolean bad = !answer.startsWith("Starting") || answer.contains("Error") || answer.contains("Exception");
                     android.util.Log.i("SKYA_EMBED", "rota " + (bad ? "gönderilemedi" : "gönderildi"));
@@ -198,7 +198,7 @@ public final class EmbedServer extends Binder {
             x = slots.get(name);
             if (x != null && !x.pkg.equals(pkg)) { x.display.release(); slots.remove(name); x = null; }
             if (x == null) {
-                x = new Slot(); x.pkg = pkg; x.web = web;
+                x = new Slot(); x.pkg = pkg; x.component = component; x.web = web;
                 x.display = displays.createVirtualDisplay("SkyView " + name, w, h, dpi, s, FLAGS);
                 if (x.display == null) return "Sanal ekran açılamadı";
                 x.forwarder = input.getClass().getMethod("createInputForwarder", int.class).invoke(input, x.display.getDisplay().getDisplayId());
@@ -223,7 +223,7 @@ public final class EmbedServer extends Binder {
         synchronized (slots) { slots.remove(name); }
         x.display.release();
         int at = EmbedText.displayOf(sh("am stack list"), pkg);
-        String why = started.contains("Error") || started.contains("Exception") ? "Uygulama başlatılamadı" : at < 0 ? "Uygulama açıldıktan sonra kapandı" : REFUSED;
+        String why = started.contains("Error") || started.contains("Exception") ? "Uygulama başlatılamadı" : at < 0 ? "Uygulama açıldıktan sonra kapandı" : web ? EmbedText.ESCAPED : REFUSED;
         String answer = started.trim();
         return why + "\nekran " + display + " istendi, uygulama " + (at < 0 ? "yok" : "ekran " + at + " üzerinde") + " · " + (answer.length() > 500 ? answer.substring(answer.length() - 500) : answer);
     }

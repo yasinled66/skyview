@@ -5,6 +5,8 @@ final class EmbedText {
     private EmbedText() {}
     /** Bileşen adının sonundaki işaret: tarayıcı YouTube Music adresiyle açılsın. Arkasında adres varsa o şarkıyla açılır. */
     static final String WEB = "|muzik";
+    /** Yalnızca o tarayıcının davranışı; aracın gömmeyi reddettiği anlamına gelmez */
+    static final String ESCAPED = "Bu tarayıcı içeride açılmadı, ana ekranda açıldı";
     private static final String HOME = "https://music.youtube.com";
     /** Hedefin bileşen adı (işaret ve adres olmadan) */
     static String component(String target) { int i = target.indexOf(WEB); return i < 0 ? target : target.substring(0, i); }
@@ -21,10 +23,10 @@ final class EmbedText {
     private static final String TAB = " --es com.android.browser.application_id com.arabaos.launcher";
     /** Aracın kendi uygulaması zorla durdurulmaz (arka plandaki işi bozulmasın) */
     static boolean vendor(String pkg) { return pkg.equals("com.skycar.airseatassistor") || pkg.equals("com.coolwell.ai.skyhvac"); }
-    /** Uygulamayı verilen ekranda açan komut. Zorla durdurulmayanlar temiz görevle (CLEAR_TASK) açılır. */
+    /** Uygulamayı verilen ekranda açan komut. Aracın kendi uygulamaları temiz görevle (CLEAR_TASK) açılır; tarayıcının sekmeleri korunur, açık penceresi bu ekrana taşınır. */
     static String start(int user, int display, String component, String page) {
         String pkg = component.substring(0, component.indexOf('/'));
-        return "am start --user " + user + " --display " + display + " -f " + (vendor(pkg) || page != null ? "0x10008000" : "0x10000000")
+        return "am start --user " + user + " --display " + display + " -f " + (vendor(pkg) ? "0x10008000" : "0x10000000")
             + (page != null ? " -a android.intent.action.VIEW -d '" + page + "'" + TAB : "") + " -n '" + component + "'";
     }
     private static final String NUM = "-?[0-9]{1,3}\\.[0-9]{1,8}";
@@ -34,9 +36,13 @@ final class EmbedText {
         return pkg.equals("ru.yandex.yandexnavi") && uri.matches("yandexnavi://build_route_on_map\\?lat_to=" + NUM + "&lon_to=" + NUM)
             || pkg.equals("ru.yandex.yandexmaps") && uri.matches("yandexmaps://maps\\.yandex\\.ru/\\?rtext=~" + NUM + "," + NUM + "&rtt=auto");
     }
+    /** Bu tarayıcılar adresi bir ara adımla açar ve asıl pencere ana ekrana kaçar; adres doğrudan ana penceresine verilir */
+    static boolean direct(String pkg) { return pkg.startsWith("com.opera.") || pkg.equals("com.android.chrome") || pkg.equals("com.microsoft.emmx") || pkg.equals("com.brave.browser"); }
+    /** Şarkıyı, tarayıcının içeride açık penceresine veren komut */
+    static String song(int user, int display, String component, String uri) { return start(user, display, component, uri) + " 2>&1"; }
     /** Rota bağlantısını, uygulamanın açık olduğu ekranda açan komut (uygulama yeniden başlatılmaz) */
     static String route(int user, int display, String pkg, String uri) {
-        return "am start --user " + user + " --display " + display + " -f 0x10000000 -a android.intent.action.VIEW -d '" + uri + "'" + (songOk(uri) ? TAB : "") + " -p " + pkg + " 2>&1";
+        return "am start --user " + user + " --display " + display + " -f 0x10000000 -a android.intent.action.VIEW -d '" + uri + "'" + " -p " + pkg + " 2>&1";
     }
     /** "input" komutu ekran numarası kabul ediyor mu (Android 9'un kendisinde yok, bazı araç yazılımlarında var) */
     static boolean inputTakesDisplay(String usage) { return java.util.regex.Pattern.compile("(^|[\\s\\[])-d\\s*[<\\[]?\\s*(DISPLAY|display)").matcher(usage).find(); }

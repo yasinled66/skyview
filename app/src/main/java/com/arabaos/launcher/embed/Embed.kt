@@ -136,6 +136,7 @@ object Embed {
     /** Açılacak bileşen; "web:" ise o tarayıcının YouTube Music adresini açan ekranı */
     private fun target(c: Context, pkg: String): String? {
         if (!pkg.startsWith(WEB)) return AppRepo.resolve(c, pkg)?.flattenToString()
+        if (EmbedText.direct(pkg.removePrefix(WEB))) AppRepo.resolve(c, pkg.removePrefix(WEB))?.let { return it.flattenToString() + EmbedText.WEB }
         val i = Intent(Intent.ACTION_VIEW, android.net.Uri.parse("https://music.youtube.com")).addCategory(Intent.CATEGORY_BROWSABLE).setPackage(pkg.removePrefix(WEB))
         return c.packageManager.resolveActivity(i, 0)?.activityInfo?.let { android.content.ComponentName(it.packageName, it.name).flattenToString() + EmbedText.WEB }
     }
@@ -210,7 +211,7 @@ object Embed {
 
     private fun sendRoute(c: Context, slot: String, r: Route) {
         val o = own[slot]
-        val ok = if (o != null) (shell(c, EmbedText.route(user(), o.id, r.pkg.removePrefix(WEB), r.uri)) as? Adb.R.Out)?.text?.let { "Starting" in it && "Error" !in it } == true
+        val ok = if (o != null) (shell(c, if (r.pkg.startsWith(WEB)) EmbedText.song(user(), o.id, EmbedText.component(o.component), r.uri) else EmbedText.route(user(), o.id, r.pkg, r.uri)) as? Adb.R.Out)?.text?.let { "Starting" in it && "Error" !in it } == true
             else send(EmbedServer.ROUTE, slot) { it.writeString(r.uri) } == ""
         if (!ok) ui.post(r.onFail)
     }
@@ -256,7 +257,7 @@ object Embed {
         }
         val at = EmbedText.displayOf(stacks, pkg)
         display.release()
-        val why = if ("Error" in answer || "Exception" in answer) "Uygulama başlatılamadı" else if (at < 0) "Uygulama açıldıktan sonra kapandı" else EmbedServer.REFUSED
+        val why = if ("Error" in answer || "Exception" in answer) "Uygulama başlatılamadı" else if (at < 0) "Uygulama açıldıktan sonra kapandı" else if (web) EmbedText.ESCAPED else EmbedServer.REFUSED
         return failed(c, why + "\nekran ${o.id} istendi, uygulama " + (if (at < 0) "yok" else "ekran $at üzerinde") + " · " + answer.takeLast(400))
     }
 

@@ -49,7 +49,7 @@ class BrowserEmbedDeviceTest {
             check(MediaNav.account) { "signed-in session was not chosen" }
             check(wait(80) { Embed.state(Embed.MUSIC).value.let { it is Embed.State.Shown || it is Embed.State.Failed } })
             Log.i("SKYA_MUSIC", "browser " + Embed.state(Embed.MUSIC).value + " display " + display())
-            check(Embed.state(Embed.MUSIC).value is Embed.State.Shown) { Embed.state(Embed.MUSIC).value.toString() }
+            check(Embed.state(Embed.MUSIC).value is Embed.State.Shown) { facts() }
             SystemClock.sleep(3000); check(display() > 0) { "Chrome is not inside: " + facts() }
             SystemClock.sleep(8000); shot("b2")
 

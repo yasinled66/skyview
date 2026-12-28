@@ -36,6 +36,8 @@ class EmbedTextTest {
         assertEquals(song, EmbedText.page(c + EmbedText.WEB + song))
         assertEquals(null, EmbedText.page(c + EmbedText.WEB + "https://example.com"))
         val cmd = EmbedText.start(0, 3, c, song)
+        assertEquals(true, "-f 0x10000000" in cmd) // sekmeler silinmez
+        assertEquals(cmd + " 2>&1", EmbedText.song(0, 3, c, song))
         assertEquals(true, "-d '$song'" in cmd && "com.android.browser.application_id com.arabaos.launcher" in cmd && cmd.endsWith("-n '$c'"))
     }
     @Test fun routeWaitsForTheAppToDraw() {
