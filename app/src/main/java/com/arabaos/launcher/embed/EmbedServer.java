@@ -218,7 +218,7 @@ public final class EmbedServer extends Binder {
             if (!as.isEmpty() && sh("command -v su").trim().isEmpty()) { started += " · araçta su yok"; break; }
             if (!vendor && !(web && n++ == 0)) sh("am force-stop --user " + user + " " + pkg);
             started += (as.isEmpty() ? " kabuk: " : " · su: ") + sh((as.isEmpty() ? "" : "timeout 8 ") + as + start).trim();
-            for (int i = 0; i < 20; i++) { Thread.sleep(400); if (stackOf(pkg, display) >= 0) { android.util.Log.i("SKYA_EMBED", "açıldı: " + (as.isEmpty() ? "kabuk" : "su")); return ""; } }
+            for (int i = 0; i < 20; i++) { Thread.sleep(400); if (stackOf(pkg, display) >= 0) { if (web && !stays(pkg, display)) break; android.util.Log.i("SKYA_EMBED", "açıldı: " + (as.isEmpty() ? "kabuk" : "su")); return ""; } }
         }
         synchronized (slots) { slots.remove(name); }
         x.display.release();
@@ -226,6 +226,14 @@ public final class EmbedServer extends Binder {
         String why = started.contains("Error") || started.contains("Exception") ? "Uygulama başlatılamadı" : at < 0 ? "Uygulama açıldıktan sonra kapandı" : REFUSED;
         String answer = started.trim();
         return why + "\nekran " + display + " istendi, uygulama " + (at < 0 ? "yok" : "ekran " + at + " üzerinde") + " · " + (answer.length() > 500 ? answer.substring(answer.length() - 500) : answer);
+    }
+
+    /** Tarayıcı açılış adımından sonra da burada mı kaldı; ana ekrandaki kopyasına döndüyse hayır */
+    private static boolean stays(String pkg, int display) throws Exception {
+        Thread.sleep(2500);
+        boolean ok = EmbedText.only(sh("am stack list"), pkg, display);
+        if (!ok) android.util.Log.i("SKYA_EMBED", "tarayıcı ana ekrandaki kopyasında kaldı");
+        return ok;
     }
 
     /** Uygulamanın verilen ekrandaki yığın numarası; yoksa -1 */

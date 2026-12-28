@@ -49,6 +49,16 @@ final class EmbedText {
         }
         return -1;
     }
+    /** Uygulama yalnızca bu ekranda mı. Tarayıcının açılış adımı burada görünüp asıl penceresi ana ekrandaki eski kopyasına gidebilir. */
+    static boolean only(String text, String pkg, int display) {
+        if (stackOf(text, pkg, display) < 0) return false;
+        for (String l : text.split("\n")) {
+            int d = l.indexOf("displayId=");
+            if (d < 0 || !l.trim().startsWith("Stack id=")) continue;
+            try { int n = Integer.parseInt(l.substring(d + 10).split("[^0-9]")[0]); if (n != display && stackOf(text, pkg, n) >= 0) return false; } catch (RuntimeException e) { /* bozuk satır */ }
+        }
+        return true;
+    }
     static int stackOf(String text, String pkg, int display) {
         int stack = -1, shown = -1;
         for (String raw : text.split("\n")) {

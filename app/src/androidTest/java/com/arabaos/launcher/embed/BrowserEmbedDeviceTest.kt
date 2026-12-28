@@ -28,6 +28,7 @@ class BrowserEmbedDeviceTest {
     private fun run(c: String) = android.os.ParcelFileDescriptor.AutoCloseInputStream(inst.uiAutomation.executeShellCommand(c)).use { String(it.readBytes()) }
     private fun shot(n: String) { inst.uiAutomation.takeScreenshot()?.let { b -> java.io.File(inst.targetContext.getExternalFilesDir(null), "$n.png").outputStream().use { b.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it) } } }
     private fun wait(s: Int, ok: () -> Boolean): Boolean { repeat(s * 2) { if (ok()) return true; SystemClock.sleep(500) }; return ok() }
+    private fun facts() = Embed.state(Embed.MUSIC).value.toString() + "\n" + run("am stack list") + run("logcat -d -s SKYA_EMBED ActivityManager:I").lines().filter { "SKYA_EMBED" in it || "START u0" in it && "chrome" in it }.takeLast(25).joinToString("\n")
     private fun display() = EmbedText.displayOf(run("am stack list"), chrome)
 
     @Test fun signedInBrowserComesInside() {
@@ -49,7 +50,7 @@ class BrowserEmbedDeviceTest {
             check(wait(80) { Embed.state(Embed.MUSIC).value.let { it is Embed.State.Shown || it is Embed.State.Failed } })
             Log.i("SKYA_MUSIC", "browser " + Embed.state(Embed.MUSIC).value + " display " + display())
             check(Embed.state(Embed.MUSIC).value is Embed.State.Shown) { Embed.state(Embed.MUSIC).value.toString() }
-            check(wait(10) { display() > 0 }) { "Chrome is not inside: " + display() }
+            SystemClock.sleep(3000); check(display() > 0) { "Chrome is not inside: " + facts() }
             SystemClock.sleep(8000); shot("b2")
 
             // Şarkı aynı yere gitmeli: tam ekrana düşmemeli
@@ -57,7 +58,7 @@ class BrowserEmbedDeviceTest {
             inst.runOnMainSync { Embed.route(c, Embed.MUSIC, Embed.WEB + chrome, "https://music.youtube.com/watch?v=9n3xmlI0vbE") { failed = true } }
             SystemClock.sleep(20000); shot("b3")
             check(!failed) { "song was refused" }
-            check(display() > 0) { "song left the pane: " + display() }
+            check(display() > 0) { "song left the pane: " + facts() }
             Log.i("SKYA_MUSIC", "browser ok")
         } finally {
             inst.runOnMainSync {

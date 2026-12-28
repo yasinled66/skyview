@@ -243,9 +243,10 @@ object Embed {
         // Tarayıcı ilk denemede kapatılmaz (oturumu yeni açılmış olabilir); ana ekrandaki kopyasında kalırsa kapatılıp yeniden açılır
         for (kill in if (EmbedText.vendor(pkg)) listOf(false) else if (web) listOf(false, true) else listOf(true)) {
             answer = text((if (kill) "am force-stop --user ${user()} $pkg; " else "") + EmbedText.start(user(), o.id, name, page) + " 2>&1").trim()
-            repeat(12) {
+            for (i in 0 until 12) {
                 Thread.sleep(600); stacks = text("am stack list")
                 if (EmbedText.stackOf(stacks, pkg, o.id) >= 0) {
+                    if (web) { Thread.sleep(2500); stacks = text("am stack list"); if (!EmbedText.only(stacks, pkg, o.id)) break }
                     o.touch = EmbedText.inputTakesDisplay(text("input 2>&1"))
                     own[slot] = o
                     android.util.Log.i("SKYA_EMBED", "yedek yöntemle açıldı, dokunma=${o.touch}")

@@ -48,5 +48,10 @@ class EmbedTextTest {
         assertEquals(false, Embed.giveUp(Embed.State.Failed("x", retry = true), 10_000))
         assertEquals(true, Embed.giveUp(Embed.State.Failed("x", retry = true), 41_000))
     }
+    @Test fun leftoverCopyOnTheMainScreenIsNoticed() {
+        assertEquals(true, EmbedText.only(text, "ru.yandex.yandexnavi", 1)); assertEquals(false, EmbedText.only(text, "ru.yandex.yandexnavi", 0))
+        val two = text + "Stack id=20 bounds=[0,0][1280,640] displayId=0 userId=0\n  taskId=9: ru.yandex.yandexnavi/ru.yandex.Main bounds=[0,0][1,1]\n"
+        assertEquals(false, EmbedText.only(two, "ru.yandex.yandexnavi", 1))
+    }
     @Test fun brokenTextIsSafe() = assertEquals(-1, EmbedText.stackOf("Stack id=\nx", "a", 0))
 }
