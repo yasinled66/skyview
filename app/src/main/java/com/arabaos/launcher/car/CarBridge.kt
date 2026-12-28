@@ -126,10 +126,50 @@ object CarBridge {
             // Doğrudan komut kapalıysa: üreticinin kendi ayar ekranındaki bagaj düğmesi (aşağıdaki ekran-düğme planı)
         }
         if (cmd is CarCommand.Seat && direct && SeatAssist.installed(context)) { seatDirect(context.applicationContext, cmd); return true }
+        if (ClimateCheck.handles(cmd)) return climate(context, cmd)
         clickPlan(cmd)?.let { (open, labels) ->
             return ClickHelper.press(context, cmd.label(), open, labels, onState = if (cmd == CarCommand.Outlet220V) { st -> outlet.value = st } else null)
         }
-        // 1) Klima: aracın klima veritabanına yazmayı dene (aracın ayar uygulaması da bu yolu kullanıyor)
+        return openVendor(context, cmd)
+    }
+
+    /**
+     * Klima: önce aracın verisi okunur; istenen durum zaten varsa dokunulmaz. Aracın kendi klima ekranındaki düğmeye basılır,
+     * sonra veri yeniden okunur ve gerçekten ne değiştiği söylenir.
+     */
+    private fun climate(context: Context, cmd: CarCommand): Boolean {
+        val c = context.applicationContext
+        com.arabaos.launcher.settings.SkyUi.climatePane = false
+        com.arabaos.launcher.embed.Embed.close(com.arabaos.launcher.embed.Embed.CLIMATE)
+        checking?.cancel()
+        checking = scope.launch {
+            val before = readClimate(c)
+            ClimateCheck.already(cmd, before)?.let { say("${cmd.label()}: $it"); return@launch }
+            val open = hvac(); val labels = ClimateCheck.labels(cmd, before)
+            // Sıcaklık, buğu ve iç/dış hava eskiden yalnızca klima ekranını açardı; yardımcı kapalıysa yine öyle
+            val onlyIfHelper = cmd is CarCommand.TempStep || cmd == CarCommand.FrontDefrost || cmd == CarCommand.RearDefrost || cmd == CarCommand.FreshAir
+            if (open != null && labels != null && !(onlyIfHelper && (experimental || !ClickHelper.enabled)))
+                ClickHelper.press(c, cmd.label(), open, labels, onPressed = { checking = scope.launch { say("${cmd.label()}: " + result(c, cmd, before)) } })
+            else if (!writeClimate(c, cmd)) openVendor(c, cmd)
+        }
+        return true
+    }
+    private var checking: kotlinx.coroutines.Job? = null
+    private suspend fun readClimate(c: Context) = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { ClimateRepo.now(c) }
+    /** İstenen değişiklik görülene kadar, en çok 6 sn */
+    private suspend fun result(c: Context, cmd: CarCommand, before: ClimateRepo.Climate?): String {
+        var after: ClimateRepo.Climate? = null
+        for (i in 1..12) {
+            kotlinx.coroutines.delay(500)
+            after = readClimate(c) ?: after
+            val b = after
+            if (before != null && b != null && ClimateCheck.done(cmd, before, b) == true) break
+        }
+        return ClimateCheck.verdict(cmd, before, after)
+    }
+
+    private fun writeClimate(context: Context, cmd: CarCommand): Boolean {
+        // Aracın klima veritabanına yazmayı dene (aracın ayar uygulaması da bu yolu kullanıyor)
         if (experimental) hvacValues(cmd)?.let { v ->
             // Tarama: her ayarın kendi adresi var (…/airconditioner/temperature gibi). Önce oraya yaz,
             // olmazsa "value" adıyla, en son tüm tabloya.
@@ -154,6 +194,10 @@ object CarBridge {
             }
             android.util.Log.w("SkyView", "klima yazılamadı", ok.exceptionOrNull())
         }
+        return false
+    }
+
+    private fun openVendor(context: Context, cmd: CarCommand): Boolean {
         if (!connected) {
             // Önce aracın ayar uygulamasında ilgili sayfayı doğrudan açmayı dene (taramada bulunan eylemler)
             pageAction(cmd)?.let { act ->
@@ -187,6 +231,18 @@ object CarBridge {
         if (!SeatAssist.installed(context)) { say("Aracın koltuk uygulaması bulunamadı"); return false }
         if (com.arabaos.launcher.embed.Embed.usable(context)) { com.arabaos.launcher.settings.SkyUi.seatPane = true; return true }
         return openSeatFull(context)
+    }
+    /** Aracın kendi klima uygulaması SkyView'un içinde; olmazsa tam ekran */
+    fun openClimate(context: Context): Boolean {
+        context0 = context.applicationContext
+        if (hvac() == null) { say("Aracın klima uygulaması bulunamadı"); return false }
+        if (com.arabaos.launcher.embed.Embed.usable(context)) { com.arabaos.launcher.settings.SkyUi.climatePane = true; return true }
+        return openClimateFull(context)
+    }
+    fun openClimateFull(context: Context): Boolean {
+        val ok = com.arabaos.launcher.apps.AppRepo.launch(context, HVAC)
+        say(if (ok) "Aracın kendi klima ekranı açıldı" else "Aracın klima ekranı açılamadı")
+        return ok
     }
     fun openSeatFull(context: Context): Boolean {
         val ok = com.arabaos.launcher.apps.AppRepo.launch(context, SeatAssist.PKG)
@@ -227,15 +283,6 @@ object CarBridge {
                 75 -> listOf("orta", "standart", "normal", "medium", "standard", "中", "标准")
                 else -> listOf("yüksek", "güçlü", "high", "strong", "强", "高")
             }
-            CarCommand.ClimateAllOff -> (hvac() ?: return null) to
-                listOf("off", "kapat", "kapalı", "güç", "power", "关闭", "关")
-            // Klima açma ve fan: tabloya yazmak aracı çalıştırmıyor, aracın klima ekranındaki düğmeye basılır
-            is CarCommand.AcPower -> (hvac() ?: return null) to (if (cmd.on)
-                listOf("a/c", "ac", "a/c on", "klima", "klimayı aç", "açık", "on", "power", "güç", "auto", "空调", "开启", "开")
-            else listOf("a/c", "ac", "a/c off", "off", "kapat", "kapalı", "power", "güç", "关闭", "关"))
-            is CarCommand.FanStep -> (hvac() ?: return null) to (if (cmd.up)
-                listOf("fan \\+", "风量\\+", "rüzgar \\+", ".*fan.*(artır|up|increase).*", ".*(风量|风速).*(加|增).*", "\\+")
-            else listOf("fan -", "风量-", "rüzgar -", ".*fan.*(azalt|down|decrease).*", ".*(风量|风速).*(减).*", "-", "−"))
             // 220 V priz: aracın kendi ana ekranındaki priz düğmesine basılır; durum düğmeden okunur
             CarCommand.Outlet220V -> (vendorHome() ?: return null) to
                 listOf(".*220.*", ".*priz.*", ".*deşarj.*", ".*v2l.*", ".*discharge.*", ".*outlet.*", ".*外放电.*", ".*对外放电.*", ".*放电.*", ".*插座.*")
@@ -255,8 +302,9 @@ object CarBridge {
         return android.content.Intent(android.content.Intent.ACTION_MAIN).addCategory(android.content.Intent.CATEGORY_HOME)
             .setClassName(ri.activityInfo.packageName, ri.activityInfo.name)
     }
+    const val HVAC = "com.coolwell.ai.skyhvac"
     @Volatile private var context0: Context? = null
-    private fun hvac() = context0?.packageManager?.getLaunchIntentForPackage("com.coolwell.ai.skyhvac")
+    private fun hvac() = context0?.packageManager?.getLaunchIntentForPackage(HVAC)
 
     private fun pageAction(cmd: CarCommand): String? = when (cmd) {
         CarCommand.TrunkOpen, CarCommand.TrunkClose -> "com.skyworth.car.aisettings.action.CONVENIENCE"

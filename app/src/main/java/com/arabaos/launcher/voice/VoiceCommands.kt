@@ -2,6 +2,7 @@ package com.arabaos.launcher.voice
 
 import android.content.Context
 import com.arabaos.launcher.apps.AppRepo
+import com.arabaos.launcher.car.label
 import com.arabaos.launcher.drive.SpeedRepo
 import com.arabaos.launcher.media.MediaRepo
 import com.arabaos.launcher.radio.RadioPlayer
@@ -45,12 +46,12 @@ object VoiceCommands {
             has("trafik") -> com.arabaos.launcher.ui.YandexNav.trafficReply()
 
             // Klima
-            has("sıcaklığı artır", "sıcaklık artır", "ısıt", "sıcaklığı yükselt", "daha sıcak") -> car(context, com.arabaos.launcher.car.CarCommand.TempStep(true), "Sıcaklık artırıldı")
-            has("sıcaklığı azalt", "sıcaklık azalt", "soğut", "sıcaklığı düşür", "daha soğuk") -> car(context, com.arabaos.launcher.car.CarCommand.TempStep(false), "Sıcaklık azaltıldı")
-            has("fanı artır", "fan artır", "fanı aç", "üfle") -> car(context, com.arabaos.launcher.car.CarCommand.FanStep(true), "Fan artırıldı")
-            has("fanı azalt", "fan azalt", "fanı kıs") -> car(context, com.arabaos.launcher.car.CarCommand.FanStep(false), "Fan azaltıldı")
-            has("klimayı kapat", "klima kapat") -> car(context, com.arabaos.launcher.car.CarCommand.ClimateAllOff, "Klima kapatılıyor")
-            has("klimayı aç", "klima aç") -> car(context, com.arabaos.launcher.car.CarCommand.AcPower(true), "Klima açılıyor")
+            has("sıcaklığı artır", "sıcaklık artır", "ısıt", "sıcaklığı yükselt", "daha sıcak") -> car(context, com.arabaos.launcher.car.CarCommand.TempStep(true))
+            has("sıcaklığı azalt", "sıcaklık azalt", "soğut", "sıcaklığı düşür", "daha soğuk") -> car(context, com.arabaos.launcher.car.CarCommand.TempStep(false))
+            has("fanı artır", "fan artır", "fanı aç", "üfle") -> car(context, com.arabaos.launcher.car.CarCommand.FanStep(true))
+            has("fanı azalt", "fan azalt", "fanı kıs") -> car(context, com.arabaos.launcher.car.CarCommand.FanStep(false))
+            has("klimayı kapat", "klima kapat") -> car(context, com.arabaos.launcher.car.CarCommand.ClimateAllOff)
+            has("klimayı aç", "klima aç") -> car(context, com.arabaos.launcher.car.CarCommand.AcPower(true))
 
             // Radyo
             has("radyoyu kapat", "radyo kapat") -> { RadioPlayer.stop(); "Radyo kapatıldı" }
@@ -86,8 +87,10 @@ object VoiceCommands {
 
     private val bg = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + kotlinx.coroutines.Dispatchers.Main)
 
-    private fun car(context: Context, cmd: com.arabaos.launcher.car.CarCommand, ok: String): String {
-        com.arabaos.launcher.car.CarBridge.send(context, cmd); return ok
+    private fun car(context: Context, cmd: com.arabaos.launcher.car.CarCommand): String {
+        // Sonuç burada bilinmez; araç verisinden okununca ekrana yazılır
+        com.arabaos.launcher.car.CarBridge.send(context, cmd)
+        return cmd.label() + " deneniyor, sonuç ekranda"
     }
 
     private fun goFav(context: Context, label: String, openTab: (Tab) -> Unit): String {

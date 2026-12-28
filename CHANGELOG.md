@@ -1,3 +1,14 @@
+# 0.9.54
+
+- YT Music: oturum açtığınız tarayıcı varsa, YT Music'e dokununca kendi listelerinizle SkyView'un içinde kendiliğinden açılır. YouTube içerideki oynatıcıda oturum isterse aynı şarkı orada çalar.
+- Oturum açılmış tarayıcı yoksa uyarının altında seçenekler çıkar: Opera, Firefox ya da YouTube Music uygulaması.
+- Yandex: rota, uygulamanın ilk görüntüsü gelince gönderilir; içeride açılamazsa rota kaybolmaz, tam ekranda açılır. Alanın üstünde "Nereye?" düğmesi var.
+- Yandex Navigasyon dışarıdan günde yalnızca 5 rota kabul eder. SkyView gönderdiklerini sayar; dolunca söyler ve kuruluysa Yandex Haritalar'ı kullanır.
+- Klima: komuttan sonra aracın verisi yeniden okunur ve gerçekten ne değiştiği yazılır. İstenen durum zaten varsa düğmeye basılmaz.
+- Klima: "Aracın klima ekranı" düğmesi, aracın kendi klima uygulamasını SkyView'un içinde açar.
+- T-Box teşhisi: tabletin ağ yolları ve kurulu üretici bağlantı uygulaması görünür. Yalnızca okuma; araç uyandırılmaz, komut gönderilmez.
+- Gerçek araçta denenmedi.
+
 # 0.9.53
 
 - Multimedya: harita solda kalır, medya paneli sağda açılır. Üstte YouTube, YT Music ve diğer kaynak sekmeleri.

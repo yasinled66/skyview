@@ -304,6 +304,7 @@ fun ClimateScreen() {
     val seats = raw.filterKeys { Regex("(?i)seat").containsMatchIn(it) }
 
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        FilledTonalButton(onClick = { CarBridge.openClimate(ctx) }) { Text("Aracın kendi klima ekranını burada aç") }
         if (cl == null) Text("Klima verisi okunamadı (aracın klima sağlayıcısına erişilemiyor). Komutlar yine gönderilebilir; sonuç okunamaz.",
             color = SkyWarn)
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {

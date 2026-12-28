@@ -41,11 +41,21 @@ internal fun continueOnCar(context: android.content.Context, query: String, posi
     MusicWeb.continueSong(context, query, positionMs, durationMs)
 }
 
-/** YT Music sekmesini açar; ekranın geri kalanı yerinde kalır */
+/** Hesaplı görünümü açar; oturumlu tarayıcı varsa kendiliğinden gelir */
+internal fun showAccount(video: Boolean) {
+    inAppOnly = false
+    asked++
+    MediaNav.show(youtube = video, player = false)
+    MediaNav.account = true
+}
+
+/** YT Music sekmesini açar; ekranın geri kalanı yerinde kalır. Oturum açılmış tarayıcı varsa listelerinizle o gelir, yoksa SkyView listeleri. */
 internal fun openMusicPane(context: android.content.Context) {
     cancelPendingSplit()
     SkyUi.saveSource(MediaSource.YTMUSIC)
     SkyUi.saveMode(DashboardMode.MULTIMEDIA)
+    // İçeride şarkı çalıyorsa kesilmez
+    if (!MusicWeb.state.value.playing && MusicBrowser.signedIn(context) != null) { showAccount(false); return }
     inAppOnly = false
     asked++
     MediaNav.show(youtube = false, player = false)
@@ -57,6 +67,7 @@ internal fun YtMusicPane(modifier: Modifier) {
     val ctx = LocalContext.current
     val started by MusicWeb.started.collectAsStateWithLifecycle()
     val notice by MusicWeb.notice.collectAsStateWithLifecycle()
+    val blocked = MusicWeb.state.collectAsStateWithLifecycle().value.blocked
     val locked = LocalDriveLock.current
     // Kullanıcı "YT Music" kısayoluna başka bir müzik uygulaması seçtiyse o açılır
     val revision = Shortcut.revision.intValue
@@ -67,9 +78,13 @@ internal fun YtMusicPane(modifier: Modifier) {
     val browser = remember(revision, started) { MusicBrowser.find(ctx) }
     var signed by remember(browser) { mutableStateOf(browser != null && MusicBrowser.usedBy(browser)) }
     var web by remember(asked) { mutableStateOf(!inAppOnly && MusicBrowser.signedIn(ctx) != null) }
-    LaunchedEffect(web, locked) { if (web) { if (locked) MusicWeb.start(ctx) else MusicWeb.stop() } }
+    LaunchedEffect(web) { if (web) MusicWeb.stop() }
     if (web && browser != null && !locked) {
         EmbedPane(com.arabaos.launcher.embed.Embed.MUSIC, com.arabaos.launcher.embed.Embed.WEB + browser, modifier) { web = false }
+        return
+    }
+    if (web && browser != null) {
+        Box(modifier, contentAlignment = Alignment.Center) { Text("Müzik çalmaya devam eder.\nŞarkı seçmek için aracı durdurun.", fontSize = 18.sp) }
         return
     }
     var native by remember { mutableStateOf(false) }
@@ -104,7 +119,7 @@ internal fun YtMusicPane(modifier: Modifier) {
         when {
             // Sürüşte liste ve arama kapalıdır; müzik ve soldaki büyük düğmeler çalışır
             started && locked -> Box(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
-                Text("Müzik çalmaya devam eder.\nŞarkı seçmek için aracı durdurun.", fontSize = 18.sp)
+                Text((if (blocked) "Bu şarkı çalmıyor." else "Müzik çalmaya devam eder.") + "\nŞarkı seçmek için aracı durdurun.", fontSize = 18.sp)
             }
             started -> AndroidView(
                 factory = { c -> FrameLayout(c) },

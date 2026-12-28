@@ -1,10 +1,10 @@
 # SkyView: Skywell ET5 için araç ekranı
 
 SkyView, Skywell ET5'in araç ekranı için yazılmış bir Android ana ekran uygulamasıdır (launcher).
-Bu belge **0.9.53** (sürüm kodu 63) içindir. Sürüm sürüm değişiklikler [CHANGELOG.md](CHANGELOG.md),
+Bu belge **0.9.54** (sürüm kodu 64) içindir. Sürüm sürüm değişiklikler [CHANGELOG.md](CHANGELOG.md),
 test sonuçları [TEST_REPORT.md](TEST_REPORT.md) dosyasındadır.
 
-> **Gerçek araçta denenmedi.** 0.9.53, Android 9 emülatöründe denendi. Aşağıda "araçta denenmedi" yazan
+> **Gerçek araçta denenmedi.** 0.9.54, Android 9 emülatöründe denendi. Aşağıda "araçta denenmedi" yazan
 > özelliklerin araçta çalışacağı doğrulanmış değildir. Uygulamayı araç park hâlindeyken kurup deneyin.
 
 ## Ekran
@@ -74,7 +74,7 @@ bağlıdır. Örnekler: "sonraki", "radyo aç", "eve git", "şarjım kaç", "kli
 
 ## Kurulum ve güncelleme
 
-- APK: [Son sürüm](https://github.com/yasinled66/skyview/releases/latest) sayfasındaki `SkyView-0.9.53-a9.apk`
+- APK: [Son sürüm](https://github.com/yasinled66/skyview/releases/latest) sayfasındaki `SkyView-0.9.54-a9.apk`
   (Android 9). USB bellekten dosya yöneticisiyle kurulabilir; araç bilinmeyen kaynaktan kuruluma izin vermelidir.
 - Uygulama yeni sürümü kendisi denetler. İndirilen dosyanın SHA-256 özetini ve imzasını doğrular, kurulumu Android'in
   kendi ekranında siz onaylarsınız.

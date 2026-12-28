@@ -38,7 +38,7 @@ class ClickHelper : AccessibilityService() {
                     cb(r?.let { find(it, job.labels) }?.let { checkedNear(it) })
                 }, 700)
             }
-            finish(job, target.text?.toString() ?: target.contentDescription?.toString())
+            finish(job, target.text?.toString() ?: target.contentDescription?.toString() ?: "?")
         }
     }
 
@@ -78,6 +78,7 @@ class ClickHelper : AccessibilityService() {
         pending = null
         if (clicked != null) {
             CarBridge.say("${job.title}: aracın ekranında \"$clicked\" düğmesine basıldı")
+            job.onPressed?.invoke()
             // Basıldıktan sonra SkyView'a geri dön
             Handler(Looper.getMainLooper()).postDelayed({
                 packageManager.getLaunchIntentForPackage(packageName)?.let { runCatching { startActivity(it.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_REORDER_TO_FRONT)) } }
@@ -85,11 +86,11 @@ class ClickHelper : AccessibilityService() {
         } else {
             val seen = mutableListOf<String>(); texts(rootInActiveWindow, seen)
             lastScreen.value = "${job.title} için düğme bulunamadı. Ekrandaki yazılar: " + seen.distinct().take(60).joinToString(" | ")
-            CarBridge.say("${job.title}: düğme bulunamadı, ekrandaki yazılar Araç ekranına kaydedildi")
+            CarBridge.say("${job.title}: düğme bulunamadı. Aracın ekranı açık, oradan basabilirsiniz; yazılar Teşhis'e kaydedildi")
         }
     }
 
-    private data class Job(val title: String, val labels: List<Regex>, val deadline: Long, val onState: ((Boolean?) -> Unit)? = null)
+    private data class Job(val title: String, val labels: List<Regex>, val deadline: Long, val onState: ((Boolean?) -> Unit)? = null, val onPressed: (() -> Unit)? = null)
 
     companion object {
         @Volatile private var instance: ClickHelper? = null
@@ -127,13 +128,13 @@ class ClickHelper : AccessibilityService() {
         fun toggleSplit(): Boolean = instance?.performGlobalAction(GLOBAL_ACTION_TOGGLE_SPLIT_SCREEN) == true
 
         /** Ekranı açar ve yazısı labels'tan birine uyan düğmeye basar. Hizmet kapalıysa ayarını açar. */
-        fun press(context: Context, title: String, open: Intent, labels: List<String>, onState: ((Boolean?) -> Unit)? = null): Boolean {
+        fun press(context: Context, title: String, open: Intent, labels: List<String>, onState: ((Boolean?) -> Unit)? = null, onPressed: (() -> Unit)? = null): Boolean {
             if (instance == null) {
                 CarBridge.say("Önce Erişilebilirlik'te \"SkyView tıklama yardımcısı\"nı açın, sonra tekrar basın")
                 runCatching { context.startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
                 return false
             }
-            val job = Job(title, labels.map { Regex(it, RegexOption.IGNORE_CASE) }, android.os.SystemClock.elapsedRealtime() + 7_000, onState)
+            val job = Job(title, labels.map { Regex(it, RegexOption.IGNORE_CASE) }, android.os.SystemClock.elapsedRealtime() + 7_000, onState, onPressed)
             pending = job
             if (runCatching { context.startActivity(open.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }.isFailure) {
                 pending = null; CarBridge.say("$title: aracın ekranı açılamadı"); return false

@@ -112,7 +112,19 @@ private val VIDEO_CHIPS = listOf("Gündem" to "haberler bugün", "Komedi" to "ko
 @Composable
 internal fun MultimediaScreen(modifier: Modifier, onClose: () -> Unit) {
     val m = rememberMedia()
-    val current by MusicWeb.current.collectAsStateWithLifecycle()
+    val blocked = MusicWeb.state.collectAsStateWithLifecycle().value.blocked
+    // Oturum isteyen şarkı için boş oynatıcı gösterilmez; uyarı ve seçenekler görünür kalır
+    val current = MusicWeb.current.collectAsStateWithLifecycle().value.takeIf { !blocked }
+    LaunchedEffect(blocked) { if (blocked) MediaNav.nowPlaying = false }
+    // Oturumlu tarayıcı varsa sorulmaz: aynı şarkı orada açılır
+    val ctx = LocalContext.current; val locked = LocalDriveLock.current
+    val refused = MusicWeb.state.collectAsStateWithLifecycle().value.blockedId
+    LaunchedEffect(refused, locked) {
+        if (refused != null && !locked && MusicBrowser.playInside(ctx, refused, MusicWeb.videoOpen)) {
+            MusicBrowser.inAppBlocked = true
+            com.arabaos.launcher.car.CarBridge.say("YouTube oturum istedi; şarkı hesabınızın açık olduğu tarayıcıda açılıyor. Kendiliğinden çalmazsa oynat düğmesine dokunun.")
+        }
+    }
     // Görünen sekme: kullanıcının seçtiği kaynak; seçmediyse çalan kaynak, o da yoksa YouTube Music
     val shown = SkyUi.mediaSource.takeIf { it != MediaSource.NONE } ?: m.source.takeIf { it != MediaSource.NONE } ?: MediaSource.YTMUSIC
     val video = MediaNav.youtube
@@ -190,14 +202,20 @@ private fun PlayerHost(modifier: Modifier) {
 private fun WebMedia(video: Boolean) {
     val started by MusicWeb.started.collectAsStateWithLifecycle()
     val notice by MusicWeb.notice.collectAsStateWithLifecycle()
+    val web by MusicWeb.state.collectAsStateWithLifecycle()
     val locked = LocalDriveLock.current
     Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         notice?.let { Text(it, fontSize = 14.sp, color = SkyDanger) }
+        // Sürüşte seçim kapalıdır; seçenekler araç durunca görünür
+        if (!locked) web.blockedId?.let { BlockedSongOffer(it) }
         if (MediaNav.account) {
-            Chip("‹ Listeye dön", false) { MediaNav.account = false }
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                Chip("‹ Listeye dön", false) { MediaNav.account = false }
+                MediaPermissionChip()
+            }
             YtMusicPane(Modifier.weight(1f).fillMaxWidth())
         } else {
-        val watching = MediaNav.player && started && !locked
+        val watching = MediaNav.player && started && !locked && !web.blocked
         if (watching) Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Chip("‹ Listeye dön", false) { MediaNav.player = false }
             Chip("Sayfada geri", false) { MusicWeb.back() }
@@ -207,7 +225,7 @@ private fun WebMedia(video: Boolean) {
             PlayerHost(Modifier.fillMaxSize())
             if (!watching) Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.surface) {
                 if (locked) Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                    Text("Müzik çalmaya devam eder.\nSeçim yapmak için aracı durdurun.", fontSize = 18.sp)
+                    Text((if (web.blocked) "Bu şarkı çalmıyor." else "Müzik çalmaya devam eder.") + "\nSeçim yapmak için aracı durdurun.", fontSize = 18.sp)
                 } else Browse(video)
             }
         }
@@ -250,6 +268,7 @@ private fun Browse(video: Boolean) {
         fun play(t: Track) {
             val list = tracks ?: return
             if (!video) SkyUi.saveSource(MediaSource.YTMUSIC)
+            if (MusicBrowser.inAppBlocked && MusicBrowser.playInside(ctx, t.id, video)) { MediaLibrary.played(t); return }
             MusicWeb.open(ctx, t, list, video)
             if (video) MediaNav.player = true
         }

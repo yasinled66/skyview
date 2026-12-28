@@ -15,6 +15,8 @@ adb shell wm size 1080x1920
 adb shell wm density 160
 adb shell settings put system accelerometer_rotation 0
 adb shell settings put system user_rotation 1
+# Chrome'un ilk açılış sayfaları sorulmasın (yalnızca bu test emülatöründe)
+adb shell 'echo "chrome --disable-fre --no-first-run --no-default-browser-check" > /data/local/tmp/chrome-command-line; chmod 644 /data/local/tmp/chrome-command-line; am set-debug-app --persistent com.android.chrome'
 adb logcat -G 8M; adb logcat -c
 adb shell am instrument -w com.arabaos.launcher.test/androidx.test.runner.AndroidJUnitRunner | tee result.txt
 # Art arda: ara sıra çıkan çökmeleri yakalamak için
@@ -25,6 +27,6 @@ adb logcat -d -s SKYA_MUSIC SKYA_EMBED AndroidRuntime:E InputDispatcher InputMan
 adb logcat -b crash -d | cut -c1-220 | sed "s/^/CRASH /" | head -90 || true
 adb logcat -d | grep -E "am_crash|Force stopping com.arabaos|Killing .*arabaos|has died" | cut -c1-250 | sed "s/^/CRASH /" | tail -12
 mkdir -p shots
-for n in m0 m1 m2 m3 m4 e1 e2 e3 e4 bad1 bad2 bad3 bad4; do adb pull "/sdcard/Android/data/com.arabaos.launcher/files/$n.png" shots/ || true; done
-grep -F 'OK (13 tests)' result.txt
+for n in m0 m1 m2 m3 m4 e1 e2 e3 e4 b1 b2 b3 bad1 bad2 bad3 bad4; do adb pull "/sdcard/Android/data/com.arabaos.launcher/files/$n.png" shots/ || true; done
+grep -F 'OK (15 tests)' result.txt
 for i in 1 2 3 4; do grep -F 'OK (4 tests)' "again$i.txt"; done
