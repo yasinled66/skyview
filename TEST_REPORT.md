@@ -1,30 +1,32 @@
-# SkyView 0.9.53: test raporu
+# SkyView 0.9.54: test raporu
 
-Sürüm kodu 63, Android 9 (targetSdk 28). Kaynak: `v0.9.53` etiketi, commit `c25e6121c0425fbba8e5910dce768179452f6b8f`.
+Sürüm kodu 64, Android 9 (targetSdk 28). Kaynak: `v0.9.54` etiketi, commit `71857fffb4e8c05092b51a59c494a87a426eb206`.
 
-Sonuçlar bu commit için 27 Aralık 2026'da yapılan
-[GitHub Actions çalıştırmasından](https://github.com/yasinled66/skyview/actions/runs/52120476524) alınmıştır.
+Sonuçlar bu commit için 28 Aralık 2026'da yapılan
+[GitHub Actions çalıştırmasından](https://github.com/yasinled66/skyview/actions/runs/52202878577) alınmıştır.
 
 ## Geçenler
 
 | Kontrol | Sonuç |
 |---|---|
-| Birim testleri (`testDebugUnitTest -Ptarget28`; kaynakta 23 dosyada 111 test) | Geçti |
+| Birim testleri (`testDebugUnitTest -Ptarget28`; kaynakta 137 test) | Geçti |
 | İmzalı Android 9 APK derlemesi, paket adı ve imza sertifikası denetimi | Geçti |
 | Emülatör (Android 9): 0.9.36 üzerine güncelleme, açılış, açılış filmi, sahte GPS ile konum, çökme yok | Geçti |
-| Emülatör (Android 9): cihaz testleri, 13 test | Geçti |
+| Emülatör (Android 9): cihaz testleri, 15 test | Geçti |
 | Emülatör (Android 9): içeride uygulama açma ve müzik testleri, art arda 4 kez 4 test | Geçti |
 | Araç "ikinci ekran" özelliğini vermediğinde nedenin gösterilmesi, 1 test | Geçti |
+| Emülatördeki Chrome tam ekrandan SkyView'un içine taşındı, seçilen şarkının sayfası orada açıldı (Google hesabı yok, şarkının sesi doğrulanmadı) | Geçti |
 | Firefox ve Opera paketlerinin adres, özet ve yayıncı imzası denetimi | Geçti |
 
 Emülatör araç değildir. Bu testler araç verisini, araç komutlarını ve Skywell yazılımının davranışını doğrulamaz.
 
 ## Gerçek araçta denenmeyenler
 
-0.9.53 gerçek araçta hiç denenmedi. Sürüm notlarına göre aşağıdakiler de araçta denenmemiştir:
+0.9.54 gerçek araçta hiç denenmedi. Sürüm notlarına göre aşağıdakiler de araçta denenmemiştir:
 
 | Sürüm | Denenmeyen |
 |---|---|
+| 0.9.54 | Oturumlu tarayıcının YT Music'te içeride açılması (Opera ve Firefox emülatörde de denenmedi), gerçek Yandex'e rota ve "Nereye?", klima sonucunun okunması, aracın klima ekranı, T-Box teşhisi |
 | 0.9.53 | Harita yanında medya paneli, YouTube ve YT Music listeleri |
 | 0.9.52 | Uyku, Parti ve Kamp modları |
 | 0.9.51 | "Burada devam et", büyütülen klima aç/kapat düğmesi |
@@ -43,7 +45,7 @@ Test emülatöründe YouTube "oturum açın" diyerek çalmayı engelledi. Listed
 ## Araçtan gelen tek doğrulama
 
 0.9.19 notlarına göre üreticinin batarya yüzdesi (`0x1160031B`) araç göstergesiyle aynı çıktı: 32.0 = %32.
-Bu, okunan değerin karşılaştırmasıdır; 0.9.53'ün araçta denendiği anlamına gelmez.
+Bu, okunan değerin karşılaştırmasıdır; 0.9.54'ün araçta denendiği anlamına gelmez.
 
 ## Eski sürümler
 
