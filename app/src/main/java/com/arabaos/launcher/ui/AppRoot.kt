@@ -74,6 +74,7 @@ fun AppRoot() {
     // SkyView ayarları da sol sütunda açılır
     var settingsOpen by rememberSaveable { mutableStateOf(false) }
     SkyPrefs.load()
+    remember { com.arabaos.launcher.media.MediaPackages.musicBrowser = MusicBrowser.used() }
     NativeInstallDialog()
     var welcome by rememberSaveable { mutableStateOf(true) }
     LaunchedEffect(Unit) { com.arabaos.launcher.apps.AppRepo.prepareIcons(context.applicationContext) }
@@ -198,7 +199,10 @@ fun AppRoot() {
                         Tab.Map -> Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(8.dp)) { Box(Modifier.weight(0.55f).fillMaxHeight()) {
                             // Karşılama videosu oynarken harita başlatılmaz
                             // Sürüşte kurulu Yandex kendiliğinden açılır; SkyView haritası o zaman hiç başlatılmaz
-                            val auto = androidx.compose.runtime.remember(SkyPrefs.navProvider, SkyPrefs.yandexDrive, SkyUi.navClosed) {
+                            // Kurulumdan dönünce de yeniden bakılır: Yandex sonradan kurulduysa SkyView'u yeniden başlatmak gerekmez
+                            var visit by remember { androidx.compose.runtime.mutableIntStateOf(0) }
+                            androidx.lifecycle.compose.LifecycleResumeEffect(Unit) { visit++; onPauseOrDispose { } }
+                            val auto = androidx.compose.runtime.remember(SkyPrefs.navProvider, SkyPrefs.yandexDrive, SkyUi.navClosed, visit) {
                                 if (SkyPrefs.yandexDrive && !SkyUi.navClosed && com.arabaos.launcher.embed.Embed.usable(context)) com.arabaos.launcher.apps.SplitLauncher.preferredNav(context, SkyPrefs.navProvider) else null
                             }
                             val embedded = SkyUi.embeddedNav ?: auto
@@ -222,6 +226,7 @@ fun AppRoot() {
                         Tab.Car -> Panel { CarHub() }
                     }
                     if (SkyUi.seatPane) SeatPane(Modifier.fillMaxSize()) { SkyUi.seatPane = false }
+                    if (SkyUi.climatePane) ClimatePane(Modifier.fillMaxSize()) { SkyUi.climatePane = false }
                     VoiceOverlay(Modifier.align(Alignment.TopCenter).padding(16.dp))
                     CarNotice(Modifier.align(Alignment.BottomCenter).padding(16.dp))
                     com.arabaos.launcher.phone.CallOverlay(Modifier.align(Alignment.Center))
@@ -266,7 +271,7 @@ private fun CarNotice(modifier: Modifier = Modifier) {
     LaunchedEffect(notice) {
         val n = notice ?: return@LaunchedEffect
         visible = n.second
-        kotlinx.coroutines.delay(3000)
+        kotlinx.coroutines.delay((n.second.length * 60L).coerceIn(3000L, 8000L)) // uzun yazı okunacak kadar kalır
         visible = null
     }
     val text = visible ?: return

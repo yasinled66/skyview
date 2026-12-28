@@ -27,7 +27,7 @@ internal fun EmbedPane(slot: String, pkg: String, modifier: Modifier, bar: Boole
     val ctx = LocalContext.current
     val state by Embed.state(slot).collectAsStateWithLifecycle()
     var again by remember { mutableIntStateOf(0) }
-    val scale = if (SkyPrefs.smooth && slot != Embed.SEAT) 0.75f else 1f
+    val scale = if (SkyPrefs.smooth && !Embed.carSlot(slot)) 0.75f else 1f
     // Tarayıcı ("web:") tam ekranda da aynı adresle açılır
     fun full() { if (pkg.startsWith(Embed.WEB)) MusicBrowser.open(ctx) else AppRepo.launch(ctx, pkg) }
     // Geçici aksaklıkta (yoğunluk, kopan yardımcı) kendisi yeniden dener
@@ -40,10 +40,12 @@ internal fun EmbedPane(slot: String, pkg: String, modifier: Modifier, bar: Boole
     Column(modifier) {
         if (bar) Row(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surface).padding(horizontal = 8.dp), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
             TextButton(onClick = { Embed.back(ctx, slot) }) { Text("Geri", fontSize = 18.sp) }
+            if (slot == Embed.NAV) TargetButton()
             Spacer(Modifier.weight(1f))
             TextButton(onClick = { Embed.close(slot); onExit(); full() }) { Text("Tam ekran", fontSize = 18.sp) }
             TextButton(onClick = { Embed.close(slot); onExit() }) { Text("Kapat", fontSize = 18.sp) }
         }
+        if (slot == Embed.NAV && state is Embed.State.Shown) LocationHint(pkg)
         Box(Modifier.fillMaxWidth().weight(1f)) {
             // Alanın penceredeki yeri: buraya dokununca odak SkyView'a gidip gelmesin (gidip gelirse tıklama kaybolur)
             val token = androidx.compose.ui.platform.LocalView.current
@@ -68,7 +70,7 @@ internal fun EmbedPane(slot: String, pkg: String, modifier: Modifier, bar: Boole
                             override fun onSurfaceTextureAvailable(t: SurfaceTexture, w: Int, h: Int) { surface = Surface(t).also { draw(t, it, w, h) } }
                             override fun onSurfaceTextureSizeChanged(t: SurfaceTexture, w: Int, h: Int) { surface?.let { draw(t, it, w, h) } }
                             override fun onSurfaceTextureDestroyed(t: SurfaceTexture): Boolean { Embed.hide(slot); surface?.release(); surface = null; return true }
-                            override fun onSurfaceTextureUpdated(t: SurfaceTexture) {}
+                            override fun onSurfaceTextureUpdated(t: SurfaceTexture) { Embed.frame(slot) }
                         }
                         setOnTouchListener { _, e ->
                             // Dokunma da aynı oranda küçültülür

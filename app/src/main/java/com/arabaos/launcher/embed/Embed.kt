@@ -31,6 +31,9 @@ object Embed {
     const val NAV = "nav"
     const val MUSIC = "music"
     const val SEAT = "seat"
+    const val CLIMATE = "climate"
+    /** Aracın kendi koltuk ve klima ekranları: yalnızca dokunmayı anında ileten yol kullanılır */
+    fun carSlot(slot: String) = slot == SEAT || slot == CLIMATE
     /** Paket adının önüne gelirse: o tarayıcı YouTube Music adresiyle açılır */
     const val WEB = "web:"
     private const val FEATURE = "android.software.activities_on_secondary_displays"
@@ -43,8 +46,8 @@ object Embed {
         data class Starting(val step: String = "Uygulama açılıyor") : State
         /** [hint]: uygulama açık ama eksik çalışan bir şey varsa */
         data class Shown(val hint: String = "") : State
-        /** [retry]: geçici durum, ekran kendisi yeniden dener. [detail]: aracın verdiği teknik yanıt; ekranda küçük yazılır */
-        data class Failed(val why: String, val detail: String = "", val retry: Boolean = false) : State
+        /** [retry]: geçici durum, ekran kendisi yeniden dener. [detail]: aracın verdiği teknik yanıt; ekranda küçük yazılır. [ask]: araç ekranında onay bekleniyor */
+        data class Failed(val why: String, val detail: String = "", val retry: Boolean = false, val ask: Boolean = false) : State
     }
 
     private val states = java.util.concurrent.ConcurrentHashMap<String, MutableStateFlow<State>>()
@@ -85,7 +88,7 @@ object Embed {
     }
 
     /** [fatal]: ikinci yol da ADB istediği için denenmez */
-    private class Problem(val text: String, val fatal: Boolean, val retry: Boolean = false)
+    private class Problem(val text: String, val fatal: Boolean, val retry: Boolean = false, val ask: Boolean = false)
 
     private fun connect(c: Context, step: (String) -> Unit): Problem? {
         if (onlyOwn) return Problem("Yardımcı atlandı (test)", false)
@@ -100,7 +103,7 @@ object Embed {
         while (!latch.await(500, TimeUnit.MILLISECONDS)) {
             val sec = (SystemClock.elapsedRealtime() - t0) / 1000
             when (end.get()) {
-                Adb.R.Approval -> { token = null; return Problem("Araç ekranındaki ADB onayına izin verip yeniden deneyin.", true) }
+                Adb.R.Approval -> { token = null; return Problem("Araç ekranındaki ADB onayına izin verip yeniden deneyin.", true, ask = true) }
                 Adb.R.Slow -> { token = null; return Problem(Adb.SLOW, true, retry = true) }
                 Adb.R.Unreachable -> if (text.isEmpty()) { token = null; return Problem("Aracın ADB bağlantısı kapalı.", true) } else break
                 is Adb.R.Out -> if (!latch.await(1, TimeUnit.SECONDS)) break else return null
@@ -140,55 +143,76 @@ object Embed {
     /** Yüzey hazır olduğunda çağrılır; uygulama zaten açıksa yalnızca görüntüsü geri gelir */
     fun show(context: Context, slot: String, pkg: String, w: Int, h: Int, dpi: Int, surface: Surface) {
         val c = context.applicationContext; val f = flow(slot)
-        if (f.value !is State.Shown) f.value = State.Starting()
+        if (f.value !is State.Shown || opened[slot] != pkg) f.value = State.Starting()
         worker.execute {
             val component = target(c, pkg)
+            val fresh = f.value !is State.Shown || opened[slot] != pkg
             opened[slot] = pkg
+            if (fresh) { since[slot] = SystemClock.elapsedRealtime(); drawn.remove(slot) }
+            // Tarayıcı ilk kez açılıyorsa beklenen şarkıyla açılır; ana sayfa boşuna yüklenmez
+            val song = if (fresh && pkg.startsWith(WEB)) routes[slot]?.takeIf { it.pkg == pkg } else null
             f.value = when {
                 Build.VERSION.SDK_INT != 28 -> State.Failed("Uygulamayı içeride gösterme yalnızca Android 9'da çalışır.")
                 component == null -> State.Failed("Uygulama yüklü değil.")
                 !surface.isValid -> return@execute
-                own.containsKey(slot) -> openOwn(c, slot, component, w, h, dpi, surface)
+                own.containsKey(slot) -> openOwn(c, slot, component, song?.uri ?: "", w, h, dpi, surface)
                 else -> {
                     if (server?.isBinderAlive != true || f.value !is State.Shown) com.arabaos.launcher.apps.Ram.autoClean(c, pkg.removePrefix(WEB))
                     val problem = connect(c) { f.value = State.Starting(it) }
                     if (problem == null) {
-                        val error = send(EmbedServer.OPEN, slot) { it.writeString(component); put(it, w, h, dpi, surface) }
+                        val error = send(EmbedServer.OPEN, slot) { it.writeString(component + (song?.uri ?: "")); put(it, w, h, dpi, surface) }
                         if (error.isNullOrEmpty()) State.Shown() else failed(c, error)
-                    } else if (problem.fatal || slot == SEAT) failed(c, problem.text.replaceFirst(": ", "\n")).copy(retry = problem.retry) // koltukta yalnızca anlık dokunma ileten yol kullanılır
+                    } else if (problem.fatal || carSlot(slot)) failed(c, problem.text.replaceFirst(": ", "\n")).copy(retry = problem.retry, ask = problem.ask) 
                     else {
                         android.util.Log.w("SKYA_EMBED", problem.text)
                         f.value = State.Starting("Yedek yöntem deneniyor")
-                        openOwn(c, slot, component, w, h, dpi, surface).let { if (it is State.Failed) it.copy(detail = (it.detail + "\n" + problem.text).trim()) else it }
+                        openOwn(c, slot, component, song?.uri ?: "", w, h, dpi, surface).let { if (it is State.Failed) it.copy(detail = (it.detail + "\n" + problem.text).trim()) else it }
                     }
                 }
             }
-            if (f.value is State.Shown) routes.remove(slot)?.let { r ->
-                // Yeni açılan uygulama açılış ekranını geçsin
-                if (SystemClock.elapsedRealtime() - r.at > 1500) Thread.sleep(3000)
-                sendRoute(c, slot, r)
-            }
+            val s = f.value
+            if (s is State.Shown) { if (song != null) routes.remove(slot, song); pump(c, slot) }
+            else if (s is State.Failed) routes[slot]?.let { r -> if (giveUp(s, SystemClock.elapsedRealtime() - r.at) && routes.remove(slot, r)) ui.post(r.onFail) }
         }
     }
 
-    // ---- İçerideki Yandex'e rota ----
+    // ---- İçerideki Yandex'e rota, içerideki tarayıcıya şarkı ----
+    private val ui by lazy { android.os.Handler(android.os.Looper.getMainLooper()) }
+    /** Uygulamanın bu alanda açılmaya başladığı an ve ilk görüntüsünün geldiği an */
+    private val since = java.util.concurrent.ConcurrentHashMap<String, Long>()
+    private val drawn = java.util.concurrent.ConcurrentHashMap<String, Long>()
+    /** Alana görüntü geldikçe çağrılır; yalnızca ilki tutulur */
+    fun frame(slot: String) { if (!drawn.containsKey(slot)) drawn.putIfAbsent(slot, SystemClock.elapsedRealtime()) }
+
+    /** Yeni açılan uygulama açılış ekranını geçmeden bağlantı kaybolabilir: ilk görüntüden 4 sn sonra, görüntü bilinmiyorsa 15 sn sonra gönderilir. 0: şimdi */
+    internal fun waitMs(sinceOpen: Long, sinceDrawn: Long?): Long = if (sinceOpen >= 15_000 || (sinceDrawn ?: 0) >= 4_000) 0 else 700
+    /** İçeride açılamayan uygulamanın rotası boşa beklemesin; tam ekranda açılır. Onay ya da kısa süreli yeniden deneme beklenirken tutulur. */
+    internal fun giveUp(s: State.Failed, waited: Long) = !s.ask && (!s.retry || waited > 40_000)
+
+    private fun pump(c: Context, slot: String) {
+        val r = routes[slot] ?: return
+        if (flow(slot).value !is State.Shown || opened[slot] != r.pkg) return
+        val now = SystemClock.elapsedRealtime(); val wait = waitMs(now - (since[slot] ?: 0L), drawn[slot]?.let { now - it })
+        if (wait > 0) ui.postDelayed({ worker.execute { pump(c, slot) } }, wait)
+        else if (routes.remove(slot, r)) sendRoute(c, slot, r)
+    }
     private class Route(val pkg: String, val uri: String, val onFail: () -> Unit) { val at = SystemClock.elapsedRealtime() }
     private val routes = java.util.concurrent.ConcurrentHashMap<String, Route>()
 
-    /** Rotayı içerideki uygulamaya verir; uygulama henüz açılmadıysa açılınca gönderilir. Olmazsa [onFail] ana iş parçacığında çağrılır. */
+    /** Rotayı ya da ("web:" tarayıcısına) şarkıyı içerideki uygulamaya verir; uygulama henüz açılmadıysa açılınca gönderilir. Olmazsa [onFail] ana iş parçacığında çağrılır. */
     fun route(context: Context, slot: String, pkg: String, uri: String, onFail: () -> Unit) {
         val c = context.applicationContext; val r = Route(pkg, uri, onFail)
-        if (!EmbedText.routeOk(pkg, uri)) { onFail(); return }
+        if (!EmbedText.routeOk(pkg.removePrefix(WEB), uri, pkg.startsWith(WEB))) { onFail(); return }
         routes[slot] = r
-        worker.execute { if (flow(slot).value is State.Shown && opened[slot] == pkg && routes.remove(slot, r)) sendRoute(c, slot, r) }
+        worker.execute { pump(c, slot) }
     }
     private val opened = java.util.concurrent.ConcurrentHashMap<String, String>()
 
     private fun sendRoute(c: Context, slot: String, r: Route) {
         val o = own[slot]
-        val ok = if (o != null) (shell(c, EmbedText.route(user(), o.id, r.pkg, r.uri)) as? Adb.R.Out)?.text?.let { "Starting" in it && "Error" !in it } == true
+        val ok = if (o != null) (shell(c, EmbedText.route(user(), o.id, r.pkg.removePrefix(WEB), r.uri)) as? Adb.R.Out)?.text?.let { "Starting" in it && "Error" !in it } == true
             else send(EmbedServer.ROUTE, slot) { it.writeString(r.uri) } == ""
-        if (!ok) android.os.Handler(android.os.Looper.getMainLooper()).post(r.onFail)
+        if (!ok) ui.post(r.onFail)
     }
 
     private fun failed(c: Context, error: String): State.Failed {
@@ -202,7 +226,7 @@ object Embed {
     private class Own(val display: VirtualDisplay, val component: String, var touch: Boolean = false) { val id get() = display.display.displayId }
     private val own = java.util.concurrent.ConcurrentHashMap<String, Own>()
 
-    private fun openOwn(c: Context, slot: String, component: String, w: Int, h: Int, dpi: Int, surface: Surface): State {
+    private fun openOwn(c: Context, slot: String, component: String, song: String, w: Int, h: Int, dpi: Int, surface: Surface): State {
         own[slot]?.let { o ->
             if (o.component == component) { o.display.resize(w, h, dpi); o.display.surface = surface; return flow(slot).value.takeIf { it is State.Shown } ?: State.Shown(hint(o)) }
             own.remove(slot); o.display.release()
@@ -214,16 +238,19 @@ object Embed {
         val display = made.getOrNull() ?: return failed(c, "Sanal ekran açılamadı\n" + (made.exceptionOrNull()?.message ?: ""))
         val o = Own(display, component)
         fun text(cmd: String) = when (val r = shell(c, cmd)) { is Adb.R.Out -> r.text; Adb.R.Approval -> "ADB onayı yok"; Adb.R.Slow -> "yanıt gecikti"; Adb.R.Unreachable -> "ADB kapalı" }
-        val stop = if (EmbedText.vendor(pkg) || web) "" else "am force-stop --user ${user()} $pkg; "
-        val answer = text(stop + EmbedText.start(user(), o.id, name, web) + " 2>&1").trim()
-        var stacks = ""
-        repeat(12) {
-            Thread.sleep(600); stacks = text("am stack list")
-            if (EmbedText.stackOf(stacks, pkg, o.id) >= 0) {
-                o.touch = EmbedText.inputTakesDisplay(text("input 2>&1"))
-                own[slot] = o
-                android.util.Log.i("SKYA_EMBED", "yedek yöntemle açıldı, dokunma=${o.touch}")
-                return State.Shown(hint(o))
+        val page = EmbedText.page(component + song)
+        var answer = ""; var stacks = ""
+        // Tarayıcı ilk denemede kapatılmaz (oturumu yeni açılmış olabilir); ana ekrandaki kopyasında kalırsa kapatılıp yeniden açılır
+        for (kill in if (EmbedText.vendor(pkg)) listOf(false) else if (web) listOf(false, true) else listOf(true)) {
+            answer = text((if (kill) "am force-stop --user ${user()} $pkg; " else "") + EmbedText.start(user(), o.id, name, page) + " 2>&1").trim()
+            repeat(12) {
+                Thread.sleep(600); stacks = text("am stack list")
+                if (EmbedText.stackOf(stacks, pkg, o.id) >= 0) {
+                    o.touch = EmbedText.inputTakesDisplay(text("input 2>&1"))
+                    own[slot] = o
+                    android.util.Log.i("SKYA_EMBED", "yedek yöntemle açıldı, dokunma=${o.touch}")
+                    return State.Shown(hint(o))
+                }
             }
         }
         val at = EmbedText.displayOf(stacks, pkg)

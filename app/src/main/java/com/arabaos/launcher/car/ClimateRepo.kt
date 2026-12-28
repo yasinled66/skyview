@@ -61,6 +61,9 @@ object ClimateRepo {
         }
     }
 
+    /** Anlık okuma (arka planda çağrılır); okunamazsa null */
+    fun now(context: Context): Climate? = runCatching { read(context) }.getOrNull()?.also { _state.value = it }
+
     private fun read(context: Context): Climate? =
         context.contentResolver.query(URI, null, null, null, null)?.use { c ->
             if (!c.moveToFirst()) return null

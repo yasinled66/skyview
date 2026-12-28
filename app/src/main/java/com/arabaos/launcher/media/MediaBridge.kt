@@ -33,9 +33,12 @@ interface MediaBridge {
 
 /** Paket adından kaynak türü (saf fonksiyon, test edilir) */
 object MediaPackages {
+    /** Kullanıcının YouTube Music oturumunu açtığı tarayıcı: orada çalan, YT Music sayılır */
+    @Volatile var musicBrowser: String? = null
     fun source(pkg: String?): MediaSource {
         val p = pkg?.lowercase() ?: return MediaSource.NONE
         return when {
+            p == musicBrowser?.lowercase() -> MediaSource.YTMUSIC
             // Sesli asistanın boş oturumu müzik değildir
             "googlequicksearchbox" in p || "assistant" in p -> MediaSource.NONE
             "youtube.music" in p -> MediaSource.YTMUSIC

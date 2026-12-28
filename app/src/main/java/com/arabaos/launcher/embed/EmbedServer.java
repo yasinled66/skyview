@@ -34,7 +34,7 @@ public final class EmbedServer extends Binder {
 
     static final String REFUSED = "Araç, uygulamayı içeride açmaya izin vermedi";
 
-    private static final class Slot { VirtualDisplay display; Object forwarder; String pkg; }
+    private static final class Slot { VirtualDisplay display; Object forwarder; String pkg; boolean web; }
 
     private final int client;
     private final DisplayManager displays;
@@ -132,7 +132,7 @@ public final class EmbedServer extends Binder {
                 case ROUTE: {
                     String uri = in.readString(), answer = "Uygulama içeride açık değil";
                     Slot x; synchronized (slots) { x = slots.get(name); }
-                    if (x != null && EmbedText.routeOk(x.pkg, uri)) {
+                    if (x != null && EmbedText.routeOk(x.pkg, uri, x.web)) {
                         int display = x.display.getDisplay().getDisplayId();
                         if (stackOf(x.pkg, display) >= 0) answer = sh(EmbedText.route(client / 100000, display, x.pkg, uri)).trim();
                     }
@@ -188,8 +188,9 @@ public final class EmbedServer extends Binder {
     }
 
     private String open(String name, String target, int w, int h, int dpi, Surface s) throws Exception {
-        boolean web = target.endsWith(EmbedText.WEB); // tarayıcı, yalnızca YouTube Music adresiyle açılır
-        String component = web ? target.substring(0, target.length() - EmbedText.WEB.length()) : target;
+        boolean web = target.contains(EmbedText.WEB); // tarayıcı, yalnızca YouTube Music adresiyle ya da tek bir şarkıyla açılır
+        String component = EmbedText.component(target), page = EmbedText.page(target);
+        if (web && page == null) return "Adres geçersiz";
         if (!component.matches("[A-Za-z0-9_.$]+/[A-Za-z0-9_.$]+")) return "Uygulama adı geçersiz";
         String pkg = component.substring(0, component.indexOf('/'));
         Slot x;
@@ -197,7 +198,7 @@ public final class EmbedServer extends Binder {
             x = slots.get(name);
             if (x != null && !x.pkg.equals(pkg)) { x.display.release(); slots.remove(name); x = null; }
             if (x == null) {
-                x = new Slot(); x.pkg = pkg;
+                x = new Slot(); x.pkg = pkg; x.web = web;
                 x.display = displays.createVirtualDisplay("SkyView " + name, w, h, dpi, s, FLAGS);
                 if (x.display == null) return "Sanal ekran açılamadı";
                 x.forwarder = input.getClass().getMethod("createInputForwarder", int.class).invoke(input, x.display.getDisplay().getDisplayId());
@@ -209,12 +210,14 @@ public final class EmbedServer extends Binder {
         // Ana ekranda açık kalan kopya sanal ekrana taşınmaz; önce kapatılır
         int user = client / 100000; // araç, sürücüyü 0 dışında bir kullanıcıyla çalıştırabilir
         boolean vendor = EmbedText.vendor(pkg);
-        String start = EmbedText.start(user, display, component, web), started = "";
+        String start = EmbedText.start(user, display, component, page), started = "";
         // Önce kabuk yetkisiyle; olmazsa ve araçta hazır "su" varsa yalnızca bu açma komutu onunla yinelenir
-        for (String as : new String[]{"", "su 0 "}) {
+        // Tarayıcı ilk denemede kapatılmaz (oturumu yeni açılmış olabilir); ana ekrandaki kopyasında kalırsa kapatılıp yeniden açılır
+        int n = 0;
+        for (String as : web ? new String[]{"", "", "su 0 "} : new String[]{"", "su 0 "}) {
             if (!as.isEmpty() && sh("command -v su").trim().isEmpty()) { started += " · araçta su yok"; break; }
-            if (!vendor && !web) sh("am force-stop --user " + user + " " + pkg);
-            started += (as.isEmpty() ? "kabuk: " : " · su: ") + sh((as.isEmpty() ? "" : "timeout 8 ") + as + start).trim();
+            if (!vendor && !(web && n++ == 0)) sh("am force-stop --user " + user + " " + pkg);
+            started += (as.isEmpty() ? " kabuk: " : " · su: ") + sh((as.isEmpty() ? "" : "timeout 8 ") + as + start).trim();
             for (int i = 0; i < 20; i++) { Thread.sleep(400); if (stackOf(pkg, display) >= 0) { android.util.Log.i("SKYA_EMBED", "açıldı: " + (as.isEmpty() ? "kabuk" : "su")); return ""; } }
         }
         synchronized (slots) { slots.remove(name); }

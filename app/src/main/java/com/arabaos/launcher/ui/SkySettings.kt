@@ -244,6 +244,18 @@ fun openExternalRoute(ctx: Context, name: String, lat: Double, lon: Double, prov
         else android.widget.Toast.makeText(ctx, "$label yüklü değil", android.widget.Toast.LENGTH_LONG).show()
         return true
     }
+    val inside = pkg.startsWith("ru.yandex.") && com.arabaos.launcher.embed.Embed.usable(ctx)
+    fun show() { com.arabaos.launcher.settings.SkyUi.navClosed = false; com.arabaos.launcher.settings.SkyUi.embeddedNav = pkg }
+    if (wanted == "yandexnavi" && com.arabaos.launcher.drive.YandexLinks.left() == 0) {
+        if (com.arabaos.launcher.apps.AppRepo.resolve(ctx, "ru.yandex.yandexmaps") != null) {
+            com.arabaos.launcher.car.CarBridge.say("Yandex Navigasyon bugün başka rota kabul etmiyor (24 saatte en çok 5). Rota Yandex Haritalar'da açılıyor.")
+            return openExternalRoute(ctx, name, lat, lon, "yandexmaps")
+        }
+        com.arabaos.launcher.car.CarBridge.say("Yandex Navigasyon dışarıdan 24 saatte en çok 5 rota kabul ediyor. Hedefi Yandex'in kendi aramasından seçin.")
+        com.arabaos.launcher.data.Favorites.addRecent(name, lat, lon)
+        if (inside) show() else com.arabaos.launcher.apps.AppRepo.launch(ctx, pkg)
+        return true
+    }
     val y = String.format(java.util.Locale.US, "%.6f", lat); val x = String.format(java.util.Locale.US, "%.6f", lon)
     val uri = when (wanted) {
         "yandexnavi" -> "yandexnavi://build_route_on_map?lat_to=$y&lon_to=$x"
@@ -256,9 +268,9 @@ fun openExternalRoute(ctx: Context, name: String, lat: Double, lon: Double, prov
         android.widget.Toast.makeText(ctx, "$label rota bağlantısını açamadı", android.widget.Toast.LENGTH_LONG).show()
     }.isSuccess
     // Yandex, araç izin veriyorsa harita alanının içinde rotayla açılır
-    if (pkg.startsWith("ru.yandex.") && com.arabaos.launcher.embed.Embed.usable(ctx)) {
-        com.arabaos.launcher.settings.SkyUi.navClosed = false
-        com.arabaos.launcher.settings.SkyUi.embeddedNav = pkg
+    if (wanted == "yandexnavi") com.arabaos.launcher.drive.YandexLinks.used()
+    if (inside) {
+        show()
         com.arabaos.launcher.embed.Embed.route(ctx, com.arabaos.launcher.embed.Embed.NAV, pkg, uri) { full() }
     } else if (!full()) return true
     com.arabaos.launcher.drive.Navigator.stop()

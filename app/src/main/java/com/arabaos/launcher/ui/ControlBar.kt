@@ -69,9 +69,9 @@ fun ControlBar(modifier: Modifier = Modifier) {
                     onPlus = { send(CarCommand.FanStep(up = true)) }, small = true)
             }
             Pills {
-                Pill("A/C Aç", compact = true) { send(CarCommand.AcPower(true)) }
-                Pill("A/C Kapat", compact = true) { send(CarCommand.AcPower(false)) }
-                Pill("Tümünü kapat", compact = true, tint = androidx.compose.ui.graphics.Color(0xFF757575)) { send(CarCommand.ClimateAllOff) }
+                Pill("Klima aç", compact = true) { send(CarCommand.AcPower(true)) }
+                Pill("Klima kapat", compact = true) { send(CarCommand.AcPower(false)) }
+                Pill("Aracın klima ekranı", compact = true) { CarBridge.openClimate(ctx) }
             }
         }
         SeatAdjustSection(Modifier.weight(1.5f))

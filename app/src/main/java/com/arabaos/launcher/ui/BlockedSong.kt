@@ -65,10 +65,15 @@ internal object BlockedSong {
             Target.Install -> { installRequest.value = CompanionApp.OPERA; return true }
         }
         cancelPendingSplit()
+        // Oturumun açık olduğu tarayıcı SkyView'dan ayrılmadan, panelin içinde açılır
+        if (t is Target.Browser && MusicBrowser.signedIn(c) == pkg) return MusicBrowser.playInside(c, id, video)
         val ok = runCatching { c.startActivity(intent(pkg, id, video)) }.isSuccess
+        if (ok && t is Target.Browser) MusicBrowser.markUsed(pkg)
         if (ok) close() else Toast.makeText(c, "Şarkı burada açılamadı. Diğer seçeneği deneyin.", Toast.LENGTH_LONG).show()
         return ok
     }
+
+    fun full(c: Context, pkg: String, id: String, video: Boolean) { runCatching { c.startActivity(intent(pkg, id, video)) } }
 
     fun close() {
         MusicWeb.stop()
