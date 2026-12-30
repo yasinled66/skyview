@@ -70,6 +70,8 @@ object SkyPrefs {
     }
     var carModel by mutableStateOf("suv")
     var customPhoto by mutableStateOf(true)
+    var playIntro by mutableStateOf(true)
+    fun savePlayIntro(on: Boolean) { playIntro = on; Prefs.putBool("play_intro", on) }
     var introUri by mutableStateOf<String?>(null)
     fun selectCar(model: String) {
         carModel = model
@@ -175,6 +177,7 @@ object SkyPrefs {
                 ?: com.arabaos.launcher.telemetry.DashboardLayout.VEHICLE_PANEL_WEIGHT
             carModel = Prefs.getString("car_model") ?: "suv"
             customPhoto = Prefs.getString("custom_photo") != "0"
+            playIntro = Prefs.getBool("play_intro", true)
             introUri = Prefs.getString("intro_uri")
             carView = Prefs.getString("car_view") ?: "side"
             wake = Prefs.getString("wake") == "1"

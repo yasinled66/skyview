@@ -30,6 +30,8 @@ import androidx.compose.ui.graphics.Brush
 import com.arabaos.launcher.drive.TripRepo
 import com.arabaos.launcher.telemetry.DriveSplit
 import java.util.Locale
+import com.arabaos.launcher.settings.MediaSource
+import com.arabaos.launcher.settings.SkyUi
 
 private val panelShape = RoundedCornerShape(20.dp)
 private val tr = Locale("tr")
@@ -179,36 +181,70 @@ private fun ClimateCard(modifier: Modifier, tall: Boolean) {
     val c by ClimateRepo.state.collectAsStateWithLifecycle()
     val value = c?.setTemp?.takeIf { it in 5f..45f }
     val colors = MaterialTheme.colorScheme
+    val power = when (c?.raw?.get("power")?.toFloatOrNull()) {
+        1f -> true
+        0f -> false
+        else -> null
+    }
     val desc = listOfNotNull(c?.inside?.let { "İç %.1f°".format(tr, it) }, c?.fan?.let { "Fan $it" }).joinToString(" · ")
     Column(modifier.tintedCard(ice),
         horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
-        if (tall) Row(verticalAlignment = Alignment.CenterVertically) {
-            Icon(Icons.Filled.AcUnit, null, tint = ice, modifier = Modifier.size(18.dp))
-            Text("  Klima", fontSize = 15.sp, color = ice)
+        if (tall && power != null) Row(Modifier.fillMaxWidth().padding(start = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text("Klima", fontSize = 16.sp, color = ice, modifier = Modifier.weight(1f))
+            ClimatePower(power)
         }
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            if (!tall && power != null) ClimatePower(power)
             IconButton({ CarBridge.send(ctx, CarCommand.TempStep(false)) }, enabled = value != null) {
                 Icon(Icons.Filled.Remove, "Sıcaklığı azalt")
             }
             Box(Modifier.weight(1f).height(48.dp).clickable { CarBridge.openClimate(ctx) }, contentAlignment = Alignment.Center) {
-                Text(value?.let { (if (tall) "" else "Klima  ") + "%.1f°".format(tr, it) } ?: if (tall) "Aç ›" else "Klima ›",
+                Text(value?.let { "%.1f°".format(tr, it) } ?: "Klima ›",
                     fontSize = 21.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
             }
             IconButton({ CarBridge.send(ctx, CarCommand.TempStep(true)) }, enabled = value != null) {
                 Icon(Icons.Filled.Add, "Sıcaklığı artır")
             }
         }
-        if (tall && desc.isNotEmpty()) Text(desc, fontSize = 13.sp, maxLines = 1, color = colors.onSurfaceVariant)
+        if (tall && power == null) Text("Klima paneli", fontSize = 14.sp, color = ice)
+        if (tall && desc.isNotEmpty() && value != null && power == null) Text(desc, fontSize = 13.sp, maxLines = 1, color = colors.onSurfaceVariant)
+    }
+}
+
+@Composable
+private fun ClimatePower(power: Boolean?) {
+    val ctx = LocalContext.current
+    TextButton(onClick = {
+        if (power == null) CarBridge.openClimate(ctx)
+        else CarBridge.send(ctx, CarCommand.AcPower(!power))
+    }, modifier = Modifier.height(48.dp), contentPadding = PaddingValues(horizontal = 8.dp)) {
+        Icon(Icons.Filled.PowerSettingsNew, null, modifier = Modifier.size(20.dp))
+        Text(when (power) { true -> " Kapat"; false -> " Aç"; null -> " Klima ›" }, maxLines = 1)
     }
 }
 
 @Composable
 private fun PlayerCard(modifier: Modifier, media: () -> Unit, tall: Boolean) {
-    val m = rememberMedia()
+    val m = rememberMedia(progress = false)
     val colors = MaterialTheme.colorScheme
-    val card = modifier.tintedCard(lilac).clickable(onClick = media)
+    val ctx = LocalContext.current
+    var picking by remember { mutableStateOf(false) }
+    val card = modifier.tintedCard(lilac).clickable { picking = true }
     @Composable fun title(width: Modifier) {
         Column(width.padding(horizontal = 12.dp)) {
+            DropdownMenu(expanded = picking, onDismissRequest = { picking = false }) {
+                listOf(MediaSource.BLUETOOTH, MediaSource.YTMUSIC, MediaSource.RADIO, MediaSource.USB, MediaSource.SPOTIFY).forEach { source ->
+                    DropdownMenuItem(text = { Text(source.title) }, leadingIcon = { Icon(sourceIcon(source), null) }, onClick = {
+                        picking = false
+                        if (source == MediaSource.YTMUSIC) openMusicPane(ctx)
+                        else {
+                            MediaNav.show(youtube = false, player = false)
+                            SkyUi.saveSource(source)
+                        }
+                        media()
+                    })
+                }
+            }
             Text(mediaTitle(m), maxLines = 1, overflow = TextOverflow.Ellipsis, fontSize = 16.sp, fontWeight = FontWeight.Bold)
             Text(mediaSubtitle(m), maxLines = 1, overflow = TextOverflow.Ellipsis, fontSize = 13.sp, color = colors.onSurfaceVariant)
         }

@@ -279,7 +279,8 @@ private fun Look() {
             SetChoice("Yandan (3B)", SkyPrefs.carView == "side") { SkyPrefs.saveCarView("side") }
             SetChoice("Üstten", SkyPrefs.carView == "top") { SkyPrefs.saveCarView("top") }
         }
-        IntroPicker()
+        Toggle("Açılış videosunu oynat", SkyPrefs.playIntro) { SkyPrefs.savePlayIntro(it) }
+        if (SkyPrefs.playIntro) IntroPicker()
     }
     SetSection("Alt kısayollar") { Choices { QUICK_IDS.forEach { (id, label) -> SetChoice(label, id !in SkyPrefs.hiddenQuick) { SkyPrefs.toggleQuick(id) } } } }
     SetSection("Araç paneli") {

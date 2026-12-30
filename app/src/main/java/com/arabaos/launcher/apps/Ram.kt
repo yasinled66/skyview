@@ -34,12 +34,13 @@ object Ram {
     )
 
     /** Arka planı temizler; kazanılan yaklaşık MB döner. Ana iş parçacığında çağrılmaz. */
-    fun clean(c: Context, also: String? = null): Long {
+    fun clean(c: Context, also: String? = null, measure: Boolean = true): Long {
         val am = c.getSystemService(ActivityManager::class.java); val before = info(c).freeMb
         com.arabaos.launcher.media.ArtCache.clear()
         val apps = runCatching { c.packageManager.getInstalledApplications(0) }.getOrDefault(emptyList())
             .map { it.packageName to (it.flags and (ApplicationInfo.FLAG_SYSTEM or ApplicationInfo.FLAG_UPDATED_SYSTEM_APP) != 0) }
         victims(apps, keep(c, also)).forEach { runCatching { am.killBackgroundProcesses(it) } }
+        if (!measure) return 0L // Automatic cleanup must not stall the app launch for the memory gauge.
         Thread.sleep(700)
         val gain = (info(c).freeMb - before).coerceAtLeast(0)
         android.util.Log.i("SKYA_DIAG", "bellek temizlendi: +$gain MB, boş ${info(c).freeMb} MB")
@@ -52,6 +53,6 @@ object Ram {
         Prefs.init(c)
         val now = android.os.SystemClock.elapsedRealtime(); val i = info(c)
         if (!auto || !(i.low || i.percent < 35) || (last != 0L && now - last < 60_000)) return
-        last = now; clean(c, opening)
+        last = now; clean(c, opening, measure = false)
     }
 }

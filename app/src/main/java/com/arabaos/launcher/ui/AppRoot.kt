@@ -78,7 +78,7 @@ fun AppRoot() {
     SkyPrefs.load()
     remember { com.arabaos.launcher.media.MediaPackages.musicBrowser = MusicBrowser.used() }
     NativeInstallDialog()
-    var welcome by rememberSaveable { mutableStateOf(true) }
+    var welcome by rememberSaveable { mutableStateOf(SkyPrefs.playIntro) }
     LaunchedEffect(Unit) { com.arabaos.launcher.apps.AppRepo.prepareIcons(context.applicationContext) }
 
     // Launcher'da geri tuşu haritaya döner, uygulamadan çıkmaz.

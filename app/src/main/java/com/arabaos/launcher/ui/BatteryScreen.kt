@@ -147,6 +147,7 @@ internal fun BatteryScreen() {
             available == 0 -> "Güncel ve doğrulanmış ölçüm yok. Telemetri bölümünden veri kaynağını kontrol edin."
             else -> "Çizgi görünen alanlar okunamadı veya doğrulanmadı. Bu rapor batarya sağlık puanı vermez."
         }, fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        CellPanel()
         sheet.rows.chunked(2).forEach { pair ->
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 pair.forEach { (key, value) ->
@@ -157,5 +158,6 @@ internal fun BatteryScreen() {
                 }
             }
         }
+        ServiceCellPanel(locked)
     }
 }

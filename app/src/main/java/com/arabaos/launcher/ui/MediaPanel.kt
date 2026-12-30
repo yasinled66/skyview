@@ -78,7 +78,7 @@ import com.arabaos.launcher.telemetry.DashboardLayout
 class MediaUi(val hub: MediaHub, val source: MediaSource, val state: MediaState)
 
 @Composable
-fun rememberMedia(): MediaUi {
+fun rememberMedia(progress: Boolean = true): MediaUi {
     val ctx = LocalContext.current.applicationContext
     val hub = remember { MediaHub(ctx) }
     DisposableEffect(Unit) { onDispose { hub.release() } }
@@ -88,7 +88,12 @@ fun rememberMedia(): MediaUi {
     val web by com.arabaos.launcher.media.MusicWeb.state.collectAsState()
     val active = remember(ver, radio, web, tick, SkyUi.mediaSource) { hub.active(SkyUi.mediaSource) }
     // Çalarken süre çubuğu için saniyede bir, dururken seyrek yenilenir
-    LaunchedEffect(active.second.isPlaying) { while (true) { kotlinx.coroutines.delay(if (active.second.isPlaying) 1000 else 5000); tick++ } }
+    LaunchedEffect(progress, active.second.isPlaying) {
+        while (true) {
+            kotlinx.coroutines.delay(if (progress && active.second.isPlaying) 1000 else 5000)
+            tick++
+        }
+    }
     return MediaUi(hub, active.first, active.second)
 }
 

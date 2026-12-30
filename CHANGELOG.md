@@ -2,6 +2,9 @@
 
 - Yatay Sade görünümde harita sağda, araç ve kısayollar solda. Medya, araç ayrıntıları ve ayarlar haritayı kapatmadan açılır.
 - Geniş ekranlarda araç görselinin yanında batarya, klima ve müzik kartları. Harita düğmesi sürüş düzenine döner.
+- Vites göstergesi araç görselinin üstünde. Müzik kartından kaynak seçimi, klima durumu okunuyorsa açma ve kapatma.
+- Batarya sayfasında 7 günlük ve 8 haftalık hücre farkı grafikleri. BMS sürümü ve 96 hücre için ayrı servis dosyası görünümü. Canlı sensör eşleştirmesi gerekir.
+- Android 9 için daha az arka plan sorgusu. Açılış videosu Görünüm ayarlarından kapatılabilir.
 
 # 0.9.55
 
