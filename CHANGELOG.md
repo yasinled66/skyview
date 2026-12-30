@@ -1,3 +1,8 @@
+# 0.9.56
+
+- Yatay Sade görünümde harita sağda, araç ve kısayollar solda. Medya, araç ayrıntıları ve ayarlar haritayı kapatmadan açılır.
+- Geniş ekranlarda araç görselinin yanında batarya, klima ve müzik kartları. Harita düğmesi sürüş düzenine döner.
+
 # 0.9.55
 
 - Geniş ekranda sade sürüş görünümü. Klima, koltuk ve müzik solda, harita sağda. Ek kısayollar Kontroller ve Diğer altında.

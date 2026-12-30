@@ -134,11 +134,11 @@ fun NavRail(tab: Tab, onTab: (Tab) -> Unit, listening: Boolean, onMic: () -> Uni
             val real = if (com.arabaos.launcher.embed.Embed.usable(context)) com.arabaos.launcher.apps.SplitLauncher.preferredNav(context, SkyPrefs.navProvider) else null
             if (real != null) {
                 cancelPendingSplit(); com.arabaos.launcher.settings.SkyUi.navClosed = false; com.arabaos.launcher.settings.SkyUi.embeddedNav = real
-                onTab(Tab.Map); com.arabaos.launcher.settings.SkyUi.saveMode(com.arabaos.launcher.settings.DashboardMode.NAVIGATION)
+                onTab(Tab.Map); if (!compact) com.arabaos.launcher.settings.SkyUi.saveMode(com.arabaos.launcher.settings.DashboardMode.NAVIGATION)
             } else if (SkyPrefs.yandexKey.isBlank()) Shortcut.NAV.open(context) else {
                 cancelPendingSplit()
                 if (SkyPrefs.mapEngine != "yandex") SkyPrefs.saveMapEngine("yandex")
-                onTab(Tab.Map); com.arabaos.launcher.settings.SkyUi.saveMode(com.arabaos.launcher.settings.DashboardMode.NAVIGATION)
+                onTab(Tab.Map); if (!compact) com.arabaos.launcher.settings.SkyUi.saveMode(com.arabaos.launcher.settings.DashboardMode.NAVIGATION)
             }
         }
         // Yandex'in yanındaki serbest düğme: kullanıcının seçtiği herhangi bir kurulu uygulama
@@ -161,7 +161,7 @@ fun NavRail(tab: Tab, onTab: (Tab) -> Unit, listening: Boolean, onMic: () -> Uni
                     androidx.compose.material3.DropdownMenuItem(text = { Text("Radyo") }, onClick = { close { onTab(Tab.Radio) } })
                     androidx.compose.material3.DropdownMenuItem(text = { Text("Uygulamalar") }, onClick = { close { onTab(Tab.Apps) } })
                     androidx.compose.material3.DropdownMenuItem(text = { Text(extra ?: "Kısayol ekle") }, onClick = { close { if (extra == null) picking = true else Shortcut.EXTRA.open(context) } })
-                    androidx.compose.material3.DropdownMenuItem(text = { Text("Navigasyon modu") }, onClick = { close { com.arabaos.launcher.settings.SkyUi.saveMode(com.arabaos.launcher.settings.DashboardMode.NAVIGATION) } })
+                    androidx.compose.material3.DropdownMenuItem(text = { Text("Navigasyon modu") }, onClick = { close { onTab(Tab.Map); com.arabaos.launcher.settings.SkyUi.saveMode(com.arabaos.launcher.settings.DashboardMode.NAVIGATION) } })
                     androidx.compose.material3.DropdownMenuItem(text = { Text("Klasik görünüm") }, onClick = { close { SkyPrefs.saveSimpleDrive(false) } })
                 }
             }

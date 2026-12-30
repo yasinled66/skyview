@@ -241,7 +241,7 @@ private fun Look() {
             SetChoice("Sade", SkyPrefs.simpleDrive) { SkyPrefs.saveSimpleDrive(true) }
             SetChoice("Klasik", !SkyPrefs.simpleDrive) { SkyPrefs.saveSimpleDrive(false) }
         }
-        Note("Sade görünüm geniş ekranlarda haritaya daha fazla yer bırakır. Alt kısayollar Kontroller düğmesinde açılır.")
+        Note("Sade görünümde harita sağda kalır. Medya ve araç ayrıntıları solda açılır. Sürüş ekranına dönmek için Harita’ya dokunun.")
     }
     SetSection("Tema") {
         SkyTheme.entries.toList().chunked(2).forEach { pair ->
