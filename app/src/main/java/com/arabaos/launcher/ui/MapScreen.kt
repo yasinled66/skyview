@@ -155,12 +155,12 @@ fun MapScreen(showSpeed: Boolean) {
         ActivityResultContracts.RequestMultiplePermissions()
     ) { granted = hasLocation(context) }
 
-    val mapView = remember {
+    val mapView = remember(context) {
         MapLibre.getInstance(context)
         // Harita karoları da GPS saatiyle doğrulansın (araç saati yanlışken)
         com.arabaos.launcher.net.TimeTrustManager.mapClient()
-        // textureMode: haritanın köşeleri yuvarlatılabilsin diye
-        MapView(context, MapLibreMapOptions.createFromAttributes(context).textureMode(true)).apply {
+        // Android 9 uses the default GL surface to avoid TextureView teardown races.
+        MapView(context, MapLibreMapOptions.createFromAttributes(context).textureMode(android.os.Build.VERSION.SDK_INT > 28)).apply {
             onCreate(null)
             // Harita önbelleği en çok 80 MB
             runCatching { org.maplibre.android.offline.OfflineManager.getInstance(context).setMaximumAmbientCacheSize(80L * 1024 * 1024, null) }
@@ -265,16 +265,21 @@ fun MapScreen(showSpeed: Boolean) {
         }
     }
 
-    DisposableEffect(lifecycle) {
+    val session = remember(mapView) {
+        MapSession(mapView::onStart, mapView::onResume, mapView::onPause, mapView::onStop, mapView::onDestroy)
+    }
+    DisposableEffect(mapView) { onDispose { session.close() } }
+    DisposableEffect(lifecycle, mapView) {
         val obs = LifecycleEventObserver { _, e ->
             when (e) {
-                Lifecycle.Event.ON_START -> mapView.onStart()
-                Lifecycle.Event.ON_RESUME -> mapView.onResume()
-                Lifecycle.Event.ON_PAUSE -> mapView.onPause()
-                Lifecycle.Event.ON_STOP -> mapView.onStop()
+                Lifecycle.Event.ON_START -> session.onStart()
+                Lifecycle.Event.ON_RESUME -> session.onResume()
+                Lifecycle.Event.ON_PAUSE -> session.onPause()
+                Lifecycle.Event.ON_STOP -> session.onStop()
                 else -> {}
             }
         }
+        // addObserver replays START and RESUME when the owner is already active.
         lifecycle.addObserver(obs)
         val mem = object : android.content.ComponentCallbacks2 {
             override fun onTrimMemory(level: Int) { if (level >= android.content.ComponentCallbacks2.TRIM_MEMORY_RUNNING_LOW && level != android.content.ComponentCallbacks2.TRIM_MEMORY_UI_HIDDEN) mapView.onLowMemory() }
@@ -282,14 +287,10 @@ fun MapScreen(showSpeed: Boolean) {
             @Deprecated("") override fun onLowMemory() { mapView.onLowMemory() }
         }
         context.applicationContext.registerComponentCallbacks(mem)
-        if (lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)) mapView.onStart()
-        if (lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) mapView.onResume()
         onDispose {
             lifecycle.removeObserver(obs)
             context.applicationContext.unregisterComponentCallbacks(mem)
-            mapView.onPause()
-            mapView.onStop()
-            mapView.onDestroy()
+            session.onStop()
         }
     }
 
@@ -328,7 +329,7 @@ fun MapScreen(showSpeed: Boolean) {
     }
 
     Box(Modifier.fillMaxSize().clip(RoundedCornerShape(20.dp))) {
-        AndroidView(factory = { mapView }, modifier = Modifier.fillMaxSize())
+        androidx.compose.runtime.key(mapView) { AndroidView(factory = { mapView }, modifier = Modifier.fillMaxSize()) }
         mapError?.let { e ->
             Text("Harita yüklenemedi: $e", fontSize = 13.sp, color = Color.White,
                 modifier = Modifier.align(Alignment.Center).background(Color(0xCC000000), RoundedCornerShape(10.dp)).padding(10.dp))
