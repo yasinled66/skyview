@@ -31,6 +31,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.MoreHoriz
 import androidx.compose.material.icons.filled.AcUnit
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Air
@@ -120,12 +121,12 @@ internal fun Badge(icon: ImageVector, tint: Color, on: Boolean, box: Dp, label: 
 // ---------------- Sol menü ----------------
 
 @Composable
-fun NavRail(tab: Tab, onTab: (Tab) -> Unit, listening: Boolean, onMic: () -> Unit, modifier: Modifier = Modifier, radioOpen: Boolean = false, settingsOpen: Boolean = false, onSettings: () -> Unit = {}) {
+fun NavRail(tab: Tab, onTab: (Tab) -> Unit, listening: Boolean, onMic: () -> Unit, modifier: Modifier = Modifier, radioOpen: Boolean = false, settingsOpen: Boolean = false, compact: Boolean = false, onSettings: () -> Unit = {}) {
     val context = LocalContext.current
     val media = com.arabaos.launcher.settings.SkyUi.mode == com.arabaos.launcher.settings.DashboardMode.MULTIMEDIA
     Column(modifier.width(78.dp).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(3.dp)) {
         NavItem(Icons.Filled.Home, "Harita", tab == Tab.Map && !media && !radioOpen && !settingsOpen) { if (SkyPrefs.yandexDrive) com.arabaos.launcher.settings.SkyUi.navClosed = false else com.arabaos.launcher.settings.SkyUi.embeddedNav = null; onTab(Tab.Map) }
-        NavItem(Icons.Filled.Radio, "Radyo", radioOpen && !settingsOpen, Color(0xFFFFA726)) { onTab(Tab.Radio) }
+        if (!compact) NavItem(Icons.Filled.Radio, "Radyo", radioOpen && !settingsOpen, Color(0xFFFFA726)) { onTab(Tab.Radio) }
         NavItem(Icons.Filled.MusicNote, "Medya", tab == Tab.Map && media && !settingsOpen, Color(0xFFAB7BFF)) { onTab(Tab.Music) }
         NavItem(Icons.Filled.PlayArrow, "YT Music", false, Color(0xFFFF4D4D)) { onTab(Tab.Music); openMusicPane(context) }
         NavItem(Icons.Filled.Map, "Yandex", com.arabaos.launcher.settings.SkyUi.embeddedNav != null && tab == Tab.Map && !settingsOpen, Color(0xFFFFC928)) {
@@ -143,10 +144,28 @@ fun NavRail(tab: Tab, onTab: (Tab) -> Unit, listening: Boolean, onMic: () -> Uni
         // Yandex'in yanındaki serbest düğme: kullanıcının seçtiği herhangi bir kurulu uygulama
         var picking by remember { mutableStateOf(false) }
         val extra = remember(Shortcut.revision.intValue, tab, settingsOpen) { Shortcut.EXTRA.appLabel(context) }
-        NavItem(if (extra == null) Icons.Filled.Add else Icons.Filled.Star, extra ?: "Ekle", false, Color(0xFF4DB6AC)) { if (extra == null) picking = true else Shortcut.EXTRA.open(context) }
+        if (!compact) NavItem(if (extra == null) Icons.Filled.Add else Icons.Filled.Star, extra ?: "Ekle", false, Color(0xFF4DB6AC)) { if (extra == null) picking = true else Shortcut.EXTRA.open(context) }
         if (picking) AppPickerDialog(onPick = { Shortcut.EXTRA.bind(context, it); picking = false }, onDismiss = { picking = false })
         NavItem(Icons.Filled.DirectionsCar, "Araç", tab == Tab.Car, Color(0xFF42A5F5)) { onTab(Tab.Car) }
-        NavItem(Icons.Filled.Apps, "Uygulama", tab == Tab.Apps, Color(0xFF66BB6A)) { onTab(Tab.Apps) }
+        if (!compact) NavItem(Icons.Filled.Apps, "Uygulama", tab == Tab.Apps, Color(0xFF66BB6A)) { onTab(Tab.Apps) }
+        if (compact) {
+            var more by remember { mutableStateOf(false) }
+            Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
+                Column(Modifier.fillMaxSize().clip(RoundedCornerShape(16.dp)).clickable { more = true },
+                    horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
+                    Icon(Icons.Filled.MoreHoriz, "Diğer seçenekler")
+                    Text("Diğer", fontSize = 13.sp)
+                }
+                androidx.compose.material3.DropdownMenu(expanded = more, onDismissRequest = { more = false }) {
+                    fun close(action: () -> Unit) { more = false; action() }
+                    androidx.compose.material3.DropdownMenuItem(text = { Text("Radyo") }, onClick = { close { onTab(Tab.Radio) } })
+                    androidx.compose.material3.DropdownMenuItem(text = { Text("Uygulamalar") }, onClick = { close { onTab(Tab.Apps) } })
+                    androidx.compose.material3.DropdownMenuItem(text = { Text(extra ?: "Kısayol ekle") }, onClick = { close { if (extra == null) picking = true else Shortcut.EXTRA.open(context) } })
+                    androidx.compose.material3.DropdownMenuItem(text = { Text("Navigasyon modu") }, onClick = { close { com.arabaos.launcher.settings.SkyUi.saveMode(com.arabaos.launcher.settings.DashboardMode.NAVIGATION) } })
+                    androidx.compose.material3.DropdownMenuItem(text = { Text("Klasik görünüm") }, onClick = { close { SkyPrefs.saveSimpleDrive(false) } })
+                }
+            }
+        }
         NavItem(Icons.Filled.Settings, "Ayarlar", settingsOpen, Color(0xFF90A4AE), onSettings)
         // "Hey SkyView" bekleniyorsa düğmede "Dinliyor" yazar (mikrofon açık olduğu görünsün)
         val wakeOn by com.arabaos.launcher.voice.VoiceController.wakeListening.collectAsStateWithLifecycle()

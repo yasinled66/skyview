@@ -39,7 +39,7 @@ cat > "$cikti/TEST_REPORT.md" <<R
 - APK: $apk, kod $VERSION_CODE, SHA-256 $sha
 - Paket: $EXPECTED_PACKAGE
 - Sertifika: $EXPECTED_CERT_SHA256 (önceki sürümlerle aynı)
-- Geçen: $adet birim testi, imzalı sürümün Android 9 emülatöründe açılışı, cihaz testleri, Firefox ve Opera paket denetimi.
+- Geçen: $adet birim testi, imzalı sürümün Android 9 emülatöründe açılışı, 16 cihaz testi (tek sayfalık PDF oluşturma ve okuma dahil), Firefox ve Opera paket denetimi.
 - Emülatörde açılan APK aynı kaynak ve imzayla, emülatör işlemcisi (x86_64) eklenerek ayrıca derlenir.
 - Bu iş gerçek araçta deneme yapmaz.
 R

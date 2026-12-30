@@ -67,18 +67,18 @@ object ClimateRepo {
     private fun read(context: Context): Climate? =
         context.contentResolver.query(URI, null, null, null, null)?.use { c ->
             if (!c.moveToFirst()) return null
-            fun i(n: String) = c.getColumnIndex(n).takeIf { it >= 0 }?.let { runCatching { c.getInt(it) }.getOrNull() }
-            fun f(n: String) = c.getColumnIndex(n).takeIf { it >= 0 }?.let { runCatching { c.getFloat(it) }.getOrNull() }
+            fun i(n: String) = c.getColumnIndex(n).takeIf { it >= 0 && !c.isNull(it) }?.let { runCatching { c.getString(it)?.toFloatOrNull()?.takeIf { x -> x.isFinite() && x % 1f == 0f }?.toInt() }.getOrNull() }
+            fun f(n: String) = c.getColumnIndex(n).takeIf { it >= 0 && !c.isNull(it) }?.let { runCatching { c.getString(it)?.toFloatOrNull()?.takeIf { x -> x.isFinite() } }.getOrNull() }
             Climate(
                 power = i("power") == 1,
                 auto = i("auto") == 1,
                 compressor = i("compressor") == 1,
                 frontDefrost = i("frontdefrosting") == 1,
                 rearDefrost = i("reardefrosting") == 1,
-                setTemp = f("temperature"),
-                fan = i("windlevel"),
-                inside = f("insidetemperature"),
-                outside = f("outsidetemperature"),
+                setTemp = f("temperature")?.takeIf { it in 5f..45f },
+                fan = i("windlevel")?.takeIf { it in 0..20 },
+                inside = f("insidetemperature")?.takeIf { it in -50f..85f },
+                outside = f("outsidetemperature")?.takeIf { it in -60f..70f },
                 raw = (0 until c.columnCount).filter { c.getColumnName(it) != "_id" }
                     .associate { c.getColumnName(it) to (runCatching { c.getString(it) }.getOrNull() ?: "") },
             )

@@ -1,3 +1,9 @@
+# 0.9.55
+
+- Geniş ekranda sade sürüş görünümü. Klima, koltuk ve müzik solda, harita sağda. Ek kısayollar Kontroller ve Diğer altında.
+- Ayarlar içinde arama. Önceki düzene Ayarlar → Görünüm → Klasik yolundan dönebilirsiniz.
+- Araç → Batarya bölümünde doğrulanmış anlık ölçümler ve tek sayfalık PDF kaydı. Yalnızca veri varsa kaydedilir.
+
 # 0.9.54
 
 - YT Music: oturum açtığınız tarayıcı varsa, YT Music'e dokununca kendi listelerinizle SkyView'un içinde kendiliğinden açılır. YouTube içerideki oynatıcıda oturum isterse aynı şarkı orada çalar.

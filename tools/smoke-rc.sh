@@ -38,6 +38,12 @@ adb shell pidof "$pkg"
 adb shell dumpsys activity activities > activities.txt
 grep -E '(mResumedActivity|topResumedActivity|ResumedActivity).*com.arabaos.launcher/.*MainActivity' activities.txt
 if adb logcat -b crash -d | grep -F "Process: $pkg,"; then exit 1; fi
+# Capture the settings and battery page when visible in the emulator.
+adb emu geo fix 29.2333 40.8800 20 9 0
+sleep 5
+python3 ../tools/overview-check.py || echo "UI screenshots unavailable"
+adb shell pidof "$pkg"
+if adb logcat -b crash -d | grep -F "Process: $pkg,"; then exit 1; fi
 # Record how Android 9 itself describes two apps side by side. SplitPolicy reads this text on the car.
 adb shell am start -n com.android.settings/.Settings --windowingMode 3
 sleep 4

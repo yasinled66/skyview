@@ -57,6 +57,12 @@ import kotlinx.coroutines.withContext
 
 /** SkyView'un kendi ayarları (cihazda saklanır). Değişince ekran hemen güncellenir. */
 object SkyPrefs {
+    var simpleDrive by mutableStateOf(true)
+        private set
+    fun saveSimpleDrive(enabled: Boolean) {
+        simpleDrive = enabled
+        Prefs.putBool("simple_drive", enabled)
+    }
     var panelWidth by mutableFloatStateOf(com.arabaos.launcher.telemetry.DashboardLayout.VEHICLE_PANEL_WEIGHT)
     fun savePanelWidth(width: Float) {
         panelWidth = width.coerceIn(.33f, .42f)
@@ -148,6 +154,7 @@ object SkyPrefs {
     fun load() {
         if (loaded) return
         loaded = true
+        simpleDrive = Prefs.getBool("simple_drive", true)
         runCatching {
             scale = com.arabaos.launcher.settings.UiBoost.scale(Prefs.getString("ui_scale2")?.toFloatOrNull(), Prefs.getString("ui_scale")?.toFloatOrNull())
             mapMode = Prefs.getString("map_mode") ?: "3d"

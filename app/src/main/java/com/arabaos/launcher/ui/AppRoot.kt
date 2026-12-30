@@ -73,6 +73,7 @@ fun AppRoot() {
     var radioOpen by rememberSaveable { mutableStateOf(false) }
     // SkyView ayarları da sol sütunda açılır
     var settingsOpen by rememberSaveable { mutableStateOf(false) }
+    var controls by remember { mutableStateOf(false) }
     SkyPrefs.load()
     remember { com.arabaos.launcher.media.MediaPackages.musicBrowser = MusicBrowser.used() }
     NativeInstallDialog()
@@ -90,7 +91,7 @@ fun AppRoot() {
             else -> tab = t
         }
     }
-    BackHandler(enabled = true) { if (SkyUi.mapFull) SkyUi.mapFull = false else if (settingsOpen || radioOpen) { settingsOpen = false; radioOpen = false } else tab = Tab.Map }
+    BackHandler(enabled = true) { if (SkyUi.climatePane) SkyUi.climatePane = false else if (SkyUi.seatPane) SkyUi.seatPane = false else if (controls) controls = false else if (SkyUi.mapFull) SkyUi.mapFull = false else if (settingsOpen || radioOpen) { settingsOpen = false; radioOpen = false } else tab = Tab.Map }
     LaunchedEffect(SkyPrefs.autoNight) {
         while (true) {
             val p = com.arabaos.launcher.drive.SpeedRepo.position.value
@@ -167,12 +168,15 @@ fun AppRoot() {
         // Sürüş modu: araç bilgisi %42 (Ayarlar'dan %33'e kadar daralır), kalan harita ve menü
         val dashWidth = if (tab == Tab.Map) ((maxWidth * SkyPrefs.panelWidth - 12.dp) * 0.85f).coerceAtLeast(250.dp) else smallDash
         val side = settingsOpen || radioOpen
+        val simple = SkyPrefs.simpleDrive && maxWidth >= 900.dp && maxHeight >= 480.dp &&
+            mode == DashboardMode.DRIVING && tab == Tab.Map
+        LaunchedEffect(simple, side) { if (!simple || side) controls = false }
         val panelShown = showDashboard && !side && !(tab == Tab.Map && mode == DashboardMode.MULTIMEDIA)
         val openRadio = { radioOpen = true; settingsOpen = false; SkyUi.mapFull = false }
         val openMedia = { setMode(DashboardMode.MULTIMEDIA) }
 
         Column(Modifier.fillMaxSize()) {
-            if (!full) TopBar(tab = tab, onTab = openTab, showGear = !panelShown && !(tab == Tab.Map && mode == DashboardMode.NAVIGATION && !side), onMode = setMode,
+            if (!full && !simple) TopBar(tab = tab, onTab = openTab, showGear = !panelShown && !(tab == Tab.Map && mode == DashboardMode.NAVIGATION && !side), onMode = setMode,
                 // Sürüşte SkyView ayarları kilitli olduğu için aracın kendi Wi-Fi ekranı açılır
                 onConnect = {
                     if (!locked) { SettingsNav.request = "bag"; settingsOpen = true; radioOpen = false }
@@ -180,7 +184,7 @@ fun AppRoot() {
                 })
 
             Row(
-                Modifier.weight(1f).padding(horizontal = if (full) 0.dp else 8.dp),
+                Modifier.weight(1f).padding(horizontal = if (full) 0.dp else 8.dp, vertical = if (simple) 8.dp else 0.dp),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 // Araç paneli solda, harita ortada, menü çubuğu sağda
@@ -191,6 +195,10 @@ fun AppRoot() {
                     full -> Unit
                     tab == Tab.Map && mode == DashboardMode.NAVIGATION -> NavVehicleColumn(Modifier.width(230.dp).fillMaxHeight()) { setMode(DashboardMode.DRIVING) }
                     tab == Tab.Map && mode == DashboardMode.MULTIMEDIA -> Unit
+                    simple -> DriveOverview(
+                        Modifier.width(dashWidth.coerceIn(305.dp, 440.dp)).fillMaxHeight(),
+                        battery = { CarHubState.sub = "rapor"; openTab(Tab.Car) },
+                        media = openMedia, tools = { controls = !controls })
                     showDashboard -> DashboardPanel(Modifier.width(dashWidth).fillMaxHeight())
                 }
                 Box(Modifier.weight(1f).fillMaxHeight().clip(androidx.compose.foundation.shape.RoundedCornerShape(if (full) 0.dp else 20.dp))) {
@@ -233,11 +241,17 @@ fun AppRoot() {
                     UpdateBanner(Modifier.align(Alignment.TopEnd).padding(16.dp), visible = tab != Tab.Car && !settingsOpen) // Araç ve Ayarlar kendi durumunu gösterir
                     PhoneRouteDialog(onShowMap = { openTab(Tab.Map) })
                 }
-                if (!full) NavRail(tab, { t -> if (t == Tab.Radio) { radioOpen = !radioOpen; settingsOpen = false } else { openTab(t); if (t == Tab.Map || t == Tab.Music) { radioOpen = false; settingsOpen = false } } }, listening, onMic,
+                if (!full) NavRail(tab, { t ->
+                    if (t == Tab.Radio) { radioOpen = !radioOpen; settingsOpen = false }
+                    else { radioOpen = false; settingsOpen = false; openTab(t) }
+                }, listening, onMic, compact = simple,
                     radioOpen = radioOpen, settingsOpen = settingsOpen, onSettings = { settingsOpen = !settingsOpen; radioOpen = false })
             }
 
-            if (!full) {
+            if (simple && controls && !side) {
+                QuickRow(Modifier.padding(start = 8.dp, end = 94.dp, bottom = 8.dp), narrow = true)
+            }
+            if (!full && !simple) {
                 // Sürüş: solda medya paneli (en çok 640 dp), yanında kısayollar. Navigasyonda medya haritanın üstünde yüzer, kısayollar gizlenir.
                 if (tab == Tab.Map && mode == DashboardMode.DRIVING) Row(Modifier.padding(start = 8.dp, end = 94.dp, top = 6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                     MediaPanel(Modifier.width(mediaWidth), onRadio = openRadio, onOpen = openMedia)
