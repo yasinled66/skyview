@@ -100,6 +100,8 @@ private fun Instruments(modifier: Modifier, showTrip: Boolean) {
             Spacer(Modifier.weight(1f))
             Text("SkyView", color = SkyCyan, fontWeight = FontWeight.Bold, fontSize = 15.sp, maxLines = 1)
         }
+        Spacer(Modifier.height(6.dp))
+        GearPill(gear)
         BoxWithConstraints(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
             if ("car" !in hidden) {
                 val art = CarPhoto.bitmap.takeIf { SkyPrefs.customPhoto } ?: remember(SkyPrefs.carModel) {
@@ -119,7 +121,6 @@ private fun Instruments(modifier: Modifier, showTrip: Boolean) {
                 if (speed.limit != null) Box(Modifier.align(Alignment.TopEnd)) { LimitSign(speed.limit, 40) }
             }
         }
-        GearPill(gear)
         if (showTrip) TripLine()
     }
 }
