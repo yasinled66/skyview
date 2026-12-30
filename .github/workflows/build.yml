@@ -1,8 +1,8 @@
-name: Upload verified V55 files to the non-latest draft
+name: Validate published V55 and upload its tested OTA manifest
 on:
   workflow_dispatch:
     inputs:
-      draft:
+      release_id:
         type: string
         required: true
 permissions:
@@ -16,25 +16,25 @@ jobs:
       GH_REPO: yasinled66/skyview
       SOURCE: 87f879bc0b57ca063f497c186e2242bc6f606b13
       RUN: '52770168605'
-      DRAFT: ${{ inputs.draft }}
+      RELEASE_ID: ${{ inputs.release_id }}
       APK: SkyView-0.9.55-a9.apk
       GH_TOKEN: ${{ github.token }}
     steps:
-      - name: Confirm the tested commit and draft
+      - name: Confirm the tested commit and release
         run: |
           set -euo pipefail
-          [[ "$DRAFT" =~ ^[0-9]+$ ]]
+          [[ "$RELEASE_ID" =~ ^[0-9]+$ ]]
           test "$GH_REPO" = "$GITHUB_REPOSITORY"
           gh api "repos/$GH_REPO/actions/runs/$RUN" | jq -e --arg s "$SOURCE" '.conclusion=="success" and .head_sha==$s and .path==".github/workflows/build.yml"'
           gh api "repos/$GH_REPO/actions/runs/$RUN/jobs" | jq -e '[.jobs[]|select(.conclusion=="success").name]|sort==["build","denetle","firefox","hazirla","test","transfer"]'
-          gh api "repos/$GH_REPO/releases/$DRAFT" | jq -e --arg s "$SOURCE" '.draft and .tag_name=="v0.9.55" and .target_commitish==$s and (.assets|length)==0'
+          gh api "repos/$GH_REPO/releases/$RELEASE_ID" | jq -e --arg s "$SOURCE" '(.draft|not) and (.prerelease|not) and .tag_name=="v0.9.55" and .target_commitish==$s and (.assets|length)==3'
       - uses: actions/download-artifact@v4
         with:
           github-token: ${{ github.token }}
           run-id: 52770168605
           name: yayin-dosyalari
           path: files
-      - name: Validate and upload only the APK and its two verification files
+      - name: Match the public APK and upload only its update metadata
         run: |
           set -euo pipefail
           cd files
@@ -47,9 +47,11 @@ jobs:
           grep -F "package: name='com.arabaos.launcher' versionCode='65' versionName='0.9.55-a9'" badging.txt
           grep -F "targetSdkVersion:'28'" badging.txt
           grep -F "$SOURCE" TEST_REPORT.md
-          for file in "$APK" SHA256SUMS.txt TEST_REPORT.md; do
-            mime=text/plain
-            if [[ "$file" == "$APK" ]]; then mime=application/vnd.android.package-archive; fi
-            hash=$(sha256sum "$file" | cut -d' ' -f1)
-            gh api --method POST "https://uploads.github.com/repos/$GH_REPO/releases/$DRAFT/assets?name=$file" -H "Content-Type: $mime" --input "$file" | jq -e --arg h "sha256:$hash" '.state=="uploaded" and .digest==$h'
-          done
+          test "$RELEASE_ID" = 504073523
+          test "$digest" = c03ee372d18bb9a75ba254106d01e0d794b92f04d4d2cdeb8560c14c8c4ba0d0
+          url="https://github.com/$GH_REPO/releases/download/v0.9.55/$APK"
+          jq -e --arg u "$url" '.apk==$u and .apk_a9==$u and .sha256==.sha256_a9' skyview.json
+          gh api "repos/$GH_REPO/releases/latest" | jq -e '.tag_name=="v0.9.54"'
+          gh api "repos/$GH_REPO/releases/$RELEASE_ID" | jq -e --arg d "sha256:$digest" --arg u "$url" 'any(.assets[]; .state=="uploaded" and .browser_download_url==$u and .digest==$d) and all(.assets[]; .name!="skyview.json")'
+          hash=$(sha256sum skyview.json | cut -d' ' -f1)
+          gh api --method POST "https://uploads.github.com/repos/$GH_REPO/releases/$RELEASE_ID/assets?name=skyview.json" -H "Content-Type: application/json" --input skyview.json | jq -e --arg h "sha256:$hash" '.state=="uploaded" and .digest==$h'
