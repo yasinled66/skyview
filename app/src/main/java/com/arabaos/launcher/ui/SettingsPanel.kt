@@ -148,12 +148,13 @@ internal object SettingsNav { var request by mutableStateOf<String?>(null) }
 /** Kategorili ayarlar. Araç hareket ederken içerik kapanır. */
 @Composable
 fun SettingsPanel(onClose: () -> Unit, onOpenCar: (String) -> Unit, onMode: (DashboardMode) -> Unit, modifier: Modifier = Modifier) {
-    var cat by rememberSaveable { mutableStateOf("genel") }
+    var cat by rememberSaveable { mutableStateOf("") }
     LaunchedEffect(SettingsNav.request) { SettingsNav.request?.let { cat = it; SettingsNav.request = null } }
     Column(modifier.skyCard(20.dp).padding(12.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Icon(Icons.Filled.Settings, null, tint = SkyCyan, modifier = Modifier.size(24.dp))
-            Text("  Ayarlar", fontSize = 20.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+            if (cat.isNotEmpty()) TextButton({ cat = "" }) { Text("‹ Tümü") }
+            else Icon(Icons.Filled.Settings, null, tint = SkyCyan, modifier = Modifier.size(24.dp))
+            Text(CATEGORIES.firstOrNull { it.first == cat }?.second ?: "  Ayarlar", fontSize = 20.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
             Icon(Icons.Filled.Close, "Kapat", modifier = Modifier.size(56.dp).clip(RoundedCornerShape(28.dp)).clickable(onClick = onClose).padding(14.dp))
         }
         if (LocalDriveLock.current) {
@@ -164,16 +165,11 @@ fun SettingsPanel(onClose: () -> Unit, onOpenCar: (String) -> Unit, onMode: (Das
             }
             return@Column
         }
-        Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            Column(Modifier.width(150.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                CATEGORIES.forEach { (k, t) ->
-                    val on = cat == k
-                    Box(Modifier.fillMaxWidth().height(60.dp).clip(RoundedCornerShape(14.dp)).background(if (on) SkyCyan else MaterialTheme.colorScheme.surfaceVariant)
-                        .clickable { cat = k }.padding(horizontal = 12.dp), contentAlignment = Alignment.CenterStart) {
-                        Text(t, fontSize = 15.sp, maxLines = 1, fontWeight = if (on) FontWeight.Bold else FontWeight.Normal, color = if (on) OnAccent else MaterialTheme.colorScheme.onSurface)
-                    }
-                }
+        if (cat.isEmpty()) {
+            OverviewSettings { id ->
+                if (id == "rapor" || id == "klima") onOpenCar(id) else cat = id
             }
+        } else {
             androidx.compose.runtime.key(cat) {
                 Column(Modifier.weight(1f).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     when (cat) {
@@ -200,7 +196,7 @@ private fun General(onMode: (DashboardMode) -> Unit) {
     SetSection("Kullanıcı adı") {
         var name by remember { mutableStateOf(SkyPrefs.brandName) }
         OutlinedTextField(name, { v -> name = v.take(14); SkyPrefs.saveBrandName(name.trim()) }, singleLine = true, modifier = Modifier.fillMaxWidth())
-        Choices { listOf("Ayça", "Yasin").forEach { n -> SetChoice(n, SkyPrefs.brandName == n) { name = n; SkyPrefs.saveBrandName(n) } } }
+        Choices { listOf("Ayça", "Yasin", "Yasin & Ayça").forEach { n -> SetChoice(n, SkyPrefs.brandName == n) { name = n; SkyPrefs.saveBrandName(n) } } }
         Note("Kullanıcı adı sol üstte SkyView yazısının yanında ve selamlamada görünür.")
     }
     SetSection("Dil") { Choices { SetChoice("Türkçe", true) {} }; Note("SkyView şu an yalnızca Türkçedir.") }
@@ -240,6 +236,14 @@ private fun General(onMode: (DashboardMode) -> Unit) {
 @Composable
 private fun Look() {
     val ctx = LocalContext.current
+    SetSection("Sürüş ekranı") {
+        Choices {
+            SetChoice("Sade", SkyPrefs.simpleDrive) { SkyPrefs.saveSimpleDrive(true) }
+            SetChoice("Klasik", !SkyPrefs.simpleDrive) { SkyPrefs.saveSimpleDrive(false) }
+        }
+        Note("Sade görünümde harita sağda kalır, bütün ekranlar alttaki çubuktan solda açılır. Sürüş ekranına dönmek için Sürüş’e dokunun.")
+        if (SkyPrefs.simpleDrive) Toggle("Vites P'deyken aracı büyüt", SkyPrefs.parkView) { SkyPrefs.saveParkView(it) }
+    }
     SetSection("Tema") {
         SkyTheme.entries.toList().chunked(2).forEach { pair ->
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -276,7 +280,8 @@ private fun Look() {
             SetChoice("Yandan (3B)", SkyPrefs.carView == "side") { SkyPrefs.saveCarView("side") }
             SetChoice("Üstten", SkyPrefs.carView == "top") { SkyPrefs.saveCarView("top") }
         }
-        IntroPicker()
+        Toggle("Açılış videosunu oynat", SkyPrefs.playIntro) { SkyPrefs.savePlayIntro(it) }
+        if (SkyPrefs.playIntro) IntroPicker()
     }
     SetSection("Alt kısayollar") { Choices { QUICK_IDS.forEach { (id, label) -> SetChoice(label, id !in SkyPrefs.hiddenQuick) { SkyPrefs.toggleQuick(id) } } } }
     SetSection("Araç paneli") {

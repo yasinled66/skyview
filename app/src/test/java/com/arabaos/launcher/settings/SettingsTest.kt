@@ -14,10 +14,10 @@ import org.junit.Test
 
 class SettingsTest {
     @Test fun temaRenkleriIstenenDegerlerde() {
-        assertEquals(ThemePalette(0xFF0B1018, 0xFF151D29, 0xFF38BDF8, 0xFFF1F5F9), ThemeManager.palette(SkyTheme.PREMIUM))
+        assertEquals(ThemePalette(0xFF0A0D10, 0xFF14191E, 0xFFFF9A3D, 0xFFF2F4F5), ThemeManager.palette(SkyTheme.PREMIUM))
         assertEquals(ThemePalette(0xFF080808, 0xFF181818, 0xFFEF4444, 0xFFFFFFFF), ThemeManager.palette(SkyTheme.SPORT))
         assertEquals(ThemePalette(0xFF101B30, 0xFF1C2C46, 0xFF60A5FA, 0xFFE2E8F0), ThemeManager.palette(SkyTheme.COMFORT))
-        assertEquals(ThemePalette(0xFFF1F5F9, 0xFFFFFFFF, 0xFF2563EB, 0xFF0F172A), ThemeManager.palette(SkyTheme.LIGHT))
+        assertEquals(ThemePalette(0xFFD9DEE1, 0xFFFFFFFF, 0xFFB84A00, 0xFF11171B), ThemeManager.palette(SkyTheme.LIGHT))
     }
 
     @Test fun herTemadaYaziVeUyariOkunur() = SkyTheme.entries.forEach { t ->

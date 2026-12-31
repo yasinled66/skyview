@@ -164,7 +164,11 @@ object MusicWeb {
                     if (s.blocked) _notice.value = BLOCKED else if (_notice.value == BLOCKED) _notice.value = null
                 }
             }
-            main.postDelayed(this, if (_state.value.playing) 1000 else 2000)
+            main.postDelayed(this, when {
+                _state.value.playing -> 1000L
+                w.parent == null && pending == null && !switching && !_state.value.ready -> 10000L
+                else -> 2000L
+            })
         }
     }
 
@@ -225,7 +229,11 @@ object MusicWeb {
     }
 
     /** Oynatıcıyı ekrandaki alana koyar */
-    internal fun attach(): WebView? = web?.also { (it.parent as? ViewGroup)?.removeView(it) }
+    internal fun attach(): WebView? = web?.also {
+        (it.parent as? ViewGroup)?.removeView(it)
+        main.removeCallbacks(poll)
+        main.post(poll)
+    }
     internal fun detach(app: Context) { web?.let { (it.parent as? ViewGroup)?.removeView(it) }; holder?.baseContext = app.applicationContext }
 
     fun reload() { _notice.value = null; web?.let { if (it.url.isNullOrEmpty() || !inside(Uri.parse(it.url).scheme, Uri.parse(it.url).host)) it.loadUrl(HOME) else it.reload() } }

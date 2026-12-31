@@ -61,13 +61,18 @@ internal fun EmbedPane(slot: String, pkg: String, modifier: Modifier, bar: Boole
                         val dpi = (c.resources.displayMetrics.densityDpi * scale).toInt()
                         surfaceTextureListener = object : TextureView.SurfaceTextureListener {
                             private var surface: Surface? = null
+                            private var lastWidth = 0
+                            private var lastHeight = 0
                             /** Uygulamaya verilen ekran, alandan küçük olabilir; TextureView onu büyütüp gösterir */
                             private fun draw(t: SurfaceTexture, s: Surface, w: Int, h: Int) {
                                 val bw = (w * scale).toInt().coerceAtLeast(1); val bh = (h * scale).toInt().coerceAtLeast(1)
+                                if (lastWidth == bw && lastHeight == bh) return
+                                lastWidth = bw
+                                lastHeight = bh
                                 t.setDefaultBufferSize(bw, bh)
                                 Embed.show(c, slot, pkg, bw, bh, dpi, s)
                             }
-                            override fun onSurfaceTextureAvailable(t: SurfaceTexture, w: Int, h: Int) { surface = Surface(t).also { draw(t, it, w, h) } }
+                            override fun onSurfaceTextureAvailable(t: SurfaceTexture, w: Int, h: Int) { lastWidth = 0; lastHeight = 0; surface = Surface(t).also { draw(t, it, w, h) } }
                             override fun onSurfaceTextureSizeChanged(t: SurfaceTexture, w: Int, h: Int) { surface?.let { draw(t, it, w, h) } }
                             override fun onSurfaceTextureDestroyed(t: SurfaceTexture): Boolean { Embed.hide(slot); surface?.release(); surface = null; return true }
                             override fun onSurfaceTextureUpdated(t: SurfaceTexture) { Embed.frame(slot) }

@@ -190,6 +190,42 @@ fun TopBar(tab: Tab, onTab: (Tab) -> Unit, showGear: Boolean = true, onMode: (co
     }
 }
 
+/** Sade görünümün üst çubuğu: SkyView ve kullanıcı adı, saat, sıcaklık ve konum; geniş ekranda kısayollar ve bağlantı durumu */
+@Composable
+internal fun SimpleTopBar(compact: Boolean, wide: Boolean, onConnect: () -> Unit, onHome: () -> Unit) {
+    val context = LocalContext.current
+    val now = rememberNow()
+    val weather by com.arabaos.launcher.info.WeatherRepo.state.collectAsStateWithLifecycle()
+    val soft = MaterialTheme.colorScheme.onSurfaceVariant
+    Row(Modifier.fillMaxWidth().height(if (compact) 44.dp else 60.dp).padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(if (compact) 10.dp else 16.dp)) {
+        Row(verticalAlignment = Alignment.Bottom, modifier = Modifier.clip(RoundedCornerShape(10.dp)).clickable(onClickLabel = "Sürüş ekranı", onClick = onHome)) {
+            val size = if (compact) 22.sp else 28.sp; val italic = androidx.compose.ui.text.font.FontStyle.Italic
+            Text("Sky", fontSize = size, fontWeight = FontWeight.ExtraBold, fontStyle = italic, maxLines = 1)
+            Text("View", fontSize = size, fontWeight = FontWeight.ExtraBold, color = SkyCyan, fontStyle = italic, maxLines = 1)
+            if (SkyPrefs.brandName.isNotBlank()) Text(" " + SkyPrefs.brandName, fontSize = if (compact) 15.sp else 19.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, modifier = Modifier.padding(bottom = 2.dp))
+            Text(" v" + com.arabaos.launcher.BuildConfig.VERSION_NAME.removePrefix("0.9.").removeSuffix("-a9"), fontSize = 13.sp, color = soft, maxLines = 1, modifier = Modifier.padding(bottom = 3.dp))
+        }
+        BarDivider()
+        if (SkyPrefs.clock != "off") Text(now.format(timeFmt), fontSize = if (compact) 22.sp else 28.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+        Text(now.format(dateFmt), fontSize = if (compact) 13.sp else 15.sp, color = soft, maxLines = 1)
+        BarDivider()
+        val icy = weather.tempC?.let { com.arabaos.launcher.telemetry.Arrival.icy(it) } == true
+        Icon(if (icy) Icons.Filled.AcUnit else weatherIconFor(weather.code), null, tint = if (icy) SkyWarn else Color(0xFFFFC107), modifier = Modifier.size(if (compact) 24.dp else 32.dp))
+        Text(weather.tempC?.let { "$it°C" } ?: "--°C", fontSize = if (compact) 19.sp else 24.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+        Text((weather.place ?: "Konum bekleniyor") + if (icy) " · buz olabilir" else "", fontSize = if (compact) 14.sp else 17.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
+            color = if (icy) SkyWarn else soft, modifier = Modifier.weight(1f))
+        if (wide) {
+            Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+                IconBtn(Icons.Filled.Bluetooth, "Bluetooth") { openBluetooth(context) }
+                IconBtn(Icons.Filled.Wifi, "Wi-Fi") { onConnect() }
+                IconBtn(if (ThemeState.night) Icons.Filled.DarkMode else Icons.Filled.LightMode, if (ThemeState.night) "Gece" else "Gündüz") { ThemeState.toggle() }
+            }
+            val veh by com.arabaos.launcher.car.VehicleRepo.state.collectAsStateWithLifecycle()
+            StatusStrip(veh)
+        }
+    }
+}
+
 /**
  * Üst durum paneli: Wi-Fi, internet, Bluetooth, araç veri kaynağı, T-Box. Yalnızca okunan durum yazılır.
  * İnternetin çalışması T-Box bağlantısının kanıtı değildir; doğrulanamadığı için "DOĞRULANMADI" yazar.

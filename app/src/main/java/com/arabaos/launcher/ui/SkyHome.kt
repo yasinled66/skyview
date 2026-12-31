@@ -1,7 +1,6 @@
 package com.arabaos.launcher.ui
 
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.material.icons.filled.VerticalSplit
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 
 import androidx.compose.material.icons.filled.Map
@@ -124,21 +123,12 @@ fun NavRail(tab: Tab, onTab: (Tab) -> Unit, listening: Boolean, onMic: () -> Uni
     val context = LocalContext.current
     val media = com.arabaos.launcher.settings.SkyUi.mode == com.arabaos.launcher.settings.DashboardMode.MULTIMEDIA
     Column(modifier.width(78.dp).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-        NavItem(Icons.Filled.Home, "Harita", tab == Tab.Map && !media && !radioOpen && !settingsOpen) { if (SkyPrefs.yandexDrive) com.arabaos.launcher.settings.SkyUi.navClosed = false else com.arabaos.launcher.settings.SkyUi.embeddedNav = null; onTab(Tab.Map) }
+        NavItem(Icons.Filled.Home, "Harita", tab == Tab.Map && !media && !radioOpen && !settingsOpen) { openMapHome(onTab) }
         NavItem(Icons.Filled.Radio, "Radyo", radioOpen && !settingsOpen, Color(0xFFFFA726)) { onTab(Tab.Radio) }
         NavItem(Icons.Filled.MusicNote, "Medya", tab == Tab.Map && media && !settingsOpen, Color(0xFFAB7BFF)) { onTab(Tab.Music) }
         NavItem(Icons.Filled.PlayArrow, "YT Music", false, Color(0xFFFF4D4D)) { onTab(Tab.Music); openMusicPane(context) }
         NavItem(Icons.Filled.Map, "Yandex", com.arabaos.launcher.settings.SkyUi.embeddedNav != null && tab == Tab.Map && !settingsOpen, Color(0xFFFFC928)) {
-            // Araç izin veriyorsa gerçek Yandex uygulaması harita alanında açılır; yoksa Yandex haritası, o da yoksa ayrı uygulama
-            val real = if (com.arabaos.launcher.embed.Embed.usable(context)) com.arabaos.launcher.apps.SplitLauncher.preferredNav(context, SkyPrefs.navProvider) else null
-            if (real != null) {
-                cancelPendingSplit(); com.arabaos.launcher.settings.SkyUi.navClosed = false; com.arabaos.launcher.settings.SkyUi.embeddedNav = real
-                onTab(Tab.Map); com.arabaos.launcher.settings.SkyUi.saveMode(com.arabaos.launcher.settings.DashboardMode.NAVIGATION)
-            } else if (SkyPrefs.yandexKey.isBlank()) Shortcut.NAV.open(context) else {
-                cancelPendingSplit()
-                if (SkyPrefs.mapEngine != "yandex") SkyPrefs.saveMapEngine("yandex")
-                onTab(Tab.Map); com.arabaos.launcher.settings.SkyUi.saveMode(com.arabaos.launcher.settings.DashboardMode.NAVIGATION)
-            }
+            openYandex(context, false, onTab)
         }
         // Yandex'in yanındaki serbest düğme: kullanıcının seçtiği herhangi bir kurulu uygulama
         var picking by remember { mutableStateOf(false) }

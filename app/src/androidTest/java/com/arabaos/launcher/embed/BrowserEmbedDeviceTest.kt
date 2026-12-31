@@ -53,9 +53,11 @@ class BrowserEmbedDeviceTest {
             SystemClock.sleep(3000); check(display() > 0) { "Chrome is not inside: " + facts() }
             SystemClock.sleep(8000); shot("b2")
 
-            // Şarkı aynı yere gitmeli: tam ekrana düşmemeli
+            // Örnek izleme adresi aynı panelde kalmalı. Geçersiz kimlikle içerik oynatılmaz.
             var failed = false
-            inst.runOnMainSync { Embed.route(c, Embed.MUSIC, Embed.WEB + chrome, "https://music.youtube.com/watch?v=9n3xmlI0vbE") { failed = true } }
+            val testUri = "https://music.youtube.com/watch?v=SKY_TEST_01"
+            check(EmbedText.songOk(testUri))
+            inst.runOnMainSync { Embed.route(c, Embed.MUSIC, Embed.WEB + chrome, testUri) { failed = true } }
             SystemClock.sleep(20000); shot("b3")
             check(!failed) { "song was refused" }
             check(display() > 0) { "song left the pane: " + facts() }

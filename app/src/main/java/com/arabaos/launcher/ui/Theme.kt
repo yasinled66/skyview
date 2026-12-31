@@ -9,6 +9,12 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.Color
 import androidx.compose.material3.ColorScheme
+import androidx.compose.material3.Typography
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.Font
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
+import com.arabaos.launcher.R
 import com.arabaos.launcher.data.Prefs
 import com.arabaos.launcher.settings.SkyTheme
 import com.arabaos.launcher.settings.SkyUi
@@ -97,10 +103,22 @@ object ThemeState {
     }
 }
 
+/** Yol tabelalarından esinlenen Barlow (SIL Open Font License, res/raw/barlow_ofl.txt) */
+private val Barlow = FontFamily(
+    Font(R.font.barlow_medium, FontWeight.Normal), Font(R.font.barlow_medium, FontWeight.Medium),
+    Font(R.font.barlow_semibold, FontWeight.SemiBold), Font(R.font.barlow_bold, FontWeight.Bold),
+)
+private val SkyType = Typography().run {
+    fun TextStyle.sky() = copy(fontFamily = Barlow)
+    Typography(displayLarge.sky(), displayMedium.sky(), displaySmall.sky(), headlineLarge.sky(), headlineMedium.sky(), headlineSmall.sky(),
+        titleLarge.sky(), titleMedium.sky(), titleSmall.sky(), bodyLarge.sky(), bodyMedium.sky(), bodySmall.sky(),
+        labelLarge.sky(), labelMedium.sky(), labelSmall.sky())
+}
+
 @Composable
 fun ArabaTheme(content: @Composable () -> Unit) {
     val scheme = androidx.compose.runtime.remember(ThemeState.theme) { scheme(ThemeState.theme) }
-    MaterialTheme(colorScheme = scheme) {
+    MaterialTheme(colorScheme = scheme, typography = SkyType) {
         // Yüzey dışında da yazılar temaya uygun renkte olsun (koyu temada siyah yazı kalmasın)
         androidx.compose.runtime.CompositionLocalProvider(androidx.compose.material3.LocalContentColor provides scheme.onBackground, content = content)
     }

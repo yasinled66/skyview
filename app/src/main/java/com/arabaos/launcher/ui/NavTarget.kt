@@ -26,6 +26,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import com.arabaos.launcher.data.Favorites
+import com.arabaos.launcher.drive.Navigator
 import com.arabaos.launcher.info.Place
 import com.arabaos.launcher.info.PlaceSearch
 import kotlinx.coroutines.launch
@@ -38,8 +39,9 @@ internal fun TargetButton() {
     if (open) TargetDialog { open = false }
 }
 
+/** [chosen] verilirse hedef bellidir; pencere doğrudan o hedefe şarj durağı arar */
 @Composable
-private fun TargetDialog(close: () -> Unit) {
+internal fun TargetDialog(chosen: Place? = null, close: () -> Unit) {
     val ctx = LocalContext.current
     val locked = LocalDriveLock.current
     val scope = rememberCoroutineScope()
@@ -49,11 +51,26 @@ private fun TargetDialog(close: () -> Unit) {
     var found by remember { mutableStateOf<List<Place>>(emptyList()) }
     var note by remember { mutableStateOf<String?>(null) }
     var busy by remember { mutableStateOf(false) }
-    fun go(name: String, lat: Double, lon: Double) { close(); openExternalRoute(ctx, name, lat, lon, preferredYandex(ctx)) }
+    var withStop by remember { mutableStateOf(chosen != null) }
+    var stops by remember { mutableStateOf<List<Navigator.Route>>(emptyList()) }
+    var target by remember { mutableStateOf<Place?>(null) }
+    val (soc, range) = liveRange()
+    fun go(name: String, lat: Double, lon: Double, via: com.arabaos.launcher.drive.Station? = null) { close(); openExternalRoute(ctx, name, lat, lon, preferredYandex(ctx), via) }
+    fun pick(name: String, lat: Double, lon: Double) {
+        if (!withStop) { go(name, lat, lon); return }
+        if (busy) return
+        busy = true; stops = emptyList(); target = Place(name, lat, lon); note = "Yol üstündeki şarj istasyonları aranıyor…"
+        scope.launch {
+            runCatching { Navigator.chargeRoutes(lat, lon, soc, range) }
+                .onSuccess { stops = it; note = Navigator.CHARGE_NOTE }
+                .onFailure { note = Navigator.chargeError(it) }
+            busy = false
+        }
+    }
     fun search() {
         val q = typed.trim()
         if (q.length < 2 || busy) return
-        busy = true; note = null; found = emptyList()
+        busy = true; note = null; found = emptyList(); stops = emptyList(); target = null
         scope.launch {
             runCatching { PlaceSearch.search(q) }
                 .onSuccess { found = it; if (it.isEmpty()) note = "Sonuç bulunamadı." }
@@ -61,6 +78,7 @@ private fun TargetDialog(close: () -> Unit) {
             busy = false
         }
     }
+    LaunchedEffect(Unit) { chosen?.let { pick(it.name, it.lat, it.lon) } }
     Dialog(onDismissRequest = close) {
         Column(Modifier.widthIn(max = 640.dp).clip(RoundedCornerShape(20.dp)).background(MaterialTheme.colorScheme.surface).padding(20.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Text("Nereye?", fontSize = 22.sp, fontWeight = FontWeight.Bold)
@@ -70,12 +88,20 @@ private fun TargetDialog(close: () -> Unit) {
                     keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search), keyboardActions = KeyboardActions(onSearch = { search() }))
                 Button(onClick = { search() }, enabled = !busy) { Text(if (busy) "Aranıyor" else "Ara", fontSize = 17.sp) }
             }
-            note?.let { Text(it, fontSize = 15.sp, color = SkyDanger) }
+            Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).clickable(enabled = !busy) { withStop = !withStop; stops = emptyList(); target = null; note = null }, verticalAlignment = Alignment.CenterVertically) {
+                Checkbox(withStop, null, Modifier.padding(10.dp))
+                Text("⚡ Yolda şarj durağı ekle", fontSize = 17.sp)
+            }
+            note?.let { Text(it, fontSize = 15.sp, color = if (busy || stops.isNotEmpty()) MaterialTheme.colorScheme.onSurfaceVariant else SkyDanger) }
             Column(Modifier.heightIn(max = 380.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                if (!locked) found.forEach { p -> Target(p.name) { go(p.name, p.lat, p.lon) } }
-                if (found.isEmpty() || locked) {
-                    saved.forEach { f -> Target(f.label + " · " + f.name) { go(f.name, f.lat, f.lon) } }
-                    recent.forEach { f -> Target("Son · " + f.name) { go(f.name, f.lat, f.lon) } }
+                val to = target
+                if (to != null && stops.isNotEmpty()) stops.forEach { r ->
+                    Target("⚡ ${r.stop?.label}\n${Navigator.km(r.stop?.atM ?: 0.0)} sonra · toplam ${Navigator.km(r.distanceM)}" +
+                        if (com.arabaos.launcher.drive.ChargeStop.oneIsEnough(soc, range, r.afterStopM) == false) " · tek durak yetmeyebilir" else "") { go(to.name, to.lat, to.lon, r.stop) }
+                } else if (!locked) found.forEach { p -> Target(p.name) { pick(p.name, p.lat, p.lon) } }
+                if (stops.isEmpty() && (found.isEmpty() || locked)) {
+                    saved.forEach { f -> Target(f.label + " · " + f.name) { pick(f.name, f.lat, f.lon) } }
+                    recent.forEach { f -> Target("Son · " + f.name) { pick(f.name, f.lat, f.lon) } }
                     if (saved.isEmpty() && recent.isEmpty()) Text("Kayıtlı yer yok.", fontSize = 15.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }

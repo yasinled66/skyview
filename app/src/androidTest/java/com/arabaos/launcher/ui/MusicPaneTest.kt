@@ -40,10 +40,8 @@ class MusicPaneTest {
             check(MusicWeb.started.value && SkyUi.mode == DashboardMode.MULTIMEDIA)
             check(wait(60) { js("!!document.querySelector('ytmusic-app')") == "true" }) { "player page not loaded: " + MusicWeb.notice.value }
             SystemClock.sleep(8000); shot("m1")
-            js("(function(){var e=document.querySelector('ytmusic-responsive-list-item-renderer ytmusic-play-button-renderer,ytmusic-two-row-item-renderer ytmusic-play-button-renderer');if(e)e.click()})()")
-            wait(25) { MusicWeb.state.value.let { it.blocked || it.positionMs > 1500 } }
-            note("real site " + MusicWeb.state.value + " notice=" + MusicWeb.notice.value); shot("m2")
-
+            // Yalnızca sayfa yüklemesi çevrimiçi. Oynatma ve kontrol denemeleri sessiz yerel kayıtla yapılır.
+            note("player page loaded"); shot("m2")
             // Denetimler: aynı öğe adlarıyla, YouTube'dan bağımsız deneme sayfası
             inst.runOnMainSync { MusicWeb.loadForTest(PAGE) }
             check(wait(15) { MusicWeb.state.value.let { it.ready && it.title == "Deneme 1" && it.artist == "Sanatçı" && !it.blocked } }) { "state " + MusicWeb.state.value }

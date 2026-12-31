@@ -18,6 +18,9 @@ class EmbedTextTest {
     @Test fun onlyOurRouteLinksReachTheShell() {
         assertEquals(true, EmbedText.routeOk("ru.yandex.yandexnavi", "yandexnavi://build_route_on_map?lat_to=41.000000&lon_to=29.000000", false))
         assertEquals(true, EmbedText.routeOk("ru.yandex.yandexmaps", "yandexmaps://maps.yandex.ru/?rtext=~41.000000,29.000000&rtt=auto", false))
+        assertEquals(true, EmbedText.routeOk("ru.yandex.yandexnavi", "yandexnavi://build_route_on_map?lat_to=41.000000&lon_to=29.000000&lat_via_0=40.500000&lon_via_0=30.100000", false))
+        assertEquals(true, EmbedText.routeOk("ru.yandex.yandexmaps", "yandexmaps://maps.yandex.ru/?rtext=~40.500000,30.100000~41.000000,29.000000&rtt=auto", false))
+        assertEquals(false, EmbedText.routeOk("ru.yandex.yandexnavi", "yandexnavi://build_route_on_map?lat_to=41.0&lon_to=29.0&lat_via_0=1;reboot", false))
         assertEquals(false, EmbedText.routeOk("ru.yandex.yandexnavi", "yandexnavi://build_route_on_map?lat_to=41.0&lon_to=29.0'; reboot #", false))
         assertEquals(false, EmbedText.routeOk("com.android.settings", "yandexnavi://build_route_on_map?lat_to=41.0&lon_to=29.0", false))
     }

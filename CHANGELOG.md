@@ -1,3 +1,33 @@
+# 0.9.57
+
+- Yeni görünüm: koyu grafit ve amber renkler, yol tabelası gibi okunan yazı tipi, daha büyük hız ve düğmeler. Gündüz teması da yenilendi.
+- Bütün ekranlar alttaki sabit çubukta: Sürüş, Yandex, Müzik, Klima, Araç, Uygulama, Ayarlar, Sesli. Sıcaklık her ekranda solda.
+- Aracın arkasındaki gökyüzü saate göre değişir: sabah, gündüz, akşam, gece.
+- Vites P'deyken araç büyür; bagaj, koltuk ve klima öne çıkar. D'ye alınca harita genişler. Ayarlar → Görünüm'den kapatılabilir.
+- Yeni klima ekranı: büyük sıcaklık, fan, buğu ve iki koltuk tek sayfada.
+- SkyView rotası açıkken varışta kalacak şarj tahmini. Batarya ve menzil canlı okunmuyorsa gösterilmez.
+- Hava 3° ve altındayken üst çubukta buz uyarısı.
+- Üst bilgi çubuğu Sade görünümde de var: SkyView ve kullanıcı adı, saat, tarih, sıcaklık, konum; geniş ekranda bağlantı durumu.
+- Araç → Bakım: bakım, lastik, muayene, sigorta ve kasko için km ya da tarih hatırlatması. Yaklaşınca park ekranında görünür.
+- Araç → Enerji: araç park hâlindeyken eksilen batarya yüzdesi.
+- Şarj duraklı rota: menzil içindeki istasyonlar rotanın üstünden seçilir. Yandex'e de durakla birlikte gönderilir. İstasyonlar OpenStreetMap'ten gelir; dolu ya da kapalı olduğu bilinmez.
+- Android 9 için hafif çizim: sürüş ekranında sürekli animasyon ve bulanıklık yok.
+- Gerçek araçta denenmedi.
+
+# 0.9.56
+
+- Yatay Sade görünümde harita sağda, araç ve kısayollar solda. Medya, araç ayrıntıları ve ayarlar haritayı kapatmadan açılır.
+- Geniş ekranlarda araç görselinin yanında batarya, klima ve müzik kartları. Harita düğmesi sürüş düzenine döner.
+- Vites göstergesi araç görselinin üstünde. Müzik kartından kaynak seçimi, klima durumu okunuyorsa açma ve kapatma.
+- Batarya sayfasında 7 günlük ve 8 haftalık hücre farkı grafikleri. BMS sürümü ve 96 hücre için ayrı servis dosyası görünümü. Canlı sensör eşleştirmesi gerekir.
+- Android 9 için daha az arka plan sorgusu. Açılış videosu Görünüm ayarlarından kapatılabilir.
+
+# 0.9.55
+
+- Geniş ekranda sade sürüş görünümü. Klima, koltuk ve müzik solda, harita sağda. Ek kısayollar Kontroller ve Diğer altında.
+- Ayarlar içinde arama. Önceki düzene Ayarlar → Görünüm → Klasik yolundan dönebilirsiniz.
+- Araç → Batarya bölümünde doğrulanmış anlık ölçümler ve tek sayfalık PDF kaydı. Yalnızca veri varsa kaydedilir.
+
 # 0.9.54
 
 - YT Music: oturum açtığınız tarayıcı varsa, YT Music'e dokununca kendi listelerinizle SkyView'un içinde kendiliğinden açılır. YouTube içerideki oynatıcıda oturum isterse aynı şarkı orada çalar.

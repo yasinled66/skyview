@@ -25,6 +25,10 @@ object Navigator {
         val steps: List<Step>,
         val distanceM: Double,
         val durationS: Double,
+        /** Yoldaki şarj durağı; [stopStep] durağa varış adımı, [afterStopM] duraktan hedefe kalan yol */
+        val stop: Station? = null,
+        val stopStep: Int = -1,
+        val afterStopM: Double = 0.0,
     )
     data class Nav(
         val destName: String,
@@ -36,6 +40,9 @@ object Navigator {
         val arrived: Boolean = false,
     ) {
         val next: Step? get() = route.steps.getOrNull(stepIndex)
+        /** Henüz varılmamış şarj durağı ve ona kalan yol */
+        val stopAhead: Station? get() = route.stop?.takeIf { !arrived && stepIndex <= route.stopStep }
+        val toStopM: Double? get() = stopAhead?.let { (remainingM - route.afterStopM).coerceAtLeast(0.0) }
     }
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
@@ -46,6 +53,48 @@ object Navigator {
     /** Alternatif rotalar (en hızlı ilk sırada) */
     val options: StateFlow<List<Route>> = _options
     fun select(r: Route) { _preview.value = r }
+
+    private val _charge = MutableStateFlow<String?>(null)
+    /** Şarj durağı aramasının durumu ya da neden bulunamadığı */
+    val charge: StateFlow<String?> = _charge
+    private var chargeJob: Job? = null
+
+    /** Önizlenen hedefe şarj duraklı rotaları arar; bulunanlar seçeneklerin yerine geçer */
+    fun addChargeStop(soc: Int?, rangeKm: Int?) {
+        val d = dest ?: return
+        if (chargeJob?.isActive == true) return
+        _charge.value = "Yol üstündeki şarj istasyonları aranıyor…"
+        chargeJob = scope.launch {
+            val found = runCatching { chargeRoutes(d.second, d.third, soc, rangeKm) }
+            kotlinx.coroutines.yield() // durdurulduysa sonuç yazılmaz
+            if (dest != d || _nav.value != null) return@launch
+            found.onSuccess { _options.value = it; _preview.value = it.first(); _charge.value = CHARGE_NOTE }
+                .onFailure { _charge.value = chargeError(it) }
+        }
+    }
+
+    const val CHARGE_NOTE = "İstasyonlar OpenStreetMap'ten: dolu, kapalı ya da kaldırılmış olabilir. Yola çıkmadan şarj uygulamasından bakın."
+    internal class NoStation(why: String) : Exception(why)
+    fun chargeError(e: Throwable): String = (e as? NoStation)?.message ?: "Şarj istasyonları alınamadı. İnterneti kontrol edip yeniden deneyin."
+
+    /** Şu anki konumdan hedefe, yetişilebilen en fazla 3 istasyondan geçen rotalar */
+    suspend fun chargeRoutes(lat: Double, lon: Double, soc: Int?, rangeKm: Int?): List<Route> = withContext(Dispatchers.IO) {
+        val reach = ChargeStop.reachM(soc, rangeKm) ?: throw NoStation("Batarya ve menzil okunamıyor; durağa yetişip yetişmeyeceği hesaplanamaz.")
+        val from = SpeedRepo.position.value ?: throw NoStation("GPS konumu bekleniyor. Biraz sonra yeniden deneyin.")
+        val direct = fetch(from.latitude, from.longitude, lat, lon)
+        val q = ChargeStop.query(direct.points, reach) ?: throw NoStation("Menzil çok düşük; önce en yakın istasyonda şarj edin.")
+        val stations = ChargeStop.choose(ChargeStop.parse(OsmSpeedLimit.post(q, 30_000)), direct.points, reach)
+        if (stations.isEmpty()) throw NoStation("Menzil içinde, yol üstünde uygun istasyon bulunamadı (OpenStreetMap kayıtları eksik olabilir).")
+        stations.mapNotNull { s -> runCatching { fetchAll(from.latitude, from.longitude, lat, lon, s).first() }.getOrNull() }
+            .ifEmpty { throw java.io.IOException("rota yok") }
+    }
+
+    /** Şarj durağını bırakıp doğrudan hedefe git */
+    fun skipStop() {
+        val n = _nav.value ?: return
+        _nav.value = n.copy(route = n.route.copy(stop = null))
+        SpeedRepo.position.value?.let(::reroute)
+    }
     private val _nav = MutableStateFlow<Nav?>(null)
     val nav: StateFlow<Nav?> = _nav
     private val _error = MutableStateFlow<String?>(null)
@@ -82,6 +131,7 @@ object Navigator {
     /** Konumdan hedefe rota hesapla ve önizle */
     fun plan(name: String, lat: Double, lon: Double) {
         dest = Triple(name, lat, lon)
+        chargeJob?.cancel(); _charge.value = null
         com.arabaos.launcher.data.Favorites.addRecent(name, lat, lon)
         _error.value = null
         scope.launch {
@@ -118,13 +168,15 @@ object Navigator {
         announced.clear(); offCount = 0
         _nav.value = Nav(d.first, r, 1.coerceAtMost(r.steps.lastIndex), 0.0, r.distanceM, r.durationS)
         _preview.value = null; _options.value = emptyList()
-        guide("Rota başladı. ${d.first.substringBefore(',')}. ${km(r.distanceM)}.")
+        _charge.value = null
+        guide("Rota başladı. ${d.first.substringBefore(',')}. ${km(r.distanceM)}." + (r.stop?.let { " Şarj durağı ${it.name}, ${km(r.distanceM - r.afterStopM)} sonra." } ?: ""))
         follow?.cancel()
         follow = scope.launch { SpeedRepo.position.collect { it?.let(::onLocation) } }
     }
 
     fun stop() {
         follow?.cancel(); follow = null; startedAt = null
+        chargeJob?.cancel(); _charge.value = null
         _nav.value = null; _preview.value = null; _options.value = emptyList(); dest = null; _error.value = null
     }
 
@@ -132,6 +184,16 @@ object Navigator {
         val n = _nav.value ?: return
         if (n.arrived) return
         val r = n.route
+        // Durakta araç yolun dışına park eder: yavaşken 200 m içine girince durağa varılmış sayılır
+        n.stopAhead?.let { s ->
+            if (dist(loc.latitude, loc.longitude, s.lat, s.lon) < (if (!loc.hasSpeed() || loc.speed < 3) 200 else 40)) {
+                val next = (r.stopStep + 1).coerceAtMost(r.steps.lastIndex)
+                offCount = 0
+                _nav.value = n.copy(stepIndex = next, remainingM = r.afterStopM, toNextM = 0.0)
+                guide("Şarj durağına ulaştınız. ${s.name}.")
+                return
+            }
+        }
         // Rotaya en yakın nokta ve kalan mesafe
         var best = Double.MAX_VALUE; var bestIdx = 0
         r.points.forEachIndexed { i, (lo, la) ->
@@ -151,7 +213,8 @@ object Navigator {
         var idx = n.stepIndex
         while (idx < r.steps.lastIndex) {
             val s = r.steps[idx]
-            if (dist(loc.latitude, loc.longitude, s.lat, s.lon) < 25) idx++ else break
+            // Durak adımı yalnızca yukarıdaki denetimle geçilir
+            if (idx != (if (n.stopAhead != null) r.stopStep else -1) && dist(loc.latitude, loc.longitude, s.lat, s.lon) < 25) idx++ else break
         }
         val step = r.steps[idx]
         val toNext = dist(loc.latitude, loc.longitude, step.lat, step.lon)
@@ -173,8 +236,11 @@ object Navigator {
 
     private fun reroute(loc: Location) {
         val d = dest ?: return
+        val stop = _nav.value?.stopAhead
         scope.launch {
-            runCatching { fetch(loc.latitude, loc.longitude, d.second, d.third) }.onSuccess { r ->
+            runCatching { fetchAll(loc.latitude, loc.longitude, d.second, d.third, stop).first() }.onSuccess { r ->
+                // Hesap sürerken rota bitirildi, durağa varıldı ya da durak atlandıysa bu sonuç eskidir
+                if (dest != d || _nav.value == null || _nav.value?.stopAhead != stop) return@onSuccess
                 announced.clear()
                 _nav.value = Nav(d.first, r, 1.coerceAtMost(r.steps.lastIndex), 0.0, r.distanceM, r.durationS)
                 guide("Rota yeniden hesaplandı.")
@@ -185,13 +251,13 @@ object Navigator {
     private suspend fun fetch(aLat: Double, aLon: Double, bLat: Double, bLon: Double): Route = fetchAll(aLat, aLon, bLat, bLon).first()
 
     /** OSRM en fazla 3 rota döner: en hızlısı ilk */
-    private suspend fun fetchAll(aLat: Double, aLon: Double, bLat: Double, bLon: Double): List<Route> = withContext(Dispatchers.IO) {
-        val q = "$aLon,$aLat;$bLon,$bLat?overview=full&geometries=geojson&steps=true&alternatives=3"
+    private suspend fun fetchAll(aLat: Double, aLon: Double, bLat: Double, bLon: Double, via: Station? = null): List<Route> = withContext(Dispatchers.IO) {
+        val q = "$aLon,$aLat;" + (via?.let { "${it.lon},${it.lat};" } ?: "") + "$bLon,$bLat?overview=full&geometries=geojson&steps=true" + if (via == null) "&alternatives=3" else ""
         var last: Throwable? = null
         for (base in listOf("https://routing.openstreetmap.de/routed-car/route/v1/driving/", "https://router.project-osrm.org/route/v1/driving/")) {
             val r = runCatching {
                 val arr = JSONObject(httpGet(base + q)).getJSONArray("routes")
-                (0 until arr.length()).map { parse(arr.getJSONObject(it)) }.also { require(it.isNotEmpty()) { "rota yok" } }
+                (0 until arr.length()).map { parse(arr.getJSONObject(it), via) }.also { require(it.isNotEmpty()) { "rota yok" } }
             }
             r.getOrNull()?.let { return@withContext it }
             last = r.exceptionOrNull(); android.util.Log.w("SkyAyca", "rota: $base", last)
@@ -199,19 +265,21 @@ object Navigator {
         throw last ?: IllegalStateException("rota yok")
     }
 
-    private fun parse(route: JSONObject): Route {
+    internal fun parse(route: JSONObject, via: Station? = null): Route {
         val coords = route.getJSONObject("geometry").getJSONArray("coordinates")
         val pts = (0 until coords.length()).map { coords.getJSONArray(it).let { c -> c.getDouble(0) to c.getDouble(1) } }
-        val stepsJ = route.getJSONArray("legs").getJSONObject(0).getJSONArray("steps")
-        val steps = (0 until stepsJ.length()).map { i ->
-            val s = stepsJ.getJSONObject(i)
+        val legs = route.getJSONArray("legs").let { a -> (0 until a.length()).map { a.getJSONObject(it) } }
+        val stopStep = if (via != null && legs.size == 2) legs[0].getJSONArray("steps").length() - 1 else -1
+        val all = legs.flatMap { l -> l.getJSONArray("steps").let { a -> (0 until a.length()).map { a.getJSONObject(it) } } }
+        val steps = all.mapIndexed { i, s ->
             val m = s.getJSONObject("maneuver")
             val loc = m.getJSONArray("location")
             val road = s.optString("name")
-            val (text, icon) = instruction(m.optString("type"), m.optString("modifier"), road, m.optInt("exit", 0))
+            val (text, icon) = if (i == stopStep) "Şarj durağı: ${via?.name}" to "⚡" else instruction(m.optString("type"), m.optString("modifier"), road, m.optInt("exit", 0))
             Step(text, icon, loc.getDouble(1), loc.getDouble(0), road)
         }
-        return Route(pts, steps, route.getDouble("distance"), route.getDouble("duration"))
+        val stop = if (stopStep >= 0) via?.copy(atM = legs[0].getDouble("distance")) else null
+        return Route(pts, steps, route.getDouble("distance"), route.getDouble("duration"), stop, stopStep, if (stop != null) legs[1].getDouble("distance") else 0.0)
     }
 
     /** OSRM manevrasını Türkçe cümleye ve ok işaretine çevir */
