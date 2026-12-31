@@ -1,7 +1,5 @@
 package com.arabaos.launcher.ui
 
-import androidx.compose.foundation.border
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -14,10 +12,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.asImageBitmap
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -25,213 +24,155 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.arabaos.launcher.car.*
 import com.arabaos.launcher.drive.SpeedRepo
 import com.arabaos.launcher.info.WeatherRepo
+import com.arabaos.launcher.telemetry.Arrival
 import com.arabaos.launcher.telemetry.DashboardLayout
-import androidx.compose.ui.graphics.Brush
-import com.arabaos.launcher.drive.TripRepo
 import com.arabaos.launcher.telemetry.DriveSplit
-import java.util.Locale
 import com.arabaos.launcher.settings.MediaSource
 import com.arabaos.launcher.settings.SkyUi
 
-private val panelShape = RoundedCornerShape(20.dp)
-private val tr = Locale("tr")
-private val mint get() = if (ThemeState.night) Color(0xFF50E7BB) else Color(0xFF00755E)
-private val ice get() = if (ThemeState.night) Color(0xFF74C9FF) else Color(0xFF105EB3)
-private val lilac get() = if (ThemeState.night) Color(0xFFC4A1FF) else Color(0xFF653AAA)
-
+/**
+ * Sade görünümün sol paneli. Sürerken hız öndedir; [parked] iken panel genişler, araç ve park işleri öne çıkar.
+ * Harita her iki durumda da sağda, yerinde kalır.
+ */
 @Composable
-private fun Modifier.tintedCard(tone: Color): Modifier {
-    val surface = MaterialTheme.colorScheme.surface
-    return fillMaxWidth().clip(panelShape).background(surface)
-        .background(Brush.linearGradient(listOf(tone.copy(alpha = if (ThemeState.night) .20f else .11f), tone.copy(alpha = .025f))))
-        .border(1.dp, tone.copy(alpha = .23f), panelShape)
-}
-
-@Composable
-internal fun DriveOverview(modifier: Modifier, battery: () -> Unit, media: () -> Unit, tools: () -> Unit) {
+internal fun DriveOverview(modifier: Modifier, parked: Boolean, battery: () -> Unit, media: () -> Unit, climate: () -> Unit, tools: () -> Unit) {
     val hidden = SkyPrefs.hiddenPanel
-    val energy = "battery" !in hidden || "range" !in hidden
-    val music = "player" !in hidden
-    BoxWithConstraints(modifier) {
-        val wide = maxWidth >= DriveSplit.TWO_COLUMNS.dp && maxHeight >= 406.dp
-        val gap = Arrangement.spacedBy(8.dp)
-        val cardsWidth = maxWidth * .45f
-        val trips = maxHeight >= 590.dp && "trip" !in hidden
-        if (wide) {
-            Row(Modifier.fillMaxSize(), horizontalArrangement = gap) {
-                Instruments(Modifier.weight(1f).fillMaxHeight(), showTrip = "trip" !in hidden)
-                Column(Modifier.width(cardsWidth).fillMaxHeight(), verticalArrangement = gap) {
-                    if (energy) EnergyCard(Modifier.weight(1f), battery, true)
-                    ClimateCard(Modifier.weight(1.08f), true)
-                    if (music) PlayerCard(Modifier.weight(1.16f), media, true)
-                    Actions(tools, true)
-                }
-            }
-        } else {
-            val short = maxHeight < 410.dp
-            Column(Modifier.fillMaxSize(), verticalArrangement = gap) {
-                Instruments(Modifier.weight(1f).fillMaxWidth(), showTrip = trips)
-                if (energy) EnergyCard(Modifier.height(if (short) 48.dp else 58.dp), battery, false)
-                if (!short) ClimateCard(Modifier.height(62.dp), false)
-                if (music && !short) PlayerCard(Modifier.height(62.dp), media, false)
-                Actions(tools, false)
-            }
+    BoxWithConstraints(modifier.clip(dockShape).background(MaterialTheme.colorScheme.surface)) {
+        val roomy = maxHeight >= 470.dp
+        val scene = maxHeight >= 390.dp
+        Column(Modifier.fillMaxSize().padding(horizontal = 18.dp, vertical = 14.dp), verticalArrangement = Arrangement.spacedBy(if (roomy) 12.dp else 8.dp)) {
+            StatusLine()
+            if (!parked) SpeedLine(big = roomy)
+            if (scene || parked) CarScene(rememberNow().hour, Modifier.weight(1f).fillMaxWidth()) else Spacer(Modifier.weight(1f))
+            if ("battery" !in hidden || "range" !in hidden) Energy(battery)
+            if (parked) ParkActions(climate, tools)
+            if ("player" !in hidden) PlayerCard(Modifier.fillMaxWidth().height(68.dp), media)
         }
     }
 }
 
 @Composable
-private fun Instruments(modifier: Modifier, showTrip: Boolean) {
-    val ctx = LocalContext.current
+private fun StatusLine() {
     val v by VehicleRepo.state.collectAsStateWithLifecycle()
     val speed by SpeedRepo.state.collectAsStateWithLifecycle()
     val weather by WeatherRepo.state.collectAsStateWithLifecycle()
-    val status = vehicleStatus(v)
-    val hidden = SkyPrefs.hiddenPanel
-    val gear = DashboardLayout.displayGear(v.gear, VehicleRepo.statusOf(v, "gear", status),
-        maxOf(speed.kmh ?: 0, v.speedKmh ?: 0))
-    val colors = MaterialTheme.colorScheme
     val now = rememberNow()
-    val kmh = speed.kmh ?: DriveSplit.live(v.speedKmh, status, 0..300)
-    Column(modifier.clip(panelShape).background(colors.surface)
-        .background(Brush.radialGradient(listOf(SkyCyan.copy(alpha = .22f), Color.Transparent)))
-        .padding(10.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            if (SkyPrefs.clock != "off") Text("%02d:%02d".format(now.hour, now.minute), fontSize = 19.sp, fontWeight = FontWeight.Bold)
-            weather.tempC?.let { Text("  $it°", fontSize = 15.sp, color = colors.onSurfaceVariant) }
-            Spacer(Modifier.weight(1f))
-            Text("SkyView", color = SkyCyan, fontWeight = FontWeight.Bold, fontSize = 15.sp, maxLines = 1)
+    BoxWithConstraints { val wide = maxWidth >= 330.dp; Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        if (SkyPrefs.clock != "off") Text("%02d:%02d".format(now.hour, now.minute), fontSize = 21.sp, fontWeight = FontWeight.SemiBold)
+        weather.tempC?.let {
+            val icy = Arrival.icy(it)
+            Text(if (icy) if (wide) "   ❄ $it° Buz olabilir" else "   ❄ $it°" else "   $it°", fontSize = 18.sp, maxLines = 1, softWrap = false,
+                color = if (icy) SkyWarn else MaterialTheme.colorScheme.onSurfaceVariant)
         }
-        Spacer(Modifier.height(6.dp))
-        GearPill(gear)
-        BoxWithConstraints(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
-            if ("car" !in hidden) {
-                val art = CarPhoto.bitmap.takeIf { SkyPrefs.customPhoto } ?: remember(SkyPrefs.carModel) {
-                    VehicleArt.bitmap(ctx, SkyPrefs.carModel, true).asImageBitmap()
-                }
-                Image(art, null, Modifier.fillMaxSize().padding(4.dp), contentScale = ContentScale.Fit,
-                    alpha = if ("speed" in hidden) .94f else if (ThemeState.night) .63f else .26f)
-            }
-            if ("speed" !in hidden) {
-                val size = minOf(maxHeight.value * .40f, maxWidth.value * .36f).coerceIn(32f, 94f)
-                Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text(kmh?.toString() ?: "—", fontWeight = FontWeight.Medium, fontSize = size.sp,
-                        lineHeight = (size + 3).sp, maxLines = 1,
-                        color = if (speed.over) colors.error else colors.onSurface)
-                    Text("km/sa", fontSize = 14.sp, color = colors.onSurface)
-                }
-                if (speed.limit != null) Box(Modifier.align(Alignment.TopEnd)) { LimitSign(speed.limit, 40) }
-            }
-        }
-        if (showTrip) TripLine()
-    }
+        Spacer(Modifier.weight(1f))
+        Gears(shownGear(v, speed.kmh))
+    } }
 }
 
 @Composable
-private fun TripLine() {
-    val trip by TripRepo.state.collectAsStateWithLifecycle()
-    Row(Modifier.fillMaxWidth().padding(top = 12.dp), horizontalArrangement = Arrangement.SpaceEvenly) {
-        listOf("Trip A" to trip.tripAKm, "Trip B" to trip.tripBKm).forEach { (label, km) ->
-            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                Text(label, fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                Text(if (km > 0) "%.1f km".format(tr, km) else "—", fontSize = 16.sp, fontWeight = FontWeight.Medium, maxLines = 1)
-            }
+private fun shownGear(v: VehicleRepo.Vehicle, gps: Int?): String? =
+    DashboardLayout.displayGear(v.gear, VehicleRepo.statusOf(v, "gear", vehicleStatus(v)), maxOf(gps ?: 0, v.speedKmh ?: 0))
+
+/** Vites okunamıyorsa hiçbir harf yanmaz */
+@Composable
+private fun Gears(gear: String?) {
+    val colors = MaterialTheme.colorScheme
+    Row(Modifier.semantics(mergeDescendants = true) { contentDescription = if (gear == null) "Vites okunamıyor" else "Vites $gear" }) {
+        listOf("P", "R", "N", "D").forEach { g ->
+            val on = g == gear
+            Text(g, fontSize = 19.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center,
+                color = if (on) colors.surface else colors.onSurfaceVariant.copy(alpha = if (gear == null) .5f else .8f),
+                modifier = Modifier.width(36.dp).clip(RoundedCornerShape(9.dp)).background(if (on) colors.onSurface else Color.Transparent).padding(vertical = 3.dp))
         }
     }
 }
 
 @Composable
-private fun EnergyCard(modifier: Modifier, onOpen: () -> Unit, tall: Boolean) {
+private fun SpeedLine(big: Boolean) {
+    if ("speed" in SkyPrefs.hiddenPanel) return
     val v by VehicleRepo.state.collectAsStateWithLifecycle()
+    val speed by SpeedRepo.state.collectAsStateWithLifecycle()
+    val kmh = speed.kmh ?: DriveSplit.live(v.speedKmh, vehicleStatus(v), 0..300)
+    val size = if (big) 108 else 72
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        Text(kmh?.toString() ?: "—", fontSize = size.sp, lineHeight = (size * .88f).sp, letterSpacing = (-2).sp, maxLines = 1,
+            color = if (speed.over) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface)
+        Text("km/sa", Modifier.padding(start = 8.dp).align(Alignment.Bottom).padding(bottom = if (big) 12.dp else 8.dp), fontSize = 18.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Spacer(Modifier.weight(1f))
+        if (speed.limit != null) LimitSign(speed.limit, if (big) 62 else 50)
+    }
+}
+
+/** Şarj ve menzil. SkyView rotası etkinken varışta kalacak şarj da gösterilir. */
+@Composable
+private fun Energy(onOpen: () -> Unit) {
+    val v by VehicleRepo.state.collectAsStateWithLifecycle()
+    val nav by com.arabaos.launcher.drive.Navigator.nav.collectAsStateWithLifecycle()
     val status = vehicleStatus(v)
     val hidden = SkyPrefs.hiddenPanel
     val soc = DriveSplit.live(v.socPct, VehicleRepo.statusOf(v, "soc", status), 0..100)
     val km = DriveSplit.live(v.rangeKm, VehicleRepo.statusOf(v, "range", status))
+    val arrival = Arrival.soc(soc, km, nav?.takeIf { !it.arrived }?.remainingM)
     val colors = MaterialTheme.colorScheme
-    Column(modifier.tintedCard(mint).clickable(onClick = onOpen)
-        .padding(horizontal = 12.dp), verticalArrangement = Arrangement.Center) {
-        if (tall) Row(verticalAlignment = Alignment.CenterVertically) {
-            Icon(Icons.Filled.BatteryFull, null, tint = mint, modifier = Modifier.size(20.dp))
-            Spacer(Modifier.width(4.dp))
-            Text(if ("battery" in hidden) "Menzil" else "Batarya", fontSize = 15.sp, color = mint, modifier = Modifier.weight(1f))
-            Icon(Icons.Filled.ChevronRight, "Batarya raporu", tint = mint)
-        }
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-            if ("battery" !in hidden) Text(soc?.let { "%$it" } ?: "—", fontSize = if (tall) 26.sp else 21.sp,
-                fontWeight = FontWeight.Bold, maxLines = 1)
+    val fill = when { soc == null -> colors.surfaceVariant; soc <= 15 -> SkyDanger; else -> SkyGreen }
+    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).clickable(onClickLabel = "Batarya raporu", onClick = onOpen), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            if ("battery" !in hidden) Text(soc?.let { "%$it" } ?: "—", fontSize = 30.sp, lineHeight = 32.sp, fontWeight = FontWeight.SemiBold)
+            arrival?.let {
+                Text(if (it > 0) "   Varışta ≈%$it" else "   Varışa yetmeyebilir", fontSize = 16.sp, maxLines = 1,
+                    color = if (it > 10) colors.onSurfaceVariant else SkyWarn)
+            }
             Spacer(Modifier.weight(1f))
-            if ("range" !in hidden) Text(km?.let { (if (v.rangeEstimated) "≈" else "") + "$it km" } ?: "— km",
-                fontSize = if (tall) 16.sp else 19.sp, maxLines = 1, fontWeight = FontWeight.Medium)
-            if (!tall) Icon(Icons.Filled.ChevronRight, "Batarya raporu", tint = mint)
+            if ("range" !in hidden) Text(km?.let { (if (v.rangeEstimated) "≈" else "") + "$it km" } ?: "— km", fontSize = 24.sp, lineHeight = 28.sp, maxLines = 1)
         }
-        if ("battery" !in hidden && soc != null) {
-            Spacer(Modifier.height(6.dp))
-            Box(Modifier.fillMaxWidth().height(6.dp).clip(panelShape).background(colors.surfaceVariant)) {
-                Box(Modifier.fillMaxHeight().fillMaxWidth(soc / 100f).background(
-                    Brush.horizontalGradient(listOf(ice, mint))))
+        if ("battery" !in hidden) Box(Modifier.fillMaxWidth().height(12.dp).clip(RoundedCornerShape(6.dp)).background(colors.surfaceVariant)) {
+            if (soc != null) Box(Modifier.fillMaxHeight().fillMaxWidth(soc / 100f).clip(RoundedCornerShape(6.dp)).background(fill))
+            if (arrival != null && arrival > 0) Box(Modifier.fillMaxHeight().fillMaxWidth(arrival / 100f)) {
+                Box(Modifier.align(Alignment.CenterEnd).width(4.dp).fillMaxHeight().background(colors.onSurface))
             }
         }
     }
 }
 
+/** Yalnızca vites P iken. Bagaj ve koltuk komutlarının park denetimi ayrıca CarBridge içinde yapılır. */
 @Composable
-private fun ClimateCard(modifier: Modifier, tall: Boolean) {
+private fun ParkActions(climate: () -> Unit, tools: () -> Unit) {
     val ctx = LocalContext.current
-    LaunchedEffect(Unit) { ClimateRepo.start(ctx) }
-    val c by ClimateRepo.state.collectAsStateWithLifecycle()
-    val value = c?.setTemp?.takeIf { it in 5f..45f }
-    val colors = MaterialTheme.colorScheme
-    val power = when (c?.raw?.get("power")?.toFloatOrNull()) {
-        1f -> true
-        0f -> false
-        else -> null
-    }
-    val desc = listOfNotNull(c?.inside?.let { "İç %.1f°".format(tr, it) }, c?.fan?.let { "Fan $it" }).joinToString(" · ")
-    Column(modifier.tintedCard(ice),
-        horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
-        if (tall && power != null) Row(Modifier.fillMaxWidth().padding(start = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text("Klima", fontSize = 16.sp, color = ice, modifier = Modifier.weight(1f))
-            ClimatePower(power)
-        }
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            if (!tall && power != null) ClimatePower(power)
-            IconButton({ CarBridge.send(ctx, CarCommand.TempStep(false)) }, enabled = value != null) {
-                Icon(Icons.Filled.Remove, "Sıcaklığı azalt")
-            }
-            Box(Modifier.weight(1f).height(48.dp).clickable { CarBridge.openClimate(ctx) }, contentAlignment = Alignment.Center) {
-                Text(value?.let { "%.1f°".format(tr, it) } ?: "Klima ›",
-                    fontSize = 21.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
-            }
-            IconButton({ CarBridge.send(ctx, CarCommand.TempStep(true)) }, enabled = value != null) {
-                Icon(Icons.Filled.Add, "Sıcaklığı artır")
+    var trunk by remember { mutableStateOf(false) }
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Box(Modifier.weight(1f)) {
+            SkyTile("Bagaj", Modifier.fillMaxWidth(), Icons.Filled.Luggage) { trunk = true }
+            DropdownMenu(trunk, { trunk = false }) {
+                DropdownMenuItem({ Text("Bagajı aç") }, { trunk = false; CarBridge.send(ctx, CarCommand.TrunkOpen) })
+                DropdownMenuItem({ Text("Bagajı kapat") }, { trunk = false; CarBridge.send(ctx, CarCommand.TrunkClose) })
             }
         }
-        if (tall && power == null) Text("Klima paneli", fontSize = 14.sp, color = ice)
-        if (tall && desc.isNotEmpty() && value != null && power == null) Text(desc, fontSize = 13.sp, maxLines = 1, color = colors.onSurfaceVariant)
+        SkyTile("Koltuk", Modifier.weight(1f), Icons.Filled.EventSeat) { CarBridge.openSeat(ctx) }
+        SkyTile("Klima", Modifier.weight(1f), Icons.Filled.AcUnit, onClick = climate)
+        SkyTile("Diğer", Modifier.weight(1f), Icons.Filled.Tune, onClick = tools)
     }
 }
 
+/** Park görünümü: P birkaç saniye kararlı kalınca açılır, vites değişince hemen kapanır */
 @Composable
-private fun ClimatePower(power: Boolean?) {
-    val ctx = LocalContext.current
-    TextButton(onClick = {
-        if (power == null) CarBridge.openClimate(ctx)
-        else CarBridge.send(ctx, CarCommand.AcPower(!power))
-    }, modifier = Modifier.height(48.dp), contentPadding = PaddingValues(horizontal = 8.dp)) {
-        Icon(Icons.Filled.PowerSettingsNew, null, modifier = Modifier.size(20.dp))
-        Text(when (power) { true -> " Kapat"; false -> " Aç"; null -> " Klima ›" }, maxLines = 1)
-    }
+internal fun rememberParked(): Boolean {
+    val v by VehicleRepo.state.collectAsStateWithLifecycle()
+    val speed by SpeedRepo.state.collectAsStateWithLifecycle()
+    val inPark = SkyPrefs.parkView && shownGear(v, speed.kmh) == "P"
+    var parked by remember { mutableStateOf(false) }
+    LaunchedEffect(inPark) { if (inPark) { kotlinx.coroutines.delay(1500); parked = true } else parked = false }
+    return parked && inPark
 }
 
 @Composable
-private fun PlayerCard(modifier: Modifier, media: () -> Unit, tall: Boolean) {
+private fun PlayerCard(modifier: Modifier, media: () -> Unit) {
     val m = rememberMedia(progress = false)
     val colors = MaterialTheme.colorScheme
     val ctx = LocalContext.current
     var picking by remember { mutableStateOf(false) }
-    val card = modifier.tintedCard(lilac).clickable { picking = true }
-    @Composable fun title(width: Modifier) {
-        Column(width.padding(horizontal = 12.dp)) {
+    Row(modifier.clip(RoundedCornerShape(16.dp)).background(colors.surfaceVariant).clickable(onClickLabel = "Müzik kaynağı seç") { picking = true }.padding(end = 8.dp),
+        verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.weight(1f).padding(horizontal = 14.dp)) {
             DropdownMenu(expanded = picking, onDismissRequest = { picking = false }) {
                 listOf(MediaSource.BLUETOOTH, MediaSource.YTMUSIC, MediaSource.RADIO, MediaSource.USB, MediaSource.SPOTIFY).forEach { source ->
                     DropdownMenuItem(text = { Text(source.title) }, leadingIcon = { Icon(sourceIcon(source), null) }, onClick = {
@@ -248,30 +189,6 @@ private fun PlayerCard(modifier: Modifier, media: () -> Unit, tall: Boolean) {
             Text(mediaTitle(m), maxLines = 1, overflow = TextOverflow.Ellipsis, fontSize = 16.sp, fontWeight = FontWeight.Bold)
             Text(mediaSubtitle(m), maxLines = 1, overflow = TextOverflow.Ellipsis, fontSize = 13.sp, color = colors.onSurfaceVariant)
         }
-    }
-    if (tall) Column(card, verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
-        Row(Modifier.fillMaxWidth().padding(start = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-            Badge(Icons.Filled.MusicNote, lilac, false, 30.dp, "Medya")
-            title(Modifier.weight(1f))
-        }
-        Row { MediaButtons(m, 48) }
-    } else Row(card, verticalAlignment = Alignment.CenterVertically) {
-        title(Modifier.weight(1f))
-        MediaButtons(m, 48)
-    }
-}
-
-@Composable
-private fun Actions(tools: () -> Unit, narrow: Boolean) {
-    val ctx = LocalContext.current
-    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        FilledTonalButton({ CarBridge.openSeat(ctx) }, Modifier.weight(1f).height(54.dp), contentPadding = PaddingValues(2.dp)) {
-            Icon(Icons.Filled.EventSeat, "Koltuk ayarı", tint = lilac)
-            if (!narrow) Text("  Koltuk")
-        }
-        FilledTonalButton(tools, Modifier.weight(1f).height(54.dp), contentPadding = PaddingValues(2.dp)) {
-            Icon(Icons.Filled.Tune, "Kontroller", tint = ice)
-            if (!narrow) Text("  Kontroller")
-        }
+        MediaButtons(m, 52)
     }
 }

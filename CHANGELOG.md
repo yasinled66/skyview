@@ -1,3 +1,15 @@
+# 0.9.57
+
+- Yeni görünüm: koyu grafit ve amber renkler, yol tabelası gibi okunan yazı tipi, daha büyük hız ve düğmeler. Gündüz teması da yenilendi.
+- Bütün ekranlar alttaki sabit çubukta: Sürüş, Yandex, Müzik, Klima, Araç, Uygulama, Ayarlar, Sesli. Sıcaklık her ekranda solda.
+- Aracın arkasındaki gökyüzü saate göre değişir: sabah, gündüz, akşam, gece.
+- Vites P'deyken araç büyür; bagaj, koltuk ve klima öne çıkar. D'ye alınca harita genişler. Ayarlar → Görünüm'den kapatılabilir.
+- Yeni klima ekranı: büyük sıcaklık, fan, buğu ve iki koltuk tek sayfada.
+- SkyView rotası açıkken varışta kalacak şarj tahmini. Batarya ve menzil canlı okunmuyorsa gösterilmez.
+- Hava 3° ve altındayken sol üstte buz uyarısı.
+- Android 9 için hafif çizim: sürüş ekranında sürekli animasyon ve bulanıklık yok.
+- Gerçek araçta denenmedi.
+
 # 0.9.56
 
 - Yatay Sade görünümde harita sağda, araç ve kısayollar solda. Medya, araç ayrıntıları ve ayarlar haritayı kapatmadan açılır.

@@ -1,9 +1,8 @@
 package com.arabaos.launcher.telemetry
 
-/** Dimensions in dp. Allow for the rail, its two gaps and the outer padding. */
+/** Dimensions in dp. Allow for the outer padding and the gap between panel and map; the dock is below them. */
 internal object DriveSplit {
-    const val CHROME = 78 + 2 * 8 + 2 * 8
-    const val TWO_COLUMNS = 414
+    const val CHROME = 3 * 8
     fun enabled(simple: Boolean, width: Float, height: Float) =
         simple && width >= 800 && height >= 440 && width > height
 

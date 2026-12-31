@@ -173,7 +173,9 @@ fun AppRoot() {
         val overview = simple && !side && tab == Tab.Map && mode == DashboardMode.DRIVING &&
             !SkyUi.climatePane && !SkyUi.seatPane
         LaunchedEffect(overview) { if (!overview) controls = false }
-        val leftWidth = if (simple) DriveSplit.panel(maxWidth.value, SkyPrefs.panelWidth, !overview).dp else dashWidth
+        val parked = overview && rememberParked()
+        val drivingWidth = DriveSplit.panel(maxWidth.value, SkyPrefs.panelWidth, false).dp
+        val leftWidth = if (!simple) dashWidth else if (overview && !parked) drivingWidth else DriveSplit.panel(maxWidth.value, SkyPrefs.panelWidth, true).dp
         val left = Modifier.width(leftWidth).fillMaxHeight()
         val panelShown = showDashboard && !side && !(tab == Tab.Map && mode == DashboardMode.MULTIMEDIA)
         val openRadio = { radioOpen = true; settingsOpen = false; SkyUi.mapFull = false }
@@ -198,15 +200,17 @@ fun AppRoot() {
                     settingsOpen -> SettingsPanel(onClose = { settingsOpen = false }, onOpenCar = { sub -> CarHubState.sub = sub; tab = Tab.Car; settingsOpen = false },
                         onMode = { m -> SkyUi.saveMode(m); tab = Tab.Map }, modifier = if (simple) left else Modifier.width(dashWidth.coerceAtLeast(640.dp).coerceAtMost(maxWidth0 - 110.dp)).fillMaxHeight())
                     radioOpen -> RadioPanel(onClose = { radioOpen = false }, modifier = if (simple) left else Modifier.width(dashWidth.coerceIn(380.dp, 520.dp)).fillMaxHeight())
-                    simple && tab == Tab.Car -> Box(left) { Panel { CarHub() } }
-                    simple && tab == Tab.Apps -> Box(left) { Panel { AppsScreen() } }
+                    simple && tab == Tab.Car -> Box(left) { Panel { if (CarHubState.sub == "klima") ClimatePanel() else CarHub() } }
+                    simple && tab == Tab.Apps -> Box(left) { Panel { SimpleApps(onRadio = openRadio, onMusic = { openTab(Tab.Music); openMusicPane(context) },
+                        onWideMap = { openTab(Tab.Map); SkyUi.saveMode(DashboardMode.NAVIGATION) }) } }
                     simple && tab == Tab.Radio -> Box(left) { RadioScreen(onBack = { tab = Tab.Map }) }
                     simple && mode == DashboardMode.MULTIMEDIA -> MultimediaScreen(left) { setMode(DashboardMode.DRIVING) }
                     full -> Unit
                     tab == Tab.Map && mode == DashboardMode.NAVIGATION -> NavVehicleColumn(Modifier.width(230.dp).fillMaxHeight()) { setMode(DashboardMode.DRIVING) }
                     tab == Tab.Map && mode == DashboardMode.MULTIMEDIA -> Unit
                     simple -> DriveOverview(
-                        left,
+                        left, parked,
+                        climate = { CarHubState.sub = "klima"; openTab(Tab.Car) },
                         battery = { CarHubState.sub = "rapor"; openTab(Tab.Car) },
                         media = openMedia, tools = { controls = !controls })
                     showDashboard -> DashboardPanel(Modifier.width(dashWidth).fillMaxHeight())
@@ -251,16 +255,39 @@ fun AppRoot() {
                     UpdateBanner(Modifier.align(Alignment.TopEnd).padding(16.dp), visible = tab != Tab.Car && !settingsOpen) // Araç ve Ayarlar kendi durumunu gösterir
                     PhoneRouteDialog(onShowMap = { openTab(Tab.Map) })
                 }
-                if (!full) NavRail(tab, { t ->
-                    if (simple) { SkyUi.seatPane = false; SkyUi.climatePane = false }
+                if (!full && !simple) NavRail(tab, { t ->
                     if (t == Tab.Radio) { radioOpen = !radioOpen; settingsOpen = false }
                     else { radioOpen = false; settingsOpen = false; openTab(t) }
-                }, listening, onMic, compact = simple,
-                    radioOpen = radioOpen, settingsOpen = settingsOpen, onSettings = { if (simple) { SkyUi.seatPane = false; SkyUi.climatePane = false }; settingsOpen = !settingsOpen; radioOpen = false })
+                }, listening, onMic,
+                    radioOpen = radioOpen, settingsOpen = settingsOpen, onSettings = { settingsOpen = !settingsOpen; radioOpen = false })
             }
 
             if (overview && controls) {
-                QuickRow(Modifier.padding(start = 8.dp, end = 94.dp, bottom = 8.dp), narrow = true)
+                QuickRow(Modifier.padding(start = 8.dp, end = 8.dp, bottom = 8.dp), narrow = true)
+            }
+            if (simple) {
+                val selected = when {
+                    settingsOpen -> DockItem.SETTINGS
+                    radioOpen || tab == Tab.Apps || tab == Tab.Radio -> DockItem.APPS
+                    SkyUi.climatePane || tab == Tab.Car && CarHubState.sub == "klima" && !SkyUi.seatPane -> DockItem.CLIMATE
+                    SkyUi.seatPane || tab == Tab.Car -> DockItem.CAR
+                    mode == DashboardMode.MULTIMEDIA -> DockItem.MUSIC
+                    SkyUi.embeddedNav != null -> DockItem.YANDEX
+                    else -> DockItem.DRIVE
+                }
+                SkyDock(selected, drivingWidth, listening, onMic, Modifier.padding(start = 8.dp, end = 8.dp, bottom = 8.dp)) { item ->
+                    val wasSettings = settingsOpen
+                    SkyUi.seatPane = false; SkyUi.climatePane = false; radioOpen = false; settingsOpen = false
+                    when (item) {
+                        DockItem.DRIVE -> openMapHome(openTab)
+                        DockItem.YANDEX -> openYandex(context, true, openTab)
+                        DockItem.MUSIC -> openTab(Tab.Music)
+                        DockItem.CLIMATE -> { CarHubState.sub = "klima"; openTab(Tab.Car) }
+                        DockItem.CAR -> { if (CarHubState.sub == "klima") CarHubState.sub = "tele"; openTab(Tab.Car) }
+                        DockItem.APPS -> openTab(Tab.Apps)
+                        DockItem.SETTINGS -> settingsOpen = !wasSettings
+                    }
+                }
             }
             if (!full && !simple) {
                 // Sürüş: solda medya paneli (en çok 640 dp), yanında kısayollar. Navigasyonda medya haritanın üstünde yüzer, kısayollar gizlenir.

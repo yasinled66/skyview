@@ -11,7 +11,7 @@ class DriveSplitTest {
         assertTrue(DriveSplit.enabled(true, 800f, 440f))
     }
 
-    @Test fun leavesRoomForNavigationAndRail() {
+    @Test fun leavesRoomForNavigation() {
         for (width in 800..2560 step 8) for (fraction in listOf(.33f, .37f, .42f)) {
             val available = width - DriveSplit.CHROME
             val driving = DriveSplit.panel(width.toFloat(), fraction, false)
@@ -21,9 +21,11 @@ class DriveSplitTest {
         }
     }
 
-    @Test fun sideCardsFitAtTabletWidth() {
-        assertTrue(DriveSplit.panel(1280f,.37f,false) >= DriveSplit.TWO_COLUMNS)
-        assertTrue(DriveSplit.panel(900f,.37f,false) < DriveSplit.TWO_COLUMNS)
+    @Test fun parkedPanelIsWiderButKeepsTheMap() {
+        val driving = DriveSplit.panel(1280f, .37f, false)
+        val parked = DriveSplit.panel(1280f, .37f, true)
+        assertTrue(parked > driving * 1.3f)
+        assertTrue(1280 - DriveSplit.CHROME - parked >= 330)
     }
 
     @Test fun noStaleOrSimulatedData() {

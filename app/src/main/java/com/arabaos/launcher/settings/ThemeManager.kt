@@ -5,15 +5,19 @@ data class ThemePalette(val background: Long, val panel: Long, val accent: Long,
 
 object ThemeManager {
     fun palette(theme: SkyTheme): ThemePalette = when (theme) {
-        SkyTheme.PREMIUM -> ThemePalette(0xFF0B1018, 0xFF151D29, 0xFF38BDF8, 0xFFF1F5F9)
+        SkyTheme.PREMIUM -> ThemePalette(0xFF0A0D10, 0xFF14191E, 0xFFFF9A3D, 0xFFF2F4F5)
         SkyTheme.SPORT -> ThemePalette(0xFF080808, 0xFF181818, 0xFFEF4444, 0xFFFFFFFF)
         SkyTheme.COMFORT -> ThemePalette(0xFF101B30, 0xFF1C2C46, 0xFF60A5FA, 0xFFE2E8F0)
-        SkyTheme.LIGHT -> ThemePalette(0xFFF1F5F9, 0xFFFFFFFF, 0xFF2563EB, 0xFF0F172A)
+        SkyTheme.LIGHT -> ThemePalette(0xFFD9DEE1, 0xFFFFFFFF, 0xFFB84A00, 0xFF11171B)
     }
 
     // Durum renkleri vurgu renginden bağımsızdır; yalnızca açık/koyu zemine göre okunur tonu seçilir
     fun ok(theme: SkyTheme): Long = if (theme == SkyTheme.LIGHT) 0xFF007453 else 0xFF4ADE80
-    fun warn(theme: SkyTheme): Long = if (theme == SkyTheme.LIGHT) 0xFF9A5B00 else 0xFFFFB300
+    fun warn(theme: SkyTheme): Long = when (theme) {
+        SkyTheme.LIGHT -> 0xFF735C00
+        SkyTheme.PREMIUM -> 0xFFFFDD55 // turuncu vurgudan ayrılsın
+        else -> 0xFFFFB300
+    }
     /** Tehlike (hız aşımı, düşük batarya). SPORT vurgusu da kırmızı olduğu için orada mor-pembe kullanılır */
     fun danger(theme: SkyTheme): Long = when (theme) {
         SkyTheme.LIGHT -> 0xFFC62828

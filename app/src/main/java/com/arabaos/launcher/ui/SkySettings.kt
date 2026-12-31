@@ -63,6 +63,10 @@ object SkyPrefs {
         simpleDrive = enabled
         Prefs.putBool("simple_drive", enabled)
     }
+    /** Vites P iken panelin genişleyip aracı öne çıkarması */
+    var parkView by mutableStateOf(true)
+        private set
+    fun saveParkView(on: Boolean) { parkView = on; Prefs.putBool("park_view", on) }
     var panelWidth by mutableFloatStateOf(com.arabaos.launcher.telemetry.DashboardLayout.VEHICLE_PANEL_WEIGHT)
     fun savePanelWidth(width: Float) {
         panelWidth = width.coerceIn(.33f, .42f)
@@ -157,6 +161,7 @@ object SkyPrefs {
         if (loaded) return
         loaded = true
         simpleDrive = Prefs.getBool("simple_drive", true)
+        parkView = Prefs.getBool("park_view", true)
         runCatching {
             scale = com.arabaos.launcher.settings.UiBoost.scale(Prefs.getString("ui_scale2")?.toFloatOrNull(), Prefs.getString("ui_scale")?.toFloatOrNull())
             mapMode = Prefs.getString("map_mode") ?: "3d"

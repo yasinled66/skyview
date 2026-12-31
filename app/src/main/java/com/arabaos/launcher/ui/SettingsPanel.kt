@@ -241,7 +241,8 @@ private fun Look() {
             SetChoice("Sade", SkyPrefs.simpleDrive) { SkyPrefs.saveSimpleDrive(true) }
             SetChoice("Klasik", !SkyPrefs.simpleDrive) { SkyPrefs.saveSimpleDrive(false) }
         }
-        Note("Sade görünümde harita sağda kalır. Medya ve araç ayrıntıları solda açılır. Sürüş ekranına dönmek için Harita’ya dokunun.")
+        Note("Sade görünümde harita sağda kalır, bütün ekranlar alttaki çubuktan solda açılır. Sürüş ekranına dönmek için Sürüş’e dokunun.")
+        if (SkyPrefs.simpleDrive) Toggle("Vites P'deyken aracı büyüt", SkyPrefs.parkView) { SkyPrefs.saveParkView(it) }
     }
     SetSection("Tema") {
         SkyTheme.entries.toList().chunked(2).forEach { pair ->
