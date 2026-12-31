@@ -35,13 +35,13 @@ import com.arabaos.launcher.settings.SkyUi
  * Harita her iki durumda da sağda, yerinde kalır.
  */
 @Composable
-internal fun DriveOverview(modifier: Modifier, parked: Boolean, battery: () -> Unit, media: () -> Unit, climate: () -> Unit, tools: () -> Unit) {
+internal fun DriveOverview(modifier: Modifier, parked: Boolean, battery: () -> Unit, media: () -> Unit, climate: () -> Unit, tools: () -> Unit, maintenance: () -> Unit = {}) {
     val hidden = SkyPrefs.hiddenPanel
     BoxWithConstraints(modifier.clip(dockShape).background(MaterialTheme.colorScheme.surface)) {
         val roomy = maxHeight >= 470.dp
         val scene = maxHeight >= 390.dp
         Column(Modifier.fillMaxSize().padding(horizontal = 18.dp, vertical = 14.dp), verticalArrangement = Arrangement.spacedBy(if (roomy) 12.dp else 8.dp)) {
-            StatusLine()
+            StatusLine(parked, maintenance)
             if (!parked) SpeedLine(big = roomy)
             if (scene || parked) CarScene(rememberNow().hour, Modifier.weight(1f).fillMaxWidth()) else Spacer(Modifier.weight(1f))
             if ("battery" !in hidden || "range" !in hidden) Energy(battery)
@@ -51,22 +51,23 @@ internal fun DriveOverview(modifier: Modifier, parked: Boolean, battery: () -> U
     }
 }
 
+/** Solda park hâlinde yaklaşan bakım, sağda vites. Saat ve sıcaklık üst çubuktadır. */
 @Composable
-private fun StatusLine() {
+private fun StatusLine(parked: Boolean, maintenance: () -> Unit) {
     val v by VehicleRepo.state.collectAsStateWithLifecycle()
     val speed by SpeedRepo.state.collectAsStateWithLifecycle()
-    val weather by WeatherRepo.state.collectAsStateWithLifecycle()
-    val now = rememberNow()
-    BoxWithConstraints { val wide = maxWidth >= 330.dp; Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-        if (SkyPrefs.clock != "off") Text("%02d:%02d".format(now.hour, now.minute), fontSize = 21.sp, fontWeight = FontWeight.SemiBold)
-        weather.tempC?.let {
-            val icy = Arrival.icy(it)
-            Text(if (icy) if (wide) "   ❄ $it° Buz olabilir" else "   ❄ $it°" else "   $it°", fontSize = 18.sp, maxLines = 1, softWrap = false,
-                color = if (icy) SkyWarn else MaterialTheme.colorScheme.onSurfaceVariant)
+    val items by Maintenance.items.collectAsStateWithLifecycle()
+    val odo = DriveSplit.live(v.odometerKm, VehicleRepo.statusOf(v, "km", vehicleStatus(v)))
+    val today = rememberNow().toLocalDate().takeIf { Maintenance.today() != null }
+    val due = if (parked) remember(items, odo, today) { Maintenance.due(items, odo, today).firstOrNull { it.level <= Maintenance.Level.SOON } } else null
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        Box(Modifier.weight(1f)) {
+            due?.let { Text("🔧 ${it.item.name}: ${it.text}", fontSize = 16.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                color = if (it.level == Maintenance.Level.LATE) SkyDanger else SkyWarn,
+                modifier = Modifier.clip(RoundedCornerShape(8.dp)).clickable(onClick = maintenance).padding(vertical = 4.dp)) }
         }
-        Spacer(Modifier.weight(1f))
         Gears(shownGear(v, speed.kmh))
-    } }
+    }
 }
 
 @Composable
@@ -112,14 +113,14 @@ private fun Energy(onOpen: () -> Unit) {
     val hidden = SkyPrefs.hiddenPanel
     val soc = DriveSplit.live(v.socPct, VehicleRepo.statusOf(v, "soc", status), 0..100)
     val km = DriveSplit.live(v.rangeKm, VehicleRepo.statusOf(v, "range", status))
-    val arrival = Arrival.soc(soc, km, nav?.takeIf { !it.arrived }?.remainingM)
+    val arrival = Arrival.soc(soc, km, nav?.takeIf { !it.arrived }?.let { it.toStopM ?: it.remainingM })
     val colors = MaterialTheme.colorScheme
     val fill = when { soc == null -> colors.surfaceVariant; soc <= 15 -> SkyDanger; else -> SkyGreen }
     Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).clickable(onClickLabel = "Batarya raporu", onClick = onOpen), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             if ("battery" !in hidden) Text(soc?.let { "%$it" } ?: "—", fontSize = 30.sp, lineHeight = 32.sp, fontWeight = FontWeight.SemiBold)
             arrival?.let {
-                Text(if (it > 0) "   Varışta ≈%$it" else "   Varışa yetmeyebilir", fontSize = 16.sp, maxLines = 1,
+                Text(if (it > 0) (if (nav?.stopAhead != null) "   Durakta ≈%$it" else "   Varışta ≈%$it") else if (nav?.stopAhead != null) "   Durağa yetmeyebilir" else "   Varışa yetmeyebilir", fontSize = 16.sp, maxLines = 1,
                     color = if (it > 10) colors.onSurfaceVariant else SkyWarn)
             }
             Spacer(Modifier.weight(1f))

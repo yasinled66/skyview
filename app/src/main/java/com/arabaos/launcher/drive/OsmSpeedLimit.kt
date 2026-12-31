@@ -22,23 +22,27 @@ object OsmSpeedLimit {
             "[out:json][timeout:10];way(around:20,%.6f,%.6f)[highway][maxspeed];out tags 5;",
             lat, lon,
         )
+        val elements = JSONObject(post(q)).optJSONArray("elements") ?: return null
+        for (i in 0 until elements.length()) {
+            val tags = elements.getJSONObject(i).optJSONObject("tags") ?: continue
+            parse(tags.optString("maxspeed"))?.let { return it }
+        }
+        return null
+    }
+
+    /** Overpass sorgusunun yanıtı. Ağ hatasında IOException fırlatır. */
+    internal fun post(q: String, readMs: Int = 15_000): String {
         val conn = URL(ENDPOINT).openConnection() as HttpURLConnection
         try {
             conn.requestMethod = "POST"
             conn.doOutput = true
             conn.connectTimeout = 10_000
-            conn.readTimeout = 15_000
+            conn.readTimeout = readMs
             conn.setRequestProperty("Content-Type", "application/x-www-form-urlencoded")
             conn.setRequestProperty("User-Agent", "SkyView/0.2 (kisisel arac launcher)")
             conn.outputStream.use { it.write(("data=" + URLEncoder.encode(q, "UTF-8")).toByteArray()) }
             if (conn.responseCode != 200) throw IOException("Overpass HTTP ${conn.responseCode}")
-            val body = conn.inputStream.bufferedReader().use { it.readText() }
-            val elements = JSONObject(body).optJSONArray("elements") ?: return null
-            for (i in 0 until elements.length()) {
-                val tags = elements.getJSONObject(i).optJSONObject("tags") ?: continue
-                parse(tags.optString("maxspeed"))?.let { return it }
-            }
-            return null
+            return conn.inputStream.bufferedReader().use { it.readText() }
         } finally {
             conn.disconnect()
         }

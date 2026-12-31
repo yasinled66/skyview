@@ -33,8 +33,8 @@ final class EmbedText {
     /** Yalnızca SkyView'un kurduğu Yandex rota ve (oturumlu tarayıcıda) YouTube şarkı bağlantıları kabuğa geçer; başka her şey reddedilir */
     static boolean routeOk(String pkg, String uri, boolean web) {
         if (web) return pkg.matches("[A-Za-z0-9_.]+") && songOk(uri);
-        return pkg.equals("ru.yandex.yandexnavi") && uri.matches("yandexnavi://build_route_on_map\\?lat_to=" + NUM + "&lon_to=" + NUM)
-            || pkg.equals("ru.yandex.yandexmaps") && uri.matches("yandexmaps://maps\\.yandex\\.ru/\\?rtext=~" + NUM + "," + NUM + "&rtt=auto");
+        return pkg.equals("ru.yandex.yandexnavi") && uri.matches("yandexnavi://build_route_on_map\\?lat_to=" + NUM + "&lon_to=" + NUM + "(&lat_via_0=" + NUM + "&lon_via_0=" + NUM + ")?")
+            || pkg.equals("ru.yandex.yandexmaps") && uri.matches("yandexmaps://maps\\.yandex\\.ru/\\?rtext=~" + NUM + "," + NUM + "(~" + NUM + "," + NUM + ")?&rtt=auto");
     }
     /** Bu tarayıcılar adresi bir ara adımla açar ve asıl pencere ana ekrana kaçar; adres doğrudan ana penceresine verilir */
     static boolean direct(String pkg) { return pkg.startsWith("com.opera.") || pkg.equals("com.android.chrome") || pkg.equals("com.microsoft.emmx") || pkg.equals("com.brave.browser"); }

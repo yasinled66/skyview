@@ -158,6 +158,7 @@ object VehicleRepo {
         verifiedMake = com.arabaos.launcher.data.Prefs.getString("veri_dogru_marka")
         Telemetry.load()
         CellHistory.init(app)
+        Maintenance.load(); ParkLoss.load()
         val power = app.getSystemService(android.os.PowerManager::class.java)
         job = CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
             var nextAdb = 0L; var fails = 0; var worked = false
@@ -230,6 +231,7 @@ object VehicleRepo {
                     runCatching { ChargeLog.onVehicle(_state.value) }
                     runCatching { EnergyLog.onVehicle(_state.value) }
                     runCatching { CellHistory.onVehicle(_state.value) }
+                    runCatching { ParkLoss.onVehicle(_state.value) }
                 }
                 // Ekran kapalıyken (telefon paylaşımı ve yönlendirme yoksa) araç seyrek okunur
                 val idle = !power.isInteractive && !PhoneLink.enabled && com.arabaos.launcher.drive.Navigator.nav.value == null

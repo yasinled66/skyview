@@ -248,7 +248,7 @@ internal fun preferredYandex(ctx: Context): String {
 
 // true also means the external request was handled by a prompt or an error.
 // Never substitute a traffic-free route after an explicit external selection.
-fun openExternalRoute(ctx: Context, name: String, lat: Double, lon: Double, provider: String = SkyPrefs.navProvider): Boolean {
+fun openExternalRoute(ctx: Context, name: String, lat: Double, lon: Double, provider: String = SkyPrefs.navProvider, via: com.arabaos.launcher.drive.Station? = null): Boolean {
     // Harita alanında Yandex açıkken seçilen hedef oraya gider
     val wanted = if (com.arabaos.launcher.settings.SkyUi.embeddedNav != null && NAV_APPS.none { it.first == provider }) preferredYandex(ctx) else provider
     val (pkg, label) = NAV_APPS.firstOrNull { it.first == wanted }?.second ?: return false
@@ -264,7 +264,7 @@ fun openExternalRoute(ctx: Context, name: String, lat: Double, lon: Double, prov
     if (wanted == "yandexnavi" && com.arabaos.launcher.drive.YandexLinks.left() == 0) {
         if (com.arabaos.launcher.apps.AppRepo.resolve(ctx, "ru.yandex.yandexmaps") != null) {
             com.arabaos.launcher.car.CarBridge.say("Yandex Navigasyon bugün başka rota kabul etmiyor (24 saatte en çok 5). Rota Yandex Haritalar'da açılıyor.")
-            return openExternalRoute(ctx, name, lat, lon, "yandexmaps")
+            return openExternalRoute(ctx, name, lat, lon, "yandexmaps", via)
         }
         com.arabaos.launcher.car.CarBridge.say("Yandex Navigasyon dışarıdan 24 saatte en çok 5 rota kabul ediyor. Hedefi Yandex'in kendi aramasından seçin.")
         com.arabaos.launcher.data.Favorites.addRecent(name, lat, lon)
@@ -272,10 +272,11 @@ fun openExternalRoute(ctx: Context, name: String, lat: Double, lon: Double, prov
         return true
     }
     val y = String.format(java.util.Locale.US, "%.6f", lat); val x = String.format(java.util.Locale.US, "%.6f", lon)
+    val vy = via?.let { String.format(java.util.Locale.US, "%.6f", it.lat) }; val vx = via?.let { String.format(java.util.Locale.US, "%.6f", it.lon) }
     val uri = when (wanted) {
-        "yandexnavi" -> "yandexnavi://build_route_on_map?lat_to=$y&lon_to=$x"
-        "yandexmaps" -> "yandexmaps://maps.yandex.ru/?rtext=~$y,$x&rtt=auto"
-        else -> "google.navigation:q=$y,$x&mode=d"
+        "yandexnavi" -> "yandexnavi://build_route_on_map?lat_to=$y&lon_to=$x" + if (via != null) "&lat_via_0=$vy&lon_via_0=$vx" else ""
+        "yandexmaps" -> "yandexmaps://maps.yandex.ru/?rtext=~" + (if (via != null) "$vy,$vx~" else "") + "$y,$x&rtt=auto"
+        else -> "google.navigation:q=$y,$x&mode=d" + if (via != null) "&waypoints=$vy,$vx" else ""
     }
     fun full() = runCatching {
         ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(uri)).setPackage(pkg).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))

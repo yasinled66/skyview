@@ -196,7 +196,7 @@ private fun General(onMode: (DashboardMode) -> Unit) {
     SetSection("Kullanıcı adı") {
         var name by remember { mutableStateOf(SkyPrefs.brandName) }
         OutlinedTextField(name, { v -> name = v.take(14); SkyPrefs.saveBrandName(name.trim()) }, singleLine = true, modifier = Modifier.fillMaxWidth())
-        Choices { listOf("Ayça", "Yasin").forEach { n -> SetChoice(n, SkyPrefs.brandName == n) { name = n; SkyPrefs.saveBrandName(n) } } }
+        Choices { listOf("Ayça", "Yasin", "Yasin & Ayça").forEach { n -> SetChoice(n, SkyPrefs.brandName == n) { name = n; SkyPrefs.saveBrandName(n) } } }
         Note("Kullanıcı adı sol üstte SkyView yazısının yanında ve selamlamada görünür.")
     }
     SetSection("Dil") { Choices { SetChoice("Türkçe", true) {} }; Note("SkyView şu an yalnızca Türkçedir.") }

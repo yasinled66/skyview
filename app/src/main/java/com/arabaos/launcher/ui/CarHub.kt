@@ -73,7 +73,7 @@ object CarHubState {
     var sub by mutableStateOf("tele")
 }
 
-private val SUBS = listOf("tele" to "Telemetri", "enerji" to "Enerji", "rapor" to "Batarya", "klima" to "Klima", "arac" to "Araç", "telefon" to "Telefon", "teshis" to "Teşhis")
+private val SUBS = listOf("tele" to "Telemetri", "enerji" to "Enerji", "rapor" to "Batarya", "klima" to "Klima", "arac" to "Araç", "bakim" to "Bakım", "telefon" to "Telefon", "teshis" to "Teşhis")
 
 @Composable
 fun CarHub() {
@@ -93,6 +93,7 @@ fun CarHub() {
             "rapor" -> BatteryScreen()
             "klima" -> ClimateScreen()
             "arac" -> VehicleViewScreen()
+            "bakim" -> MaintenanceScreen()
             "teshis" -> CarScreen()
             "telefon" -> Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp)) { PhoneLinkCard() }
             else -> TelemetryScreen()
@@ -282,6 +283,7 @@ fun EnergyScreen() {
             }
             Text("kWh, 86 kWh batarya varsayımıyla yaklaşıktır. Yüzde ve km araçtan okunan değerlerdir.", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
+        ParkLossCard()
         ChargeHistoryCard()
     }
 }

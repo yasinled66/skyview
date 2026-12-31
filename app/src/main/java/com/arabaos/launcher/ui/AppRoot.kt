@@ -159,6 +159,7 @@ fun AppRoot() {
     ) {
         val showDashboard = maxWidth >= 900.dp
         val maxWidth0 = maxWidth
+        val maxHeight0 = maxHeight
         // Medya paneli gerçek dp ile çizilir; ayrılan yer de gerçek ekran genişliğinin en çok %46'sı ve 640 dp
         val realWidth = maxWidth.value * androidx.compose.ui.platform.LocalDensity.current.density / context.resources.displayMetrics.density
         val mediaWidth = (realWidth * 0.46f).coerceIn(300f, com.arabaos.launcher.telemetry.DashboardLayout.MEDIA_MAX_WIDTH_DP.toFloat()).dp
@@ -182,15 +183,17 @@ fun AppRoot() {
         val openMedia = { setMode(DashboardMode.MULTIMEDIA) }
 
         Column(Modifier.fillMaxSize()) {
-            if (!full && !simple) TopBar(tab = tab, onTab = openTab, showGear = !panelShown && !(tab == Tab.Map && mode == DashboardMode.NAVIGATION && !side), onMode = setMode,
-                // Sürüşte SkyView ayarları kilitli olduğu için aracın kendi Wi-Fi ekranı açılır
-                onConnect = {
-                    if (!locked) { SettingsNav.request = "bag"; settingsOpen = true; radioOpen = false }
-                    else runCatching { context.startActivity(android.content.Intent(android.provider.Settings.ACTION_WIFI_SETTINGS).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)) }
-                })
+            // Sürüşte SkyView ayarları kilitli olduğu için aracın kendi Wi-Fi ekranı açılır
+            val connect = {
+                if (!locked) { SettingsNav.request = "bag"; settingsOpen = true; radioOpen = false }
+                else runCatching { context.startActivity(android.content.Intent(android.provider.Settings.ACTION_WIFI_SETTINGS).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)) }
+            }
+            if (simple) SimpleTopBar(compact = maxHeight0 < 560.dp, wide = maxWidth0 >= 1000.dp, onConnect = { connect() }) { openMapHome(openTab) }
+            else if (!full) TopBar(tab = tab, onTab = openTab, showGear = !panelShown && !(tab == Tab.Map && mode == DashboardMode.NAVIGATION && !side), onMode = setMode,
+                onConnect = { connect() })
 
             Row(
-                Modifier.weight(1f).padding(horizontal = if (full) 0.dp else 8.dp, vertical = if (simple) 8.dp else 0.dp),
+                Modifier.weight(1f).padding(start = if (full) 0.dp else 8.dp, end = if (full) 0.dp else 8.dp, bottom = if (simple) 8.dp else 0.dp),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 // Araç paneli solda, harita ortada, menü çubuğu sağda
@@ -212,7 +215,7 @@ fun AppRoot() {
                         left, parked,
                         climate = { CarHubState.sub = "klima"; openTab(Tab.Car) },
                         battery = { CarHubState.sub = "rapor"; openTab(Tab.Car) },
-                        media = openMedia, tools = { controls = !controls })
+                        media = openMedia, tools = { controls = !controls }, maintenance = { CarHubState.sub = "bakim"; openTab(Tab.Car) })
                     showDashboard -> DashboardPanel(Modifier.width(dashWidth).fillMaxHeight())
                 }
                 Box(Modifier.weight(1f).fillMaxHeight().clip(androidx.compose.foundation.shape.RoundedCornerShape(if (full) 0.dp else 20.dp))) {
