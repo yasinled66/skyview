@@ -354,7 +354,7 @@ fun YandexMapScreen() {
                         fontSize = 12.sp, color = if (r.delay >= 5) Color(0xFFFF7043) else MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
-            if (routes.isNotEmpty()) Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            if (routes.isNotEmpty()) @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class) androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 FilledTonalButton(onClick = {
                     st.follow = true; SkyPrefs.saveMapMode("3d")
                     com.arabaos.launcher.drive.Navigator.stop()
@@ -367,6 +367,11 @@ fun YandexMapScreen() {
                         openExternalRoute(context, dest ?: "Hedef", p.latitude, p.longitude, preferredYandex(context))
                     }
                 }) { Text("Yandex’te aç") }
+                var stopFor by remember { mutableStateOf<com.arabaos.launcher.info.Place?>(null) }
+                TextButton(onClick = {
+                    routes.getOrNull(sel)?.route?.geometry?.points?.lastOrNull()?.let { p -> stopFor = com.arabaos.launcher.info.Place(dest ?: "Hedef", p.latitude, p.longitude) }
+                }) { Text("⚡ Şarj duraklı") }
+                stopFor?.let { TargetDialog(it) { stopFor = null } }
             }
             if (routes.isNotEmpty()) Text("Seçilen Yandex rotası izlenir. Sesli tarif için Yandex Navigasyon uygulamasını açın.", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }

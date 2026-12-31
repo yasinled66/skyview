@@ -39,8 +39,9 @@ internal fun TargetButton() {
     if (open) TargetDialog { open = false }
 }
 
+/** [chosen] verilirse hedef bellidir; pencere doğrudan o hedefe şarj durağı arar */
 @Composable
-private fun TargetDialog(close: () -> Unit) {
+internal fun TargetDialog(chosen: Place? = null, close: () -> Unit) {
     val ctx = LocalContext.current
     val locked = LocalDriveLock.current
     val scope = rememberCoroutineScope()
@@ -50,7 +51,7 @@ private fun TargetDialog(close: () -> Unit) {
     var found by remember { mutableStateOf<List<Place>>(emptyList()) }
     var note by remember { mutableStateOf<String?>(null) }
     var busy by remember { mutableStateOf(false) }
-    var withStop by remember { mutableStateOf(false) }
+    var withStop by remember { mutableStateOf(chosen != null) }
     var stops by remember { mutableStateOf<List<Navigator.Route>>(emptyList()) }
     var target by remember { mutableStateOf<Place?>(null) }
     val (soc, range) = liveRange()
@@ -77,6 +78,7 @@ private fun TargetDialog(close: () -> Unit) {
             busy = false
         }
     }
+    LaunchedEffect(Unit) { chosen?.let { pick(it.name, it.lat, it.lon) } }
     Dialog(onDismissRequest = close) {
         Column(Modifier.widthIn(max = 640.dp).clip(RoundedCornerShape(20.dp)).background(MaterialTheme.colorScheme.surface).padding(20.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Text("Nereye?", fontSize = 22.sp, fontWeight = FontWeight.Bold)
