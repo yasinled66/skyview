@@ -22,6 +22,8 @@ import android.os.SystemClock
 import com.arabaos.launcher.BuildConfig
 import com.arabaos.launcher.MainActivity
 import com.arabaos.launcher.net.SafeTime
+import com.arabaos.launcher.telemetry.DataStatus
+import com.arabaos.launcher.telemetry.PhoneTelemetryPolicy
 import com.yasin.skywell.Cloud
 import com.yasin.skywell.Devices
 import com.yasin.skywell.Host
@@ -114,12 +116,33 @@ object PhoneLink : Host.Source {
     override fun packet(): String {
         val snapshot = VehicleRepo.state.value
         val age = SystemClock.elapsedRealtime() - snapshot.readAt
-        // 30 sn'den eski ya da okunamayan araç verisi canlı diye gönderilmez
-        // Test aracı (Toy Vehicle) verisi telefona gerçek veri diye gitmez
-        val sim = VehicleRepo.simulated(snapshot)
-        val fresh = age in 0L..30_000L && snapshot.status == "ok" && !sim
-        val v = if (fresh) snapshot else VehicleRepo.Vehicle(status = if (sim) "test" else if (age > 30_000L) "veri-yok" else snapshot.status)
-        val o = JSONObject().put("telemetriGuncel", fresh).put("veriDurumu", VehicleRepo.dataStatus(snapshot).name)
+        // Ana ekranla aynı alan bazlı kaynak ve zaman denetimi.
+        // ET5 kendisini "Toy Vehicle" olarak tanıtsa da üretici alanları ayrı doğrulanır.
+        val state = VehicleRepo.dataStatus(snapshot)
+        val current = PhoneTelemetryPolicy.fresh(snapshot.status, age)
+        val full = current && state == DataStatus.LIVE
+        fun <T> verified(field: String, value: T?): T? =
+            value.takeIf { current && PhoneTelemetryPolicy.share(VehicleRepo.statusOf(snapshot, field, state)) }
+        val soc = verified("soc", snapshot.socPct)?.takeIf { it in 0..100 }
+        val range = verified("range", snapshot.rangeKm)?.takeIf { it >= 0 }
+        val km = verified("km", snapshot.odometerKm)?.takeIf { it >= 0 }
+        val gear = verified("gear", snapshot.gear)?.takeIf { it in setOf("P", "R", "N", "D") }
+        val partial = !full && (soc != null || range != null || km != null || gear != null)
+        val fresh = full || partial
+        val v = if (fresh) snapshot.copy(
+            socPct = soc, rangeKm = range, odometerKm = km, gear = gear,
+            // Genel kaynak doğrulanmadığında standart HAL alanları test/eski veri olabilir.
+            speedKmh = snapshot.speedKmh.takeIf { full },
+            chargePortConnected = snapshot.chargePortConnected.takeIf { full },
+            chargeKw = snapshot.chargeKw.takeIf { full },
+            outsideC = snapshot.outsideC.takeIf { full }
+        ) else VehicleRepo.Vehicle(status = when {
+            state == DataStatus.SIMULATED -> "test"
+            snapshot.status != "ok" -> snapshot.status
+            else -> "veri-yok"
+        })
+        val o = JSONObject().put("telemetriGuncel", fresh).put("veriDurumu", state.name)
+            .put("telemetriKismi", partial)
         o.put("zaman", SafeTime.now()).put("sistemZaman", System.currentTimeMillis()).put("saatYanlis", SafeTime.systemWrong())
         o.put("ozellikler", JSONArray().put("anahtarlar"))
         o.put("uygulama", "SkyView").put("surum", BuildConfig.VERSION_NAME)
