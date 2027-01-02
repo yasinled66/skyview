@@ -497,7 +497,7 @@ object VehicleRepo {
 
     /** 20 sn'den eski veri canlı sayılmaz */
     fun ageSec(v: Vehicle) = ((android.os.SystemClock.elapsedRealtime() - v.readAt) / 1000).coerceAtLeast(0)
-    fun stale(v: Vehicle) = ageSec(v) > 20
+    fun stale(v: Vehicle) = android.os.SystemClock.elapsedRealtime() - v.readAt !in 0L..20_000L
 
     @Volatile var rangeProp: RangeProp? = null
         private set
