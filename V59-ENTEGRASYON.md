@@ -14,3 +14,9 @@ Taban: v0.9.58. Paket com.arabaos.launcher; minSdk/target28 ve imzalama ayarlar�
 - Yandex anahtarı yalnızca yerel güvenli depoda; konum, trafik, rota; YouTube Music gerçek oturum ve oynatma.
 - Klima/koltuk/bagaj komutu ve fiziksel sonuç ayrı kontrol edilmeli. Araç hareketliyken test yok; deneysel kontroller etkinleştirilmez.
 - Test sürümü: GitHub Actions > SkyView APK > dal work/v59-integration > surum 0.9.59 > yayinla kapalı.
+
+## 2 Ocak – video incelemesi
+- Dokuz video incelendi; çoğu Skylink tanıtım/kullanım rehberi. Bir kısa gerçek ekran kaydında vites, dönüş sinyali, far, lastik basıncı, menzil ve SOC görsel olarak mevcut; ham mülkiyet kimlikleri/birimleri görünmüyor.
+- 96 alanlı özgün panel, doğrulanmış CSV kaynak haritası ve manuel salt okunur ölçüm. Kaynaklar araçtan doğrulanmadıkça alanlar boştur; servis CSV ayrı kalır. Harita formatı `cell;propertyId;areaId;unit` (V veya mV), hücreler 1–96; kaynak kimlikleri paylaşılmadan canlı ölçüm mümkün değil.
+- Şarj grafiği yalnızca gerçekten okunan SOC ve kW noktaları, bu ve önceki oturum (uygulama çalışırken). Şarj kesme, T-Box kurulumu, uyandırma, gerilim eşiği, gösterge yazma veya üçüncü taraf giriş sırrı eklenmedi.
+- Müzik servisi yalnızca kullanıcı tarafından seçilen kurulu uygulama üzerinden açılır; hesaplar kendi uygulamasında. QR oturum desteği eklenmedi, gerçek uygulama hizmetleri cihazda denenmeli.

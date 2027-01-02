@@ -47,7 +47,7 @@ internal fun CellPanel() {
         Text("Hücre gerilim farkı", fontSize = 18.sp, fontWeight = FontWeight.Bold)
         Text(live?.let { "Canlı min–maks: ${it.first}–${it.second} mV · fark ${it.second - it.first} mV" }
             ?: "Canlı min–maks okunamadı: iki ayrı doğrulanmış kaynak gerekli.", fontSize = 15.sp)
-        Text("96 hücre tek tek: canlı kaynak eşleştirmesi yok. Servis dosyası canlı veri değildir.", fontSize = 13.sp)
+        Text("Tekil hücreler ayrı araç ölçümü bölümünde kaynak eşleştirmesi gerektirir. Servis dosyası canlı veri değildir.", fontSize = 13.sp)
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             FilterChip(!weekly, { weekly = false }, { Text("7 gün") })
             FilterChip(weekly, { weekly = true }, { Text("8 hafta") })

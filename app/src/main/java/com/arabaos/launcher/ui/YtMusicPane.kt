@@ -117,6 +117,7 @@ internal fun YtMusicPane(modifier: Modifier) {
                 if (installed && com.arabaos.launcher.embed.Embed.usable(ctx)) native = true else openYouTubeMusic(ctx)
             }) { Text(if (installed) "Uygulamayı aç" else "Uygulamayı kur", maxLines = 1) }
         }
+        if (!locked) TextButton(onClick = { picking = true }) { Text("Müzik servisi seç (Spotify, Muud, Yandex veya diğer kurulu uygulamalar)", maxLines = 1, overflow = TextOverflow.Ellipsis) }
         notice?.let { Text(it, fontSize = 14.sp, color = SkyDanger, modifier = Modifier.padding(horizontal = 8.dp)) }
         if (notice != null && SafeTime.systemWrong()) ClockFixOffer()
         when {

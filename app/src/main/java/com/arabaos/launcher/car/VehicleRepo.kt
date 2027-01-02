@@ -82,6 +82,12 @@ object VehicleRepo {
             return r.javaClass.getMethod("getValue").invoke(r)
         }
     }
+    /** Only declared properties can be selected by the manual BMS reader. */
+    internal fun declaredPropertyIds(): Set<Int> {
+        val m = if (ready) synchronized(managers) { managers["property"] } else null
+        return m?.let(::propertyList).orEmpty()
+    }
+
     private fun propertyList(m: Any): Set<Int> = runCatching {
         (m.javaClass.getMethod("getPropertyList").invoke(m) as List<*>).mapNotNull { c -> c?.javaClass?.getMethod("getPropertyId")?.invoke(c) as? Int }.toSet()
     }.getOrDefault(emptySet())
@@ -229,6 +235,7 @@ object VehicleRepo {
                 // Test verisi (Toy Vehicle) şarj ve enerji geçmişine yazılmaz
                 if (!simulated(_state.value)) {
                     runCatching { ChargeLog.onVehicle(_state.value) }
+                    runCatching { ChargeCurve.onVehicle(_state.value) }
                     runCatching { EnergyLog.onVehicle(_state.value) }
                     runCatching { CellHistory.onVehicle(_state.value) }
                     runCatching { ParkLoss.onVehicle(_state.value) }

@@ -2,7 +2,9 @@
 
 - Telefonla paylaşım: doğrulanmış üretici alanları ayrı gönderilir; test ve eski veri gizlenir.
 - Menzil tahminiyse varış şarjı gösterilmez. Canlı ve servis hücre ölçümleri ayrı kalır.
-- BMS ve T-Box teşhisinde doğrulama durumu, bağlantı sınırları görünür.
+- BMS 96 hücre görünümü: doğrulanmış sensör eşleştirmesiyle parkta salt okunur ölçüm; boş alanlar gizlenmez.
+- Şarj gücü eğrisi ve kurulu müzik servisi seçimi; otomatik şarj kontrolü yok.
+- T-Box teşhisi: bağlantı sınırları görünür.
 - Müzik tarayıcısı açılamazsa oturum açılmış gibi işaretlenmez.
 - Bagaj/koltuk komutu öncesi park ve kaynak denetimi; doğrulanmamış yeni komut yok.
 - Android 9; gerçek araçta denenmedi.

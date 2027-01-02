@@ -40,6 +40,7 @@ fun ChargeHistoryCard() {
             .background(MaterialTheme.colorScheme.surfaceVariant).padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
+        ChargeCurveCard()
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text("Şarj geçmişi", fontWeight = FontWeight.Bold, fontSize = 18.sp, modifier = Modifier.weight(1f))
             if (list.any { !it.open }) {
