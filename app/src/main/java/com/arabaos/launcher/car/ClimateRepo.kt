@@ -53,10 +53,13 @@ object ClimateRepo {
         if (job?.isActive == true) return
         val app = context.applicationContext
         job = CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
+            var empty = 0
             while (isActive) {
                 _state.value = runCatching { read(app) }.getOrNull()
                 _regen.value = readRaw(app, RECOVERY)
-                delay(2_000)
+                // Klima uygulaması olmayan cihazda her 2 sn'de bir boşuna sorulmaz
+                empty = if (_state.value == null) empty + 1 else 0
+                delay(if (empty >= 5) 30_000 else 2_000)
             }
         }
     }

@@ -1,3 +1,12 @@
+# 0.9.58
+
+- "İndir ve güncelle" düğmesi, sürüm notu uzun olsa da ekranda kalır.
+- Güncelleme indirmesi kopunca ya da sayfa değişince kaldığı yerden sürer. Yer yoksa kaç MB gerektiği yazılır.
+- Klavye ya da kumanda bağlanınca, bölünmüş ekranda ve ekran ayarı değişince SkyView baştan açılmaz.
+- Android 9'da daha az kasma: harita saniyede en çok 30 kare çizer, araç dururken yeniden çizilmez; araç verisi yokken ekran boşuna yenilenmez.
+- Beklenmeyen kapanmalar Ayarlar → Hata raporu'nda nedeniyle görünür.
+- Gerçek araçta denenmedi.
+
 # 0.9.57
 
 - Yeni görünüm: koyu grafit ve amber renkler, yol tabelası gibi okunan yazı tipi, daha büyük hız ve düğmeler. Gündüz teması da yenilendi.

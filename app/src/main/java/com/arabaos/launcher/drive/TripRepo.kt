@@ -35,12 +35,14 @@ object TripRepo {
     private var lastGood: Location? = null
 
     fun start() {
+        flush() // ekran yenilenirken henüz yazılmamış kilometre kaybolmasın
         _state.value = _state.value.copy(tripBKm = Prefs.getDouble("tripB"))
         if (ticker?.isActive == true) return
         ticker = scope.launch {
             while (isActive) {
                 delay(1000)
                 val moving = (SpeedRepo.state.value.kmh ?: 0) >= MOVING_KMH
+                if (!moving) flush()
                 val s = _state.value
                 _state.value = if (moving) s.copy(activeSec = s.activeSec + 1) else s.copy(parkSec = s.parkSec + 1)
             }
@@ -61,12 +63,26 @@ object TripRepo {
         val s = _state.value
         val newB = s.tripBKm + km
         _state.value = s.copy(tripAKm = s.tripAKm + km, tripBKm = newB)
-        Prefs.putDouble("tripB", newB)
+        // Her konumda (saniyede iki kez) yazmak yavaş depolamada ekranı takıyordu; en çok 10 sn'de bir yazılır
+        val now = android.os.SystemClock.elapsedRealtime()
+        if (saveDue(now, savedAt)) { savedAt = now; Prefs.putDouble("tripB", newB) } else dirty = true
+    }
+
+    private const val SAVE_MS = 10_000L
+    private var savedAt: Long? = null
+    private var dirty = false
+    internal fun saveDue(now: Long, last: Long?) = last == null || now - last >= SAVE_MS
+
+    /** Bekleyen kilometreyi yazar: araç durunca ve ekran arkaya geçince */
+    fun flush() {
+        if (!dirty) return
+        dirty = false; savedAt = android.os.SystemClock.elapsedRealtime()
+        Prefs.putDouble("tripB", _state.value.tripBKm)
     }
 
     fun resetA() { _state.value = _state.value.copy(tripAKm = 0.0) }
     fun resetB() {
-        _state.value = _state.value.copy(tripBKm = 0.0)
+        _state.value = _state.value.copy(tripBKm = 0.0); dirty = false
         Prefs.putDouble("tripB", 0.0)
     }
     fun resetTimes() { _state.value = _state.value.copy(activeSec = 0, parkSec = 0) }

@@ -9,9 +9,12 @@ import android.net.Uri
 import android.os.Build
 import android.provider.Settings
 import com.arabaos.launcher.BuildConfig
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
 import java.io.File
@@ -57,6 +60,10 @@ object Updater {
     }
 
     private val _state = MutableStateFlow<State>(State.Idle)
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+
+    /** İndirme ve kurulum ekrana bağlı değildir: sayfa değişse ya da ekran yenilense de sürer */
+    fun launch(block: suspend Updater.() -> Unit) { scope.launch { block() } }
     val state: StateFlow<State> = _state
 
     val currentVersion: String get() = BuildConfig.VERSION_NAME
@@ -74,6 +81,8 @@ object Updater {
             State.Failed("Güncelleme denetlenemedi: ${explain(it)}")
         }
         _state.compareAndSet(State.Checking, checked)
+        // Güncelleme bittiyse inen 160 MB'lık paket cihazda yer kaplamasın
+        if (checked is State.UpToDate) withContext(Dispatchers.IO) { File(com.arabaos.launcher.data.Prefs.cacheDir ?: return@withContext, "update").deleteRecursively() }
     }
 
     fun dismiss() { _state.value = State.Idle }
@@ -116,6 +125,7 @@ object Updater {
 
     /** İndir ve kurulum ekranını aç. Bilinmeyen kaynak izni yoksa önce o ayar ekranını açar. */
     suspend fun downloadAndInstall(context: Context, info: Info) {
+        if (_state.value is State.Downloading || _state.value is State.Installing) return
         val app = context.applicationContext
         if (Build.VERSION.SDK_INT >= 26 && !app.packageManager.canRequestPackageInstalls()) {
             runCatching {
@@ -128,8 +138,9 @@ object Updater {
             return
         }
         _state.value = State.Downloading(info, 0)
-        val result = runCatching {
-            val file = withContext(Dispatchers.IO) { download(app, info) }
+        // Özet ve imza denetimi 160 MB okur; ana iş parçacığında yapılırsa ekran donar
+        val result = withContext(Dispatchers.IO) { runCatching {
+            val file = download(app, info)
             // İnen dosya gerçekten SkyView'ın daha yeni bir sürümü mü?
             @Suppress("DEPRECATION")
             val pkg = app.packageManager.getPackageArchiveInfo(file.path, 0)
@@ -138,7 +149,7 @@ object Updater {
             @Suppress("DEPRECATION")
             check(pkg.versionCode > BuildConfig.VERSION_CODE) { "İnen sürüm daha yeni değil" }
             // Dosya bozulmadı mı / değiştirilmedi mi? (SHA-256)
-            info.sha256?.let { want -> val got = sha256(file); check(got == want) { "SHA-256 uyuşmuyor (indirme bozuk olabilir)" } }
+            info.sha256?.let { want -> val got = sha256(file); if (got != want) file.delete(); check(got == want) { "SHA-256 uyuşmuyor (indirme bozuk olabilir)" } }
                 ?: android.util.Log.w("SKYA_DIAG", "güncelleme: SHA-256 bilgisi yok, yalnızca imza denetlendi")
             // Aynı anahtarla mı imzalı? Değilse Android zaten kurmaz; önceden açıkça söyle
             @Suppress("DEPRECATION")
@@ -146,10 +157,11 @@ object Updater {
             @Suppress("DEPRECATION")
             val mySig = signerOf(app.packageManager.getPackageInfo(app.packageName, android.content.pm.PackageManager.GET_SIGNATURES))
             check(newSig.isNotEmpty() && newSig == mySig) { "İmza uyuşmuyor; bu APK güncelleme olarak kurulamaz" }
-            withContext(Dispatchers.IO) { install(app, file, app.packageName) }
-        }
+            install(app, file, app.packageName)
+        } }
         _state.value = result.fold(
-            onSuccess = { State.Installing(info) },
+            // Kurulum yanıtı bu satırdan önce geldiyse (ör. yer yok) onun yazdığı durum kalır
+            onSuccess = { if (_state.value is State.Downloading) State.Installing(info) else _state.value },
             onFailure = { State.Failed("Güncelleme olmadı: ${explain(it)}") },
         )
     }
@@ -216,39 +228,31 @@ object Updater {
         _state.value = r.fold({ State.Installing(Info(0, name, "", "")) }, { State.Failed("$name kurulamadı: ${it.message ?: it.javaClass.simpleName}") })
     }
 
-    private fun download(context: Context, info: Info): File {
+    private suspend fun download(context: Context, info: Info): File {
         val dir = File(context.cacheDir, "update").apply { mkdirs() }
-        dir.listFiles()?.forEach { it.delete() }
-        val out = File(dir, "skyview-${info.versionCode}.apk")
-        val c = open(info.apkUrl)
-        try {
-            val total = c.contentLengthLong
-            info.companionApp?.let {
-                check(total <= 0 || total == it.size) { "APK boyutu farklı" }
-                check(dir.usableSpace > it.size * 2) { "Depolama alanı yetersiz" }
-            }
-            var done = 0L
-            var lastPct = -1
-            c.inputStream.use { input ->
-                out.outputStream().use { output ->
-                    val buf = ByteArray(64 * 1024)
-                    while (true) {
-                        val n = input.read(buf)
-                        if (n < 0) break
-                        check(info.companionApp == null || done + n <= info.companionApp.size) { "APK boyutu aşıldı" }
-                        output.write(buf, 0, n)
-                        done += n
-                        if (total > 0) {
-                            val pct = (done * 100 / total).toInt()
-                            if (pct != lastPct) { lastPct = pct; _state.value = State.Downloading(info, pct) }
-                        }
-                    }
+        // Yalnızca özeti bilinen SkyView paketi kaldığı yerden sürer; yanlış birleşen dosyayı özet denetimi yakalar
+        val resume = info.companionApp == null && info.sha256 != null
+        val out = File(dir, "skyview-${info.versionCode}" + (if (resume) "-" + info.sha256!!.take(12) else "") + ".apk")
+        if (resume && out.exists()) return out // inmiş ama kurulmamış; özeti yine denetlenir
+        val part = File(dir, out.name + ".part")
+        dir.listFiles()?.forEach { if (!resume || it != part) it.delete() }
+        var lastPct = -1
+        ApkDownload(
+            open = { from -> open(info.apkUrl, from) },
+            check = { total ->
+                info.companionApp?.let { check(total <= 0 || total == it.size) { "APK boyutu farklı" } }
+                val size = if (total > 0) total else info.companionApp?.size ?: 0L
+                ApkDownload.missingMb(size, part.length(), dir.usableSpace)?.let {
+                    error("Depolama alanı yetersiz. En az $it MB daha boşaltın, sonra tekrar deneyin.")
                 }
-            }
-            if (total > 0 && done != total) error("İndirme yarım kaldı")
-        } finally {
-            c.disconnect()
-        }
+            },
+            progress = { done, total ->
+                check(info.companionApp == null || done <= info.companionApp.size) { "APK boyutu aşıldı" }
+                val pct = if (total > 0) (done * 100 / total).toInt() else 0
+                if (pct != lastPct) { lastPct = pct; _state.value = State.Downloading(info, pct) }
+            },
+        ).run(part, if (resume) 6 else 1)
+        check(part.renameTo(out)) { "İnen dosya kaydedilemedi" }
         return out
     }
 
@@ -296,13 +300,24 @@ object Updater {
                 _state.value = State.Idle
             }
             else -> {
-                val msg = intent.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE) ?: "bilinmeyen hata"
-                _state.value = State.Failed("Kurulum hatası: $msg")
+                _state.value = State.Failed(installError(intent.getIntExtra(PackageInstaller.EXTRA_STATUS, PackageInstaller.STATUS_FAILURE),
+                    intent.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE)))
             }
         }
     }
 
-    private fun open(url: String): HttpURLConnection {
+    /** Android'in kurulum sonucu, ne yapılacağını söyleyen bir cümleyle */
+    internal fun installError(status: Int, detail: String?): String = when (status) {
+        PackageInstaller.STATUS_FAILURE_ABORTED -> "Kurulum onaylanmadı. Yeniden deneyip açılan ekranda \"Yükle\"ye basın."
+        PackageInstaller.STATUS_FAILURE_STORAGE -> "Cihazda yer yok. Dosya ya da uygulama silip tekrar deneyin."
+        PackageInstaller.STATUS_FAILURE_BLOCKED -> "Cihaz bu kurulumu engelledi. Bilinmeyen kaynak iznini denetleyin."
+        PackageInstaller.STATUS_FAILURE_CONFLICT -> "Kurulu uygulamayla çakışıyor (imzası farklı olabilir)."
+        PackageInstaller.STATUS_FAILURE_INCOMPATIBLE -> "Bu paket cihazla uyumlu değil."
+        PackageInstaller.STATUS_FAILURE_INVALID -> "Paket bozuk ya da geçersiz."
+        else -> "Kurulum tamamlanamadı."
+    } + (detail?.takeIf { it.isNotBlank() }?.let { " ($it)" } ?: "")
+
+    private fun open(url: String, from: Long = 0): HttpURLConnection {
         // GitHub indirmeleri başka bir adrese yönlendirir; yönlendirmeleri elle izle (en çok 5)
         var target = url
         repeat(5) {
@@ -311,6 +326,7 @@ object Updater {
             c.connectTimeout = 15_000
             c.readTimeout = 30_000
             c.setRequestProperty("User-Agent", "SkyView/${BuildConfig.VERSION_NAME}")
+            if (from > 0) c.setRequestProperty("Range", "bytes=$from-")
             val code = c.responseCode
             if (code in 300..399) {
                 val loc = c.getHeaderField("Location") ?: error("Yönlendirme adresi yok")
@@ -318,7 +334,7 @@ object Updater {
                 target = URL(URL(target), loc).toString()
                 require(target.startsWith("https://")) { "Güvenli olmayan indirme adresi" }
             } else {
-                if (code != 200) { c.disconnect(); error("HTTP $code") }
+                if (code != 200 && !(from > 0 && (code == 206 || code == 416))) { c.disconnect(); error("HTTP $code") }
                 return c
             }
         }

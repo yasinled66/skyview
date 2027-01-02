@@ -44,6 +44,15 @@ sleep 5
 python3 ../tools/overview-check.py || echo "UI screenshots unavailable"
 adb shell pidof "$pkg"
 if adb logcat -b crash -d | grep -F "Process: $pkg,"; then exit 1; fi
+# Yoğunluk ve boyut değişince ekran kapanıp yeniden açılmamalı
+old=$(adb shell wm density | tr -d '\r' | sed -n 's/^Physical density: //p')
+adb logcat -b events -c
+adb shell wm density $((old + 40)); sleep 4
+adb shell wm size 800x1280; sleep 4
+adb shell wm size 720x1280; adb shell wm density reset; sleep 4
+adb logcat -b events -d > relaunch.txt
+if grep -E 'am_(relaunch_resume|relaunch)_activity.*com.arabaos.launcher/.MainActivity' relaunch.txt; then echo "ekran yeniden başladı"; exit 1; fi
+adb shell pidof "$pkg"
 # Record how Android 9 itself describes two apps side by side. SplitPolicy reads this text on the car.
 adb shell am start -n com.android.settings/.Settings --windowingMode 3
 sleep 4
@@ -53,3 +62,19 @@ adb shell am stack list | tr -d '\r' > stack-list.txt
 cat stack-list.txt
 grep -A2 "^Stack id" stack-list.txt | grep -q "topActivity="
 adb exec-out screencap -p > split.png
+# Java hatası olmadan kapanma bir sonraki açılışta nedeniyle kaydedilmeli (yalnızca emülatörde kök erişim)
+adb root; sleep 4; adb wait-for-device
+log=/data/data/$pkg/files/kapanmalar.txt
+adb shell rm -f "$log"
+for sig in 9 11; do
+  adb shell am start -W -n "$pkg/.MainActivity"
+  sleep 10
+  adb shell kill -$sig "$(adb shell pidof "$pkg" | tr -d '\r')"
+  sleep 5
+  adb shell am start -W -n "$pkg/.MainActivity"
+  sleep 10
+  adb shell cat "$log" | tee "kapanma-$sig.txt"
+done
+grep -E 'bellek yetmedi|kapattı' kapanma-9.txt
+grep -F 'yerel bir bileşen çöktü' kapanma-11.txt
+grep -F 'signal 11' kapanma-11.txt

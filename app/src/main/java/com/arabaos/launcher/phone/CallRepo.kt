@@ -36,9 +36,13 @@ object CallRepo {
     private val _call = MutableStateFlow<Call?>(null)
     val call: StateFlow<Call?> = _call
     private var proxy: BluetoothProfile? = null
+    private var started = false
 
     @SuppressLint("MissingPermission")
     fun start(context: Context) {
+        // Ekran her yenilendiğinde çağrılır; alıcı ve Bluetooth bağlantısı bir kez kurulur
+        if (started) return
+        started = true
         val app = context.applicationContext
         val rx = object : BroadcastReceiver() {
             override fun onReceive(c: Context, i: Intent) {

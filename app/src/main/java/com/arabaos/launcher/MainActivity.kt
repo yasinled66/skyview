@@ -56,8 +56,17 @@ class MainActivity : ComponentActivity() {
 
     override fun onDestroy() { runCatching { unregisterReceiver(screenReceiver) }; super.onDestroy() }
 
+    override fun onStart() { super.onStart(); com.arabaos.launcher.data.RunLog.visible(this, true) }
+
+    override fun onStop() {
+        com.arabaos.launcher.drive.TripRepo.flush()
+        com.arabaos.launcher.data.RunLog.visible(this, false)
+        super.onStop()
+    }
+
     override fun onTrimMemory(level: Int) {
         super.onTrimMemory(level)
+        com.arabaos.launcher.data.RunLog.trim(level)
         if (level >= android.content.ComponentCallbacks2.TRIM_MEMORY_RUNNING_LOW) com.arabaos.launcher.media.ArtCache.clear()
     }
 
@@ -75,6 +84,7 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         Prefs.init(this)
         com.arabaos.launcher.data.CrashLog.install(this)
+        com.arabaos.launcher.data.RunLog.start(this)
         com.arabaos.launcher.settings.SkyUi.load(this)
         com.arabaos.launcher.net.ClockFix.init(this)
         com.arabaos.launcher.data.Favorites.load()
