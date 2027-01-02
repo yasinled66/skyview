@@ -30,7 +30,6 @@ internal fun openCompanion(context: Context, app: CompanionApp): String {
 @Composable
 internal fun NativeInstallDialog() {
     val context = LocalContext.current
-    val scope = rememberCoroutineScope()
     val item = installRequest.collectAsState().value ?: return
     val supported = item.supports()
     val moving = (com.arabaos.launcher.drive.SpeedRepo.state.collectAsState().value.kmh ?: 0) > 0
@@ -53,7 +52,7 @@ internal fun NativeInstallDialog() {
                 if (alternative) installRequest.value = CompanionApp.MAPS
                 else {
                     installRequest.value = null
-                    scope.launch { Updater.installCompanion(context, item) }
+                    Updater.launch { installCompanion(context, item) }
                 }
             }) { Text(if (alternative) "Yandex Haritalar" else "İndir ve kur") }
         },

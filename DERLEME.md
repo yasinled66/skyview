@@ -32,7 +32,7 @@ Her sürüm için ayrı yayın dalı açılmaz, iş dosyası değiştirilmez.
 
 **Yeni sürüm çıkarmak için:**
 1. `app/build.gradle.kts` içinde sürüm adını ve kodunu artırın.
-2. `CHANGELOG.md` en üstüne `# 0.9.54` başlığıyla sürüm notunu yazın. Araçta görünen not budur.
+2. `CHANGELOG.md` en üstüne `# 0.9.54` başlığıyla sürüm notunu yazın. Araçta görünen not budur. En çok 750 karakter: uzun not eski sürümlerde güncelleme düğmesini ekrandan iter.
 3. Actions > "SkyView APK" > "Run workflow": kaynağın dalını seçin, sürüm numarasını yazın.
    - "yayınla" kutusu boşsa: derler, bütün testleri çalıştırır, dosyaları hazırlar. Yayınlamaz.
    - "yayınla" kutusu işaretliyse: testler geçince aynı APK'yı önce taslağa koyar, sonra yayınlar.

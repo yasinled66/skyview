@@ -1,5 +1,6 @@
 package com.arabaos.launcher.ui
 
+import kotlinx.coroutines.flow.distinctUntilChanged
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.repeatOnLifecycle
 
@@ -237,7 +238,7 @@ fun YandexMapScreen() {
     LaunchedEffect(SkyPrefs.mapMode, lifecycle) {
         var bearing = 0f
         lifecycle.repeatOnLifecycle(androidx.lifecycle.Lifecycle.State.STARTED) {
-            SpeedRepo.position.collect { loc ->
+            SpeedRepo.position.distinctUntilChanged(MapFix::same).collect { loc ->
                 if (loc == null) return@collect
                 val p = Point(loc.latitude, loc.longitude)
                 if (loc.hasBearing() && (!loc.hasSpeed() || loc.speed > 1.5f)) bearing = loc.bearing

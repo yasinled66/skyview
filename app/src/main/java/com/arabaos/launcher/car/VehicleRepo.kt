@@ -168,7 +168,7 @@ object VehicleRepo {
                 val direct = runCatching { read(app) }.getOrDefault(Vehicle())
                 if (direct.status == "ok" && direct.socPct != null && direct.rangeKm != null && direct.gear != null) {
                     adbRef.set(null); nextAdb = 0L
-                    _state.value = estimate(direct)
+                    publish(estimate(direct))
                 } else {
                     // Eksik alan var: ADB ile oku. Ayrı işte çalışır; ADB onay beklerken (20 sn) hız ve batarya donmaz.
                     // Tek bağlantı açık kalır, değerler oradan akar: her okumada yeniden bağlanmak aracı yavaşlatıyor, geciken tek yanıt da vitesi dakikalarca kesiyordu.
@@ -204,7 +204,7 @@ object VehicleRepo {
                     // Doğrudan okunabilen alanlar korunur, eksikler ADB den tamamlanır
                     val a = adbRef.get()?.takeIf { ageSec(it) <= 10 }
                     val rangeSource = if (a?.status == "ok" && (direct.rangeKm == null || (a.rangeDetail.contains("seçilen") && !direct.rangeDetail.contains("seçilen")))) a else direct
-                    _state.value = estimate(
+                    publish(estimate(
                         if (a == null || a.status != "ok") (if (direct.status == "ok") direct else a ?: direct)
                         else a.copy(
                             socPct = if ("soc" in a.real && "soc" !in direct.real) a.socPct else direct.socPct ?: a.socPct,
@@ -224,7 +224,7 @@ object VehicleRepo {
                             chargePortConnected = direct.chargePortConnected ?: a.chargePortConnected,
                             outsideC = direct.outsideC ?: a.outsideC, parkingBrake = direct.parkingBrake ?: a.parkingBrake,
                         )
-                    )
+                    ))
                 }
                 // Test verisi (Toy Vehicle) şarj ve enerji geçmişine yazılmaz
                 if (!simulated(_state.value)) {
@@ -239,6 +239,11 @@ object VehicleRepo {
             }
         }
     }
+
+    private fun publish(v: Vehicle) { if (changed(_state.value, v)) _state.value = v }
+
+    /** Araç verisi yokken yalnızca okuma anı değişir; bunun için ekran saniyede bir yeniden çizilmez */
+    internal fun changed(old: Vehicle, new: Vehicle) = new.status == "ok" || new.copy(readAt = old.readAt) != old
 
     private fun estimate(v: Vehicle): Vehicle {
         val soc = v.socPct

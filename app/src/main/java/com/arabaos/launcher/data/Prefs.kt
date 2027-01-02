@@ -7,7 +7,12 @@ import android.content.SharedPreferences
 object Prefs {
     private var sp: SharedPreferences? = null
 
+    /** Uygulamanın geçici dosya klasörü; [init] çağrılmadıysa null */
+    var cacheDir: java.io.File? = null
+        private set
+
     fun init(context: Context) {
+        if (cacheDir == null) cacheDir = context.applicationContext.cacheDir
         if (sp == null) sp = context.applicationContext.getSharedPreferences("arabaos", Context.MODE_PRIVATE)
     }
 

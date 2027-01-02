@@ -81,14 +81,14 @@ fun AppsScreen() {
                     .onFailure { android.widget.Toast.makeText(context, "Bu araçta dosya seçici yok", android.widget.Toast.LENGTH_LONG).show() }
             }) { Text("Program kur (APK dosyası)") }
             androidx.compose.material3.OutlinedButton(enabled = !locked,
-                onClick = { scope.launch { com.arabaos.launcher.update.Updater.installExternal(context, "Aurora Store", "fdroid:com.aurora.store") } }) { Text("Aurora Store'u kur") }
+                onClick = { com.arabaos.launcher.update.Updater.launch { installExternal(context, "Aurora Store", "fdroid:com.aurora.store") } }) { Text("Aurora Store'u kur") }
             listOf(
                 Triple("▶ YouTube", "com.google.android.youtube", "https://m.youtube.com"),
                 Triple("▶ Prime Video", "com.amazon.avod.thirdpartyclient", "https://www.primevideo.com"),
             ).forEach { (label, pkg, web) -> androidx.compose.material3.OutlinedButton(onClick = { openOrGet(context, pkg, web) }) { Text(label) } }
         }
         Text("Bir programa basılı tutunca başa sabitlenir.", style = androidx.compose.material3.MaterialTheme.typography.bodySmall, color = androidx.compose.material3.MaterialTheme.colorScheme.onSurfaceVariant)
-        apk?.let { x -> ApkDialog(x, onInstall = { apk = null; scope.launch { com.arabaos.launcher.apps.ApkInstaller.install(context, x) } }, onCancel = { apk = null; x.file.delete() }) }
+        apk?.let { x -> ApkDialog(x, onInstall = { apk = null; com.arabaos.launcher.update.Updater.launch { com.arabaos.launcher.apps.ApkInstaller.install(context, x) } }, onCancel = { apk = null; x.file.delete() }) }
         OutlinedTextField(
             value = query,
             onValueChange = { query = it },

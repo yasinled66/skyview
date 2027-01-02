@@ -16,6 +16,7 @@ object CrashLog {
 
     private class Handler(val app: Context, val prev: Thread.UncaughtExceptionHandler?) : Thread.UncaughtExceptionHandler {
         override fun uncaughtException(t: Thread, e: Throwable) {
+            RunLog.javaCrash()
             runCatching {
                 val time = java.text.SimpleDateFormat("yyyy-MM-dd HH:mm:ss", java.util.Locale.US).format(java.util.Date())
                 file(app).writeText("SkyView ${com.arabaos.launcher.BuildConfig.VERSION_NAME} · Android ${android.os.Build.VERSION.RELEASE} · $time\n" +

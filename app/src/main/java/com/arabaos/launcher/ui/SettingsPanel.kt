@@ -475,6 +475,12 @@ private fun SystemPart() {
             Text(l.lines().take(14).joinToString("\n"), fontSize = 12.sp, lineHeight = 15.sp)
             TextButton(onClick = { CrashLog.clear(ctx); log = null }) { Text("Kaydı sil") }
         }
+        var closes by remember { mutableStateOf(com.arabaos.launcher.data.RunLog.read(ctx)) }
+        if (closes.isNotEmpty()) {
+            Text("Beklenmeyen kapanmalar", fontSize = 14.sp, fontWeight = FontWeight.Bold)
+            Text(closes.joinToString("\n"), fontSize = 12.sp, lineHeight = 15.sp)
+            TextButton(onClick = { com.arabaos.launcher.data.RunLog.clear(ctx); closes = emptyList() }) { Text("Kapanma kaydını sil") }
+        }
         Note("Hata kaydı yalnızca bu cihazda durur, bir yere gönderilmez.")
     }
     FilledTonalButton(onClick = { open(ctx, Settings.ACTION_SETTINGS) }, modifier = Modifier.fillMaxWidth().height(56.dp)) { Text("Android ayarları") }

@@ -69,6 +69,8 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.arabaos.launcher.drive.SpeedRepo
 import com.arabaos.launcher.info.Place
 import com.arabaos.launcher.info.PlaceSearch
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import org.maplibre.android.MapLibre
 import org.maplibre.android.annotations.Marker
@@ -177,6 +179,8 @@ fun MapScreen(showSpeed: Boolean) {
                     .zoom(5.0)
                     .build()
                 map.uiSettings.isCompassEnabled = true
+                // Takip kamerası sürekli hareket eder; eski tabletin ekran kartına nefes payı bırakılır
+                if (android.os.Build.VERSION.SDK_INT <= 28) runCatching { setMaximumFps(30) }
                 mapRef = map
                 @Suppress("DEPRECATION")
                 map.addOnMapLongClickListener { p ->
@@ -227,7 +231,7 @@ fun MapScreen(showSpeed: Boolean) {
         val map = mapRef ?: return@LaunchedEffect
         var zoomed = false
         lifecycle.repeatOnLifecycle(androidx.lifecycle.Lifecycle.State.STARTED) {
-            SpeedRepo.position.collect { loc ->
+            SpeedRepo.position.distinctUntilChanged(MapFix::same).collect { loc ->
                 drawMe(map, loc)
                 if (loc == null) return@collect
                 if (!zoomed) { zoomed = true; MapFollow.on = true }
@@ -334,7 +338,8 @@ fun MapScreen(showSpeed: Boolean) {
             Text("Harita yüklenemedi: $e", fontSize = 13.sp, color = Color.White,
                 modifier = Modifier.align(Alignment.Center).background(Color(0xCC000000), RoundedCornerShape(10.dp)).padding(10.dp))
         }
-        if (SpeedRepo.position.collectAsStateWithLifecycle().value == null) {
+        // Yalnızca "konum var mı" izlenir; her GPS okumasında bütün ekran yeniden kurulmaz
+        if (remember { SpeedRepo.position.map { it == null }.distinctUntilChanged() }.collectAsStateWithLifecycle(SpeedRepo.position.value == null).value) {
             Text("Konum bekleniyor (GPS)…", fontSize = 13.sp, color = Color.White,
                 modifier = Modifier.align(Alignment.BottomEnd).padding(12.dp).background(Color(0x99000000), RoundedCornerShape(10.dp)).padding(horizontal = 10.dp, vertical = 4.dp))
         }
