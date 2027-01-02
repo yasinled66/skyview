@@ -18,7 +18,8 @@ object GearMap {
 
     /** Bir kaynağın son ham değeri: nereden geldiği ve ne zaman (elapsedRealtime ms) */
     data class Raw(val value: Int? = null, val via: String = "yok", val atMs: Long = 0L) {
-        fun ageSec(): Long? = if (atMs == 0L) null else (android.os.SystemClock.elapsedRealtime() - atMs) / 1000
+        fun ageMs(): Long? = if (atMs == 0L) null else (android.os.SystemClock.elapsedRealtime() - atMs).takeIf { it >= 0L }
+        fun ageSec(): Long? = ageMs()?.div(1000)
     }
 
     @Volatile var cur = Raw(); private set
@@ -85,7 +86,7 @@ object GearMap {
      */
     fun decide(speed: Int?): String? {
         speedKmh = speed
-        val fresh = { r: Raw -> r.ageSec()?.let { it in 0..10 } == true }
+        val fresh = { r: Raw -> r.ageMs()?.let { it in 0L..10_000L } == true }
         val c = if (fresh(cur)) letter(CURRENT, cur.value) else null
         val s = if (fresh(sel)) letter(SELECTION, sel.value) else null
         val l = if (fresh(lvl)) letter(LEVEL, lvl.value) else null
@@ -118,7 +119,7 @@ object GearMap {
     }
 
     /** Üreticinin kendi vites verisinden son 10 sn'de okunan harf; standart (bu araçta takılı) veriler sayılmaz */
-    fun maker(): String? = lvl.takeIf { r -> r.ageSec()?.let { it in 0..10 } == true }?.let { letter(LEVEL, it.value) }
+    fun maker(): String? = lvl.takeIf { r -> r.ageMs()?.let { it in 0L..10_000L } == true }?.let { letter(LEVEL, it.value) }
 
     fun rawText(): String {
         fun f(r: Raw) = r.value?.let { "$it (${r.via}, ${r.ageSec()} sn önce)" } ?: "yok"

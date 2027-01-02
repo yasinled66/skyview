@@ -106,7 +106,10 @@ internal fun YtMusicPane(modifier: Modifier) {
                 when {
                     browser == null -> installRequest.value = com.arabaos.launcher.update.CompanionApp.OPERA
                     signed && com.arabaos.launcher.embed.Embed.usable(ctx) -> web = true
-                    else -> { MusicBrowser.open(ctx); MusicBrowser.markUsed(browser); signed = true }
+                    else -> {
+                        if (MusicBrowser.open(ctx)) { MusicBrowser.markUsed(browser); signed = true }
+                        else android.widget.Toast.makeText(ctx, "Tarayıcı açılamadı; oturum doğrulanmadı.", android.widget.Toast.LENGTH_LONG).show()
+                    }
                 }
             }) { Text(if (signed && browser != null) "Hesabımla aç" else "Oturum aç", maxLines = 1) }
             if (!locked) FilledTonalButton(onClick = {

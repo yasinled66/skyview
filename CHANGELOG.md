@@ -1,3 +1,12 @@
+# 0.9.59
+
+- Telefonla paylaşım: doğrulanmış üretici alanları ayrı gönderilir; test ve eski veri gizlenir.
+- Menzil tahminiyse varış şarjı gösterilmez. Canlı ve servis hücre ölçümleri ayrı kalır.
+- BMS ve T-Box teşhisinde doğrulama durumu, bağlantı sınırları görünür.
+- Müzik tarayıcısı açılamazsa oturum açılmış gibi işaretlenmez.
+- Bagaj/koltuk komutu öncesi park ve kaynak denetimi; doğrulanmamış yeni komut yok.
+- Android 9; gerçek araçta denenmedi.
+
 # 0.9.58
 
 - "İndir ve güncelle" düğmesi, sürüm notu uzun olsa da ekranda kalır.

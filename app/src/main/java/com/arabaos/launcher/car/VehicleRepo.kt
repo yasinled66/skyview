@@ -250,7 +250,7 @@ object VehicleRepo {
         val real = v.real - "gear" + (if (v.gear != null && GearMap.source == "lvl") setOf("gear") else emptySet())
         return if (v.rangeKm != null || soc == null) v.copy(real = real)
         else v.copy(rangeKm = soc * FULL_RANGE_KM / 100, rangeEstimated = true, rangeDetail = "Tahmin · nominal 550 km",
-            real = if ("soc" in real) real + "range" else real - "range")
+            real = real - "range")
     }
 
     // --- Aracın kendi android.car kütüphanesi (Android 9 imzaları kullanıcının araç raporundan doğrulandı) ---
@@ -502,7 +502,7 @@ object VehicleRepo {
 
     /** 20 sn'den eski veri canlı sayılmaz */
     fun ageSec(v: Vehicle) = ((android.os.SystemClock.elapsedRealtime() - v.readAt) / 1000).coerceAtLeast(0)
-    fun stale(v: Vehicle) = ageSec(v) > 20
+    fun stale(v: Vehicle) = android.os.SystemClock.elapsedRealtime() - v.readAt !in 0L..20_000L
 
     @Volatile var rangeProp: RangeProp? = null
         private set

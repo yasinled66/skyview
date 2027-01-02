@@ -48,6 +48,20 @@ internal object CellSeries {
     }
 }
 
+/** Anlık min/max yalnızca iki farklı atanmış ve doğrulanmış kaynaktan gelir. */
+internal object LiveCellBounds {
+    fun read(status: DataStatus, lowId: Int?, highId: Int?, low: Float?, high: Float?): Pair<Int, Int>? {
+        if (status != DataStatus.LIVE || lowId == null || highId == null || lowId == highId ||
+            low == null || high == null || low !in .1f..6f || high !in low..6f) return null
+        return (low * 1000).roundToInt() to (high * 1000).roundToInt()
+    }
+
+    fun read(v: VehicleRepo.Vehicle): Pair<Int, Int>? = read(
+        VehicleRepo.dataStatus(v), Telemetry.assigned["cell_min"]?.id, Telemetry.assigned["cell_max"]?.id,
+        Telemetry.value(v, "cell_min"), Telemetry.value(v, "cell_max")
+    )
+}
+
 internal object CellHistory {
     private const val KEY = "daily_v1"
     private val samples = MutableStateFlow<List<CellSample>>(emptyList())
