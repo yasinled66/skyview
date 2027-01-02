@@ -79,6 +79,7 @@ object CarBridge {
             var ok = true
             SeatAssist.plan(cmd.driver, cmd.heat, cmd.level > 0).forEachIndexed { i, p ->
                 if (i > 0) kotlinx.coroutines.delay(SeatAssist.GAP_MS)
+                if (!parked()) { say("Koltuk komutu durduruldu: park koşulu doğrulanamadı"); return@launch }
                 ok = SeatAssist.send(c, p) && ok
             }
             say(if (ok) "${cmd.label()}: komut gönderildi, koltuğu kontrol edin" else "${cmd.label()}: komut gönderilemedi")
@@ -102,8 +103,11 @@ object CarBridge {
      */
     fun parkBlock(): String? {
         val v = VehicleRepo.state.value
-        val gear = if (VehicleRepo.simulated(v)) GearMap.maker() else v.gear
-        return ParkRule.block(v.status == "ok" && VehicleRepo.ageSec(v) <= 10, gear, v.speedKmh, com.arabaos.launcher.drive.SpeedRepo.state.value.kmh)
+        val status = VehicleRepo.dataStatus(v)
+        val gear = if (VehicleRepo.simulated(v)) GearMap.maker() else v.gear.takeIf { status == com.arabaos.launcher.telemetry.DataStatus.LIVE }
+        val age = android.os.SystemClock.elapsedRealtime() - v.readAt
+        val speed = v.speedKmh.takeIf { status == com.arabaos.launcher.telemetry.DataStatus.LIVE }
+        return ParkRule.block(v.status == "ok" && age in 0L..10_000L, gear, speed, com.arabaos.launcher.drive.SpeedRepo.state.value.kmh)
     }
     private fun parked() = parkBlock() == null
 
@@ -125,7 +129,10 @@ object CarBridge {
             if (direct && Tianci.installed(context)) { trunkDirect(context.applicationContext, cmd); return true }
             // Doğrudan komut kapalıysa: üreticinin kendi ayar ekranındaki bagaj düğmesi (aşağıdaki ekran-düğme planı)
         }
-        if (cmd is CarCommand.Seat && direct && SeatAssist.installed(context)) { seatDirect(context.applicationContext, cmd); return true }
+        if (cmd is CarCommand.Seat && direct && SeatAssist.installed(context)) {
+            parkBlock()?.let { why -> say("Koltuk komutu yalnızca doğrulanmış park hâlinde: $why"); return false }
+            seatDirect(context.applicationContext, cmd); return true
+        }
         if (ClimateCheck.handles(cmd)) return climate(context, cmd)
         clickPlan(cmd)?.let { (open, labels) ->
             return ClickHelper.press(context, cmd.label(), open, labels, onState = if (cmd == CarCommand.Outlet220V) { st -> outlet.value = st } else null)

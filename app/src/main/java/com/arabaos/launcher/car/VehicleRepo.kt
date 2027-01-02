@@ -82,6 +82,12 @@ object VehicleRepo {
             return r.javaClass.getMethod("getValue").invoke(r)
         }
     }
+    /** Only declared properties can be selected by the manual BMS reader. */
+    internal fun declaredPropertyIds(): Set<Int> {
+        val m = if (ready) synchronized(managers) { managers["property"] } else null
+        return m?.let(::propertyList).orEmpty()
+    }
+
     private fun propertyList(m: Any): Set<Int> = runCatching {
         (m.javaClass.getMethod("getPropertyList").invoke(m) as List<*>).mapNotNull { c -> c?.javaClass?.getMethod("getPropertyId")?.invoke(c) as? Int }.toSet()
     }.getOrDefault(emptySet())
@@ -229,6 +235,7 @@ object VehicleRepo {
                 // Test verisi (Toy Vehicle) şarj ve enerji geçmişine yazılmaz
                 if (!simulated(_state.value)) {
                     runCatching { ChargeLog.onVehicle(_state.value) }
+                    runCatching { ChargeCurve.onVehicle(_state.value) }
                     runCatching { EnergyLog.onVehicle(_state.value) }
                     runCatching { CellHistory.onVehicle(_state.value) }
                     runCatching { ParkLoss.onVehicle(_state.value) }
@@ -250,7 +257,7 @@ object VehicleRepo {
         val real = v.real - "gear" + (if (v.gear != null && GearMap.source == "lvl") setOf("gear") else emptySet())
         return if (v.rangeKm != null || soc == null) v.copy(real = real)
         else v.copy(rangeKm = soc * FULL_RANGE_KM / 100, rangeEstimated = true, rangeDetail = "Tahmin · nominal 550 km",
-            real = if ("soc" in real) real + "range" else real - "range")
+            real = real - "range")
     }
 
     // --- Aracın kendi android.car kütüphanesi (Android 9 imzaları kullanıcının araç raporundan doğrulandı) ---
@@ -502,7 +509,7 @@ object VehicleRepo {
 
     /** 20 sn'den eski veri canlı sayılmaz */
     fun ageSec(v: Vehicle) = ((android.os.SystemClock.elapsedRealtime() - v.readAt) / 1000).coerceAtLeast(0)
-    fun stale(v: Vehicle) = ageSec(v) > 20
+    fun stale(v: Vehicle) = android.os.SystemClock.elapsedRealtime() - v.readAt !in 0L..20_000L
 
     @Volatile var rangeProp: RangeProp? = null
         private set

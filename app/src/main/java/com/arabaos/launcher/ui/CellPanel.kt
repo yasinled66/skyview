@@ -19,6 +19,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.arabaos.launcher.car.CellHistory
+import com.arabaos.launcher.car.LiveCellBounds
+import com.arabaos.launcher.car.VehicleRepo
+import com.arabaos.launcher.car.Telemetry
 import com.arabaos.launcher.car.CellSeries
 import com.arabaos.launcher.car.ServiceCells
 import kotlinx.coroutines.Dispatchers
@@ -31,6 +34,9 @@ private val dayLabel = DateTimeFormatter.ofPattern("dd.MM")
 @Composable
 internal fun CellPanel() {
     val readings by CellHistory.history.collectAsStateWithLifecycle()
+    val v by VehicleRepo.state.collectAsStateWithLifecycle()
+    val revision by Telemetry.version.collectAsStateWithLifecycle()
+    val live = remember(v, revision) { LiveCellBounds.read(v) }
     var weekly by remember { mutableStateOf(false) }
     val today = CellHistory.today()
     val points = remember(readings, today, weekly) { today?.let { CellSeries.points(readings, it, weekly) }.orEmpty() }
@@ -39,6 +45,9 @@ internal fun CellPanel() {
     Column(Modifier.fillMaxWidth().background(colors.surfaceVariant, RoundedCornerShape(16.dp)).padding(14.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text("Hücre gerilim farkı", fontSize = 18.sp, fontWeight = FontWeight.Bold)
+        Text(live?.let { "Canlı min–maks: ${it.first}–${it.second} mV · fark ${it.second - it.first} mV" }
+            ?: "Canlı min–maks okunamadı: iki ayrı doğrulanmış kaynak gerekli.", fontSize = 15.sp)
+        Text("Tekil hücreler ayrı araç ölçümü bölümünde kaynak eşleştirmesi gerektirir. Servis dosyası canlı veri değildir.", fontSize = 13.sp)
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             FilterChip(!weekly, { weekly = false }, { Text("7 gün") })
             FilterChip(weekly, { weekly = true }, { Text("8 hafta") })

@@ -83,7 +83,7 @@ fun PhoneLinkCard() {
         var checked by remember { mutableLongStateOf(now) }
         Text("T-Box ve bağlantı teşhisi", fontSize = 18.sp, fontWeight = FontWeight.Bold)
         snapshot.forEach { (label, value) -> Text("$label · $value", fontSize = 15.sp) }
-        Text("Tabletin internete çıkması, araç uyurken erişim sağlandığını göstermez. Araç uyandırılmaz.", fontSize = 13.sp)
+        Text("Wi-Fi/Bluetooth veya Firebase bağlantısı T-Box doğrulaması değildir. Araç uyandırılmaz; uzaktan donanım komutu yok.", fontSize = 13.sp)
         OutlinedButton(onClick = {
             snapshot = com.arabaos.launcher.car.LinkSnapshot.read(context)
             checked = Host.mono()

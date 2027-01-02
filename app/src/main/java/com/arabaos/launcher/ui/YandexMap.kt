@@ -93,7 +93,7 @@ object YandexMapKit {
     private var keyUsed = ""
 
     /** MapKit'i bir kez başlatır; anahtar süreç başına bir kez verilebilir (değişirse yeniden başlatma gerekir) */
-    fun init(context: Context, key: String): Boolean {
+    @Synchronized fun init(context: Context, key: String): Boolean {
         if (ready) return true
         if (key.isBlank()) return false
         return runCatching {
@@ -102,7 +102,7 @@ object YandexMapKit {
             MapKitFactory.initialize(context.applicationContext)
             keyUsed = key; ready = true
             true
-        }.getOrElse { android.util.Log.w("SKYA_DIAG", "Yandex MapKit başlatılamadı", it); false }
+        }.getOrElse { android.util.Log.w("SKYA_DIAG", "Yandex MapKit başlatılamadı: " + it.javaClass.simpleName); false }
     }
 
     fun keyChanged(key: String) = ready && key != keyUsed

@@ -106,7 +106,10 @@ internal fun YtMusicPane(modifier: Modifier) {
                 when {
                     browser == null -> installRequest.value = com.arabaos.launcher.update.CompanionApp.OPERA
                     signed && com.arabaos.launcher.embed.Embed.usable(ctx) -> web = true
-                    else -> { MusicBrowser.open(ctx); MusicBrowser.markUsed(browser); signed = true }
+                    else -> {
+                        if (MusicBrowser.open(ctx)) { MusicBrowser.markUsed(browser); signed = true }
+                        else android.widget.Toast.makeText(ctx, "Tarayıcı açılamadı; oturum doğrulanmadı.", android.widget.Toast.LENGTH_LONG).show()
+                    }
                 }
             }) { Text(if (signed && browser != null) "Hesabımla aç" else "Oturum aç", maxLines = 1) }
             if (!locked) FilledTonalButton(onClick = {
@@ -114,6 +117,7 @@ internal fun YtMusicPane(modifier: Modifier) {
                 if (installed && com.arabaos.launcher.embed.Embed.usable(ctx)) native = true else openYouTubeMusic(ctx)
             }) { Text(if (installed) "Uygulamayı aç" else "Uygulamayı kur", maxLines = 1) }
         }
+        if (!locked) TextButton(onClick = { picking = true }) { Text("Müzik servisi seç (Spotify, Muud, Yandex veya diğer kurulu uygulamalar)", maxLines = 1, overflow = TextOverflow.Ellipsis) }
         notice?.let { Text(it, fontSize = 14.sp, color = SkyDanger, modifier = Modifier.padding(horizontal = 8.dp)) }
         if (notice != null && SafeTime.systemWrong()) ClockFixOffer()
         when {

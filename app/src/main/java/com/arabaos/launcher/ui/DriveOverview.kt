@@ -113,7 +113,7 @@ private fun Energy(onOpen: () -> Unit) {
     val hidden = SkyPrefs.hiddenPanel
     val soc = DriveSplit.live(v.socPct, VehicleRepo.statusOf(v, "soc", status), 0..100)
     val km = DriveSplit.live(v.rangeKm, VehicleRepo.statusOf(v, "range", status))
-    val arrival = Arrival.soc(soc, km, nav?.takeIf { !it.arrived }?.let { it.toStopM ?: it.remainingM })
+    val arrival = Arrival.soc(soc, km.takeUnless { v.rangeEstimated }, nav?.takeIf { !it.arrived }?.let { it.toStopM ?: it.remainingM })
     val colors = MaterialTheme.colorScheme
     val fill = when { soc == null -> colors.surfaceVariant; soc <= 15 -> SkyDanger; else -> SkyGreen }
     Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).clickable(onClickLabel = "Batarya raporu", onClick = onOpen), verticalArrangement = Arrangement.spacedBy(6.dp)) {
