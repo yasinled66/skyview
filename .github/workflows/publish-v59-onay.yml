@@ -1,0 +1,21 @@
+name: V59 onaylı yayın başlatıcısı
+on:
+  push:
+    branches: [maintenance/publish-v59]
+    paths: [.github/workflows/publish-v59-onay.yml]
+permissions:
+  actions: write
+  contents: read
+jobs:
+  dispatch:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - name: Başarılı V59 test derlemesini yayın için seç
+        run: |
+          set -euo pipefail
+          gh api "repos/$GH_REPO/actions/runs/53298325223" | jq -e '.conclusion == "success" and .head_sha == "2cca5a7af01128fbcd78d21e48e59fbb04e011de"'
+          gh workflow run build.yml --repo "$GH_REPO" --ref work/v59-integration -f surum=0.9.59 -f yayinla=true -f calisma=53298325223
