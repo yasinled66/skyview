@@ -1,0 +1,246 @@
+# V59 aday APK: yalnızca bu dalda, yayınlama işi ve yazma yetkisi yok.
+name: V59 aday APK ve emülatör
+on:
+  push:
+    branches: [work/v59-integration]
+permissions:
+  contents: read
+concurrency:
+  group: v59-candidate
+  cancel-in-progress: true
+env:
+  EXPECTED_CERT_SHA256: bb1e975d71d15e790f62e696f2e4ca74b4cc79b4bcd3dd6e931133551efba355
+  EXPECTED_PACKAGE: com.arabaos.launcher
+  GH_REPO: ${{ github.repository }}
+jobs:
+  denetle:
+    runs-on: ubuntu-latest
+    outputs:
+      kaynak: ${{ github.sha }}
+      calisma: ${{ github.run_id }}
+      ad: ${{ steps.surum.outputs.VERSION_NAME }}
+      kod: ${{ steps.surum.outputs.VERSION_CODE }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - id: surum
+        run: |
+          set -euo pipefail
+          bash tools/surum.sh | tee surum.txt
+          grep -Fxq 'VERSION_NAME=0.9.59' surum.txt
+          grep -Fxq 'VERSION_CODE=69' surum.txt
+          bash tools/surum-notu.sh 0.9.59
+          cat surum.txt >> "$GITHUB_OUTPUT"
+  build:
+    needs: denetle
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.11.1"
+
+      - name: Birim testleri
+        run: gradle --no-daemon testDebugUnitTest -Ptarget28
+
+      - name: İmza anahtarını hazırla
+        env:
+          KS_B64: ${{ secrets.SKYVIEW_KEYSTORE_BASE64 }}
+          SP: ${{ secrets.SKYVIEW_STORE_PASSWORD }}
+          KP: ${{ secrets.SKYVIEW_KEY_PASSWORD }}
+        run: |
+          if [ -z "$KS_B64" ] || [ -z "$SP" ] || [ -z "$KP" ]; then
+            echo "::error::İmza secrets eksik. İmzasız APK üretilmez."
+            exit 1
+          fi
+          echo "$KS_B64" | base64 -d > "$RUNNER_TEMP/skyview.keystore"
+          echo "SKYVIEW_KEYSTORE=$RUNNER_TEMP/skyview.keystore" >> "$GITHUB_ENV"
+          bash tools/surum.sh >> "$GITHUB_ENV"
+          mkdir -p out emu
+
+      - name: Android 9 APK (targetSdk 28)
+        env:
+          SKYVIEW_STORE_PASSWORD: ${{ secrets.SKYVIEW_STORE_PASSWORD }}
+          SKYVIEW_KEY_ALIAS: ${{ secrets.SKYVIEW_KEY_ALIAS }}
+          SKYVIEW_KEY_PASSWORD: ${{ secrets.SKYVIEW_KEY_PASSWORD }}
+        run: |
+          gradle --no-daemon assembleRelease -Ptarget28
+          cp app/build/outputs/apk/release/app-release.apk "out/SkyView-$VERSION_NAME-a9.apk"
+          # Yalnızca emülatör testi için: aynı kaynak ve imza, x86_64 eklenmiş. Yayınlanmaz.
+          sed -i 's/if (project.hasProperty("emulator")) abiFilters/abiFilters/' app/build.gradle.kts
+          grep -F '            abiFilters += "x86_64"' app/build.gradle.kts
+          gradle --no-daemon assembleRelease -Ptarget28
+          cp app/build/outputs/apk/release/app-release.apk "emu/SkyView-$VERSION_NAME-a9.apk"
+
+      - name: Paket adı ve imzayı doğrula
+        run: |
+          bash tools/verify-rc.sh out
+          bash tools/verify-rc.sh emu
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: SkyView-${{ env.VERSION_NAME }}-apk
+          path: out/
+          retention-days: 14
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: emulator-apk
+          path: emu/
+          retention-days: 3
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: birim-testleri
+          path: app/build/test-results/testDebugUnitTest/
+          retention-days: 14
+
+      - name: Anahtarı sil
+        if: always()
+        run: rm -f "$RUNNER_TEMP/skyview.keystore"
+
+  firefox:
+    needs: denetle
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: bash tools/verify-firefox.sh
+
+  test:
+    needs: [denetle, build]
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: emulator-apk
+          path: emu
+      - run: sudo chmod 666 /dev/kvm
+      - uses: reactivecircus/android-emulator-runner@v2
+        env:
+          API: 28
+          APK: SkyView-${{ needs.denetle.outputs.ad }}-a9.apk
+          VERSION_CODE: ${{ needs.denetle.outputs.kod }}
+        with:
+          api-level: 28
+          arch: x86_64
+          target: google_apis
+          script: bash tools/smoke-rc.sh
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: emulator-ekranlari
+          path: |
+            emu/*.png
+            emu/*.txt
+          retention-days: 7
+
+  transfer:
+    needs: denetle
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.11.1"
+
+      - name: Add x86_64 ABI while retaining production network security
+        run: |
+          sed -i 's/if (project.hasProperty("emulator")) abiFilters/abiFilters/' app/build.gradle.kts
+          grep -F '            abiFilters += "x86_64"' app/build.gradle.kts
+
+      - run: gradle --no-daemon -Ptarget28 assembleDebug assembleDebugAndroidTest
+      - run: sudo chmod 666 /dev/kvm
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 28
+          arch: x86_64
+          target: google_apis
+          script: bash tools/test-transfer.sh
+      - name: Ekran görüntüleri
+        if: always()
+        run: |
+          pip install -q pillow
+          python3 - <<'P'
+          from PIL import Image
+          import base64,io,glob
+          for f in sorted(glob.glob('shots/*.png')):
+              i=Image.open(f).convert('RGB'); i.thumbnail((1280,1280)); b=io.BytesIO(); i.save(b,'JPEG',quality=60); s=base64.b64encode(b.getvalue()).decode()
+              for k in range(0,len(s),4000): print(f'IMG:{f[6:-4]}:{s[k:k+4000]}')
+          P
+
+  hazirla:
+    needs: [denetle, build, firefox, test, transfer]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      actions: read
+      contents: read
+    outputs:
+      sha: ${{ steps.hazirla.outputs.sha }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.denetle.outputs.kaynak }}
+          path: kaynak
+          persist-credentials: false
+      - name: Test edilen APK'yı al
+        uses: actions/download-artifact@v4
+        with:
+          name: SkyView-${{ needs.denetle.outputs.ad }}-apk
+          path: apk
+          run-id: ${{ needs.denetle.outputs.calisma }}
+          github-token: ${{ github.token }}
+      - uses: actions/download-artifact@v4
+        with:
+          name: birim-testleri
+          path: birim
+          run-id: ${{ needs.denetle.outputs.calisma }}
+          github-token: ${{ github.token }}
+      - name: APK'yı denetle ve yayın dosyalarını hazırla
+        id: hazirla
+        env:
+          VERSION_NAME: ${{ needs.denetle.outputs.ad }}
+          VERSION_CODE: ${{ needs.denetle.outputs.kod }}
+          SOURCE: ${{ needs.denetle.outputs.kaynak }}
+          RUN_ID: ${{ needs.denetle.outputs.calisma }}
+        run: |
+          set -euo pipefail
+          bash tools/yayin-hazirla.sh apk birim kaynak yayin-dosyalari
+          echo "sha=$(cut -d' ' -f1 yayin-dosyalari/SHA256SUMS.txt)" >> "$GITHUB_OUTPUT"
+          { cat yayin-dosyalari/TEST_REPORT.md; echo; echo '## Sürüm notu'; cat yayin-dosyalari/notes.md; } >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: yayin-dosyalari
+          path: yayin-dosyalari/
+          retention-days: 14
+
