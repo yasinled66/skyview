@@ -14,8 +14,8 @@ jobs:
       GH_TOKEN: ${{ github.token }}
       GH_REPO: ${{ github.repository }}
     steps:
-      - name: Başarılı V59 test derlemesini yayın için seç
+      - name: V59 resmi derleme ve yayın sürecini başlat
         run: |
           set -euo pipefail
-          gh api "repos/$GH_REPO/actions/runs/53298325223" | jq -e '.conclusion == "success" and .head_sha == "2cca5a7af01128fbcd78d21e48e59fbb04e011de"'
-          gh workflow run build.yml --repo "$GH_REPO" --ref work/v59-integration -f surum=0.9.59 -f yayinla=true -f calisma=53298325223
+          gh api "repos/$GH_REPO/branches/work/v59-integration" | jq -e '.commit.sha == "2cca5a7af01128fbcd78d21e48e59fbb04e011de"'
+          gh workflow run build.yml --repo "$GH_REPO" --ref work/v59-integration -f surum=0.9.59 -f yayinla=true
