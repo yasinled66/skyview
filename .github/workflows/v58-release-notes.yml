@@ -1,0 +1,33 @@
+name: V58 sürüm notu düzeltmesi
+on:
+  push:
+    branches: [maintenance/v58-release-notes]
+    paths: [.github/workflows/v58-release-notes.yml]
+permissions:
+  contents: write
+jobs:
+  notes:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - name: Yalnızca mevcut V58 açıklamasını düzenle
+        shell: bash
+        run: |
+          set -euo pipefail
+          gh api "repos/$GH_REPO/releases/tags/v0.9.58" > before.json
+          jq -e '.id == 507528546 and .tag_name == "v0.9.58" and (.draft|not)' before.json
+          cat > notes.txt <<'NOTES'
+          SkyView V58 – Android 9
+          
+          Güncelleme ve indirme düzeltmeleri; performans ve kararlılık iyileştirmeleri.
+          Gerçek araç testi bekleniyor. Park halinde güncelleyin.
+          NOTES
+          gh release edit v0.9.58 --repo "$GH_REPO" --notes-file notes.txt
+          gh api "repos/$GH_REPO/releases/tags/v0.9.58" > after.json
+          jq -S '{id,tag_name,target_commitish,name,draft,prerelease,assets:(.assets|map({id,name,digest})|sort_by(.id))}' before.json > before-check.json
+          jq -S '{id,tag_name,target_commitish,name,draft,prerelease,assets:(.assets|map({id,name,digest})|sort_by(.id))}' after.json > after-check.json
+          diff -u before-check.json after-check.json
+          jq -e --rawfile n notes.txt '(.body|rtrimstr("\n")) == ($n|rtrimstr("\n"))' after.json
